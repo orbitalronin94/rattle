@@ -1,0 +1,49 @@
+name: Rattle Ronin — paired benchmark gate tests
+
+on:
+  pull_request:
+    paths:
+      - "rattle/tools/benchmark_pair.py"
+      - "rattle/tools/benchmark_gate.py"
+      - "rattle/tools/test_benchmark_pair.py"
+      - "rattle/tools/test_benchmark_gate.py"
+      - ".github/workflows/ronin-benchmark-gate-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "rattle/tools/benchmark_pair.py"
+      - "rattle/tools/benchmark_gate.py"
+      - "rattle/tools/test_benchmark_pair.py"
+      - "rattle/tools/test_benchmark_gate.py"
+      - ".github/workflows/ronin-benchmark-gate-tests.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ronin-benchmark-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile benchmark tools
+        run: |
+          python -m py_compile \
+            rattle/tools/benchmark_pair.py \
+            rattle/tools/benchmark_gate.py \
+            rattle/tools/test_benchmark_pair.py \
+            rattle/tools/test_benchmark_gate.py
+      - name: Run benchmark harness and gate tests
+        run: |
+          python -m unittest \
+            rattle.tools.test_benchmark_pair \
+            rattle.tools.test_benchmark_gate -v
