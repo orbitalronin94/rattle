@@ -174,6 +174,46 @@ def request_clean_poweroff(
     return bytes(shutdown_data), time.monotonic() - started
 
 
+
+C2_TEST_USERNAME = "ronintest"
+C2_TEST_PASSWORD = b"Rattle-C2-Test-Only-2026!"
+
+
+def provision_firstboot_user(serial: socket.socket, serial_log) -> bytes:
+    """Drive the local first-boot wizard using a disposable CI-only credential."""
+    data = bytearray()
+    data.extend(wait_serial(serial, serial_log, rb"RATTLE_FIRSTBOOT_USERNAME:\\s*$", 180))
+    serial.sendall((C2_TEST_USERNAME + "\\n").encode())
+    data.extend(wait_serial(serial, serial_log, rb"New password:\\s*$", 45))
+    serial.sendall(C2_TEST_PASSWORD + b"\\n")
+    data.extend(wait_serial(serial, serial_log, rb"Retype (?:new )?password:\\s*$", 45))
+    serial.sendall(C2_TEST_PASSWORD + b"\\n")
+    data.extend(wait_serial(serial, serial_log, rb"RATTLE_FIRSTBOOT_COMPLETE", 90))
+    return bytes(data)
+
+
+def verify_non_root_and_doas(serial: socket.socket, serial_log) -> bytes:
+    """Log in as the provisioned user and prove authenticated doas elevation."""
+    data = bytearray()
+    serial.sendall((C2_TEST_USERNAME + "\\n").encode())
+    data.extend(wait_serial(serial, serial_log, rb"[Pp]assword:\\s*$", 45))
+    serial.sendall(C2_TEST_PASSWORD + b"\\n")
+    data.extend(wait_serial(serial, serial_log, rb"[$#] ?$", 45))
+    serial.sendall(
+        b"printf 'RONIN_C2_UID='; id -u; "
+        b"doas sh -c 'id -u; echo RONIN_C2_DOAS_OK'\\n"
+    )
+    data.extend(wait_serial(serial, serial_log, rb"[Pp]assword:\\s*$", 45))
+    serial.sendall(C2_TEST_PASSWORD + b"\\n")
+    data.extend(wait_serial(serial, serial_log, rb"RONIN_C2_DOAS_OK", 45))
+    if not re.search(rb"RONIN_C2_UID=[1-9][0-9]*", bytes(data)):
+        raise RuntimeError(f"first-boot account is not a non-root user: {bytes(data[-2000:])!r}")
+    if not re.search(rb"\\n0\\r?\\nRONIN_C2_DOAS_OK", bytes(data)):
+        raise RuntimeError(f"authenticated doas did not execute as root: {bytes(data[-2000:])!r}")
+    if C2_TEST_PASSWORD in bytes(data):
+        raise RuntimeError("test password was echoed to the serial console")
+    return bytes(data)
+
 def run_one_boot(
     qemu: str,
     code: Path,
@@ -209,27 +249,37 @@ def run_one_boot(
             try:
                 serial = connect_unix(serial_path, proc, timeout=30)
                 with serial:
-                    serial_data = wait_serial(
-                        serial, serial_log, rb"rattle-ronin login:\s*$", 240
+                    if boot_index == 1:
+                        serial_data = bytearray(provision_firstboot_user(serial, serial_log))
+                    else:
+                        serial_data = bytearray()
+                    serial_data.extend(
+                        wait_serial(serial, serial_log, rb"rattle-ronin login:\\s*$", 240)
                     )
+                    if b"RATTLE_FIRSTBOOT_USERNAME" in serial_data:
+                        raise RuntimeError("first-boot wizard unexpectedly repeated after completion")
                     if b"lease of " not in serial_data and b"Obtaining IP via DHCP" not in serial_data:
                         raise RuntimeError(
-                            f"initramfs did not report DHCP; serial tail={serial_data[-4000:]!r}"
+                            f"initramfs did not report DHCP; serial tail={bytes(serial_data[-4000:])!r}"
                         )
                     if b"RONIN_CORE_SMOKE_OK" not in serial_data:
-                        serial_data += wait_serial(
+                        serial_data.extend(wait_serial(
                             serial, serial_log,
                             rb"RONIN_CORE_SMOKE_OK|RONIN_ACPI_BUTTON_MISSING", 60
-                        )
+                        ))
                     if b"RONIN_ACPI_BUTTON_MISSING" in serial_data:
                         raise RuntimeError(
                             "ACPI Power Button input device is missing; "
-                            f"serial tail={serial_data[-4000:]!r}"
+                            f"serial tail={bytes(serial_data[-4000:])!r}"
                         )
-                    if b"RONIN_CORE_SMOKE_FAIL" in serial_data or not re.search(rb"RONIN [0-9]", serial_data):
+                    if b"RONIN_CORE_SMOKE_FAIL" in serial_data or not re.search(rb"RONIN [0-9]", bytes(serial_data)):
                         raise RuntimeError(
-                            f"RONIN Core guest-side CLI smoke failed; serial tail={serial_data[-4000:]!r}"
+                            f"RONIN Core guest-side CLI smoke failed; serial tail={bytes(serial_data[-4000:])!r}"
                         )
+                    login_data = verify_non_root_and_doas(serial, serial_log)
+                    serial_data.extend(login_data)
+                    if C2_TEST_PASSWORD in bytes(serial_data):
+                        raise RuntimeError("C2 test password appeared in serial output")
                     boot_seconds = time.monotonic() - boot_started
                     shutdown_data, shutdown_seconds = request_clean_poweroff(
                         proc, serial, serial_log, monitor_path, qemu_log
@@ -241,9 +291,14 @@ def run_one_boot(
                     "shutdown_seconds": round(shutdown_seconds, 3),
                     "serial_log": str(serial_log_path),
                     "qemu_log": str(qemu_log_path),
-                    "hostname": b"rattle-ronin login:" in serial_data,
+                    "hostname": b"rattle-ronin login:" in bytes(serial_data),
                     "ronin_core_guest_runtime": b"RONIN_CORE_SMOKE_OK" in serial_data,
                     "dhcp": b"lease of " in serial_data or b"Obtaining IP via DHCP" in serial_data,
+                    "firstboot_user_created": boot_index == 1 and b"RATTLE_FIRSTBOOT_COMPLETE" in serial_data,
+                    "firstboot_bypassed_after_marker": boot_index > 1 and b"RATTLE_FIRSTBOOT_USERNAME" not in serial_data,
+                    "non_root_login": bool(re.search(rb"RONIN_C2_UID=[1-9][0-9]*", login_data)),
+                    "authenticated_doas": b"RONIN_C2_DOAS_OK" in login_data,
+                    "password_not_echoed": C2_TEST_PASSWORD not in bytes(serial_data),
                     "acpi_handler_marker": b"RONIN_ACPI_POWER_EVENT" in shutdown_data,
                     "kernel_powerdown": b"Power down" in shutdown_data,
                 }
@@ -301,7 +356,7 @@ def main() -> int:
         )
 
     result = {
-        "schema": "rattle-ronin-uefi-reliability-v2",
+        "schema": "rattle-ronin-c2-firstboot-reliability-v3",
         "scope": "rattle-ronin-lab-disk-not-release",
         "disk_image": image.name,
         "disk_sha256": digest,
@@ -323,6 +378,11 @@ def main() -> int:
             "clean_guest_shutdown": all(item["clean_shutdown"] for item in runs),
             "acpi_handler_marker": all(item["acpi_handler_marker"] for item in runs),
             "kernel_powerdown": all(item["kernel_powerdown"] for item in runs),
+            "firstboot_user_created": any(item["firstboot_user_created"] for item in runs),
+            "firstboot_bypassed_after_marker": all(item["firstboot_bypassed_after_marker"] for item in runs[1:]),
+            "non_root_login": all(item["non_root_login"] for item in runs),
+            "authenticated_doas": all(item["authenticated_doas"] for item in runs),
+            "password_not_echoed": all(item["password_not_echoed"] for item in runs),
         },
         "runs": runs,
     }
