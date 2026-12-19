@@ -1,0 +1,9 @@
+[package]
+name = "ronin-core"
+version = "0.1.0"
+edition = "2021"
+description = "Núcleo Rust en desarrollo de RONIN Runtime v0.1"
+license = "MIT"
+
+[workspace]
+resolver = "2"
