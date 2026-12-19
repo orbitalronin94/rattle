@@ -38,7 +38,11 @@ def main() -> int:
     image = Path(os.environ.get("RONIN_DISK_IMAGE", "rattle-ronin-uefi.img")).resolve()
     if not image.is_file():
         raise SystemExit(f"disk image not found: {image}")
-    digest = hashlib.sha256(image.read_bytes()).hexdigest()
+    hasher = hashlib.sha256()
+    with image.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(8 * 1024 * 1024), b""):
+            hasher.update(chunk)
+    digest = hasher.hexdigest()
 
     code_candidates = [
         Path("/usr/share/OVMF/OVMF_CODE_4M.fd"),
