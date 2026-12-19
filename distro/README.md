@@ -132,7 +132,11 @@ Es un proyecto independiente de inferencia de modelos. No debe confundirse con r
 - Mantener la compatibilidad x86-64 como primer objetivo; ARM64 será un objetivo posterior, no una promesa.
 - Mantener el sistema base pequeño; entornos gráficos, runtimes ML y herramientas pesadas serán extras.
 
-## 7. Próximo trabajo: D0 en incrementos verificables
+## 7. Roadmap, benchmarks y checkpoints
+
+El plan completo de ejecución, los gates de salida C0–C11, el scorecard frente a Alpine y el protocolo A/B reproducible están en [ROADMAP.md](ROADMAP.md). El roadmap es la fuente de verdad del estado de cada checkpoint; no se marcará ninguno como completado sin logs y artefactos.
+
+## 8. Próximo trabajo: D0 en incrementos verificables
 
 1. Fijar una versión estable concreta de Alpine y registrar checksum/firma de sus artefactos.
 2. Crear un rootfs mínimo x86-64 con `apk`, musl, BusyBox y OpenRC; registrar paquetes y versiones.
