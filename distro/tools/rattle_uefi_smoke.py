@@ -182,6 +182,7 @@ def run_one_boot(
                     "serial_log": str(serial_log_path),
                     "qemu_log": str(qemu_log_path),
                     "hostname": b"rattle-ronin login:" in serial_data,
+                    "ronin_core_guest_runtime": b"RONIN_CORE_SMOKE_OK" in serial_data,
                     "dhcp": b"lease of " in serial_data or b"Obtaining IP via DHCP" in serial_data,
                     "acpi_handler_marker": b"RONIN_ACPI_POWER_EVENT" in shutdown_data,
                     "kernel_powerdown": b"Power down" in shutdown_data,
