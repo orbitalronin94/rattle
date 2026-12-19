@@ -89,7 +89,7 @@ def summarize(group_reports: list[dict]) -> dict:
     alpine_cycle = [float(item["alpine_cycle_seconds"]) for item in samples]
     rattle_cycle = [float(item["rattle_cycle_seconds"]) for item in samples]
     return {
-        "schema": "rattle-ronin-alpine-c2-paired-uefi-summary-v1",
+        "schema": "rattle-ronin-alpine-c2-paired-uefi-summary-v2",
         "scope": "ten paired QEMU TCG first-boots, first-user provisioning, authenticated login, RONIN Core smoke and clean ACPI shutdown",
         "groups": sorted(groups),
         "pair_count": len(samples),
@@ -121,6 +121,7 @@ def summarize(group_reports: list[dict]) -> dict:
             "All pairs are run on the same runner within each pair, with alternating order and fresh QEMU snapshot overlays/OVMF variables.",
             "The five groups may run on different GitHub-hosted runner instances; runner identity is recorded per group.",
             "This is QEMU TCG evidence, not a physical-hardware performance claim.",
+            "Phase timings are host-monotonic observations of guest serial milestones; they include QEMU/TCG scheduling and are diagnostic, not guest-only CPU timings.",
         ],
     }
 
