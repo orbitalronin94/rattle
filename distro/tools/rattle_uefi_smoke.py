@@ -65,10 +65,18 @@ def request_clean_poweroff(
         except TimeoutError:
             pass
         monitor.sendall(b"system_powerdown\n")
-        try:
-            monitor_reply = monitor.recv(4096)
-        except TimeoutError:
-            monitor_reply = b""
+        monitor_reply = bytearray()
+        monitor_deadline = time.monotonic() + 2
+        # Read through the HMP response until its prompt arrives. A single
+        # recv() is not guaranteed to return the complete prompt.
+        while b"(qemu)" not in monitor_reply.lower() and time.monotonic() < monitor_deadline:
+            try:
+                chunk = monitor.recv(4096)
+            except TimeoutError:
+                break
+            if not chunk:
+                break
+            monitor_reply.extend(chunk)
         # HMP acknowledges a successful command by returning to its prompt;
         # system_powerdown itself is silent. Unknown commands also return a
         # prompt, so reject explicit HMP errors rather than requiring the
