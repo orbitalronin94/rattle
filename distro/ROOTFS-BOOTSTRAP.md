@@ -4,7 +4,7 @@
 
 **ES:** El builder crea un rootfs Alpine 3.25/musl con OpenRC, BusyBox, apk, kernel virt e initramfs. También construye el paquete APK de RONIN Core desde el crate Rust incluido en este repositorio, lo firma con una clave efímera de CI, instala la clave pública en el rootfs e instala el APK mediante apk. El builder ejecuta `ronin-core --version` dentro de un chroot antes de empaquetar el rootfs. Es un artefacto de laboratorio, no una release.
 
-**EN:** The builder creates an Alpine 3.25/musl rootfs with OpenRC, BusyBox, apk, the virt kernel and initramfs. It also builds the RONIN Core APK from the Rust crate in this repository, signs it with an ephemeral CI key, installs the public key into the rootfs, and installs the APK through apk. The builder runs `ronin-core --version` inside a chroot before archiving the rootfs. This is a laboratory artifact, not a release.
+**EN:** The builder creates an Alpine 3.25/musl rootfs with OpenRC, BusyBox, apk, the virt kernel and initramfs. It also builds the RONIN Core APK from the Rust crate in this repository, signs it with an ephemeral CI key, installs the public key into the rootfs, and installs the APK through apk. The builder runs `ronin-core --version` inside a chroot before archiving the rootfs. It installs `acpid`, enables its OpenRC service, and configures the ACPI power button to call `/sbin/poweroff` for controlled VM shutdown tests. This is a laboratory artifact, not a release.
 
 ## Build / Construcción
 
@@ -29,7 +29,7 @@ The build requires the in-tree `ronin-core/rust/Cargo.toml` and `distro/packages
 
 ## Security and scope / Seguridad y alcance
 
-- The inherited empty-password root hash is replaced with a locked hash.
+- The inherited empty-password root hash is replaced with a locked hash. ACPI power-button events are handled by `acpid` and request a normal OpenRC poweroff.
 - The private APK signing key is generated in the ephemeral CI environment and is not copied into the rootfs or uploaded; only its public key is installed.
 - Alpine package signatures are verified by apk. The local RONIN Core APK is signed and installed against the public key trusted by the target rootfs.
 - Package versions are recorded; repository snapshots and package archives are not vendored, so long-term bit-for-bit reproducibility is not claimed.
