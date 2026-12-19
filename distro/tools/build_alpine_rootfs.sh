@@ -99,15 +99,13 @@ fi
 grep -q '^root:!:' "$ROOTFS_DIR/etc/shadow"
 # The first-boot wrapper owns ttyS0, then execs getty after provisioning.
 sed -i '/^ttyS0:/d' "$ROOTFS_DIR/etc/inittab"
-mkdir -p "$ROOTFS_DIR/usr/lib/rattle"
-gzip -9 -n -c "$REPO_ROOT/distro/tools/rattle-firstboot-console.sh" \
-  > "$ROOTFS_DIR/usr/lib/rattle/firstboot-console.sh.gz"
-install -Dm755 "$REPO_ROOT/distro/tools/rattle-firstboot-launcher.sh" \
+sh "$REPO_ROOT/distro/tools/build_firstboot_launcher.sh" \
+  "$REPO_ROOT/distro/tools/rattle-firstboot-console.sh" \
   "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console"
 sh -n "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console"
-test -x "$ROOTFS_DIR/bin/gzip"
-chroot "$ROOTFS_DIR" gzip -t /usr/lib/rattle/firstboot-console.sh.gz
-chroot "$ROOTFS_DIR" gzip -dc /usr/lib/rattle/firstboot-console.sh.gz | sh -n
+for applet in awk base64 gzip; do
+  chroot "$ROOTFS_DIR" sh -c "command -v $applet >/dev/null"
+done
 printf '%s\n' 'ttyS0::respawn:/usr/sbin/rattle-firstboot-console' >> "$ROOTFS_DIR/etc/inittab"
 grep -q 'rattle-firstboot-console' "$ROOTFS_DIR/etc/inittab"
 test -x "$ROOTFS_DIR/usr/bin/doas"
@@ -203,12 +201,19 @@ sysfs /sys   sysfs defaults  0 0
 devpts /dev/pts devpts gid=5,mode=620 0 0
 tmpfs /run   tmpfs mode=0755,nosuid,nodev 0 0
 EOF
-# Kernel ip=dhcp owns address configuration; an empty ifupdown source keeps OpenRC networking parseable.
-ln -s /dev/null "$ROOTFS_DIR/etc/network/interfaces"
-cat > "$ROOTFS_DIR/etc/motd" <<'EOF'
-Rattle Ronin bootstrap
-Laboratory image — not a production distribution.
+# OpenRC ifupdown configures eth0 after the root filesystem is mounted.
+cat > "$ROOTFS_DIR/etc/network/interfaces" <<'EOF'
+auto lo
+iface lo inet loopback
+
+auto eth0
+iface eth0 inet dhcp
 EOF
+cat > "$ROOTFS_DIR/etc/issue" <<'EOF'
+Rattle Ronin — Alpine Linux 3.25
+Kernel \\r on \\m (\\l)
+EOF
+rm -f "$ROOTFS_DIR/etc/motd"
 # Enable only standard OpenRC services that are part of the installed package set.
 for service in devfs dmesg mdev; do
   [ -x "$ROOTFS_DIR/etc/init.d/$service" ] && ln -sf "/etc/init.d/$service" "$ROOTFS_DIR/etc/runlevels/sysinit/$service"
@@ -249,7 +254,7 @@ printf '%s\n' "schema=rattle-ronin-rootfs-manifest-v2" \
   "firstboot_console=local-interactive-user-provisioning" \
   "privilege_tool=doas" "admin_group=wheel" "doas_requires_password=yes" \
   "root_account=locked" \
-  "network_config=kernel-ip-dhcp" \
+  "network_config=openrc-ifupdown-eth0-dhcp" \
   "ronin_core_version=$(cat "$OUT_DIR/ronin-core-version.txt")" \
   "ronin_core_smoke=$RONIN_CORE_SMOKE" \
   "package_count=$(wc -l < "$OUT_DIR/packages.txt" | tr -d ' ')" \
