@@ -46,6 +46,10 @@ if grep -q '^root::' "$ROOTFS_DIR/etc/shadow"; then
   sed -i 's/^root::/root:!:/' "$ROOTFS_DIR/etc/shadow"
 fi
 grep -q '^root:!:' "$ROOTFS_DIR/etc/shadow"
+if ! grep -q '^ttyS0:' "$ROOTFS_DIR/etc/inittab"; then
+  printf '%s\n' 'ttyS0::respawn:/sbin/getty -L 115200 ttyS0 vt100' >> "$ROOTFS_DIR/etc/inittab"
+fi
+grep -q '^ttyS0::respawn:' "$ROOTFS_DIR/etc/inittab"
 cat > "$ROOTFS_DIR/etc/os-release" <<'EOF'
 NAME="Rattle Ronin"
 ID=rattle-ronin
