@@ -42,7 +42,7 @@ printf '%s\n' \
 
 apk --root "$ROOTFS_DIR" --initdb --arch "$ARCH" \
   --keys-dir /etc/apk/keys --repositories-file "$OUT_DIR/repositories" \
-  add alpine-base openrc linux-virt
+  add alpine-base openrc linux-virt acpid
 
 # Build the in-tree RONIN Core APK with an ephemeral CI signing key, trust its
 # public half inside the target rootfs, and install the signed local package.
@@ -65,7 +65,7 @@ grep -q '^RONIN ' "$OUT_DIR/ronin-core-version.txt"
 
 mkdir -p "$ROOTFS_DIR/etc/runlevels/sysinit" "$ROOTFS_DIR/etc/runlevels/boot" \
   "$ROOTFS_DIR/etc/runlevels/default" "$ROOTFS_DIR/etc/runlevels/shutdown"
-mkdir -p "$ROOTFS_DIR/etc/network" "$ROOTFS_DIR/root" "$ROOTFS_DIR/var/log"
+mkdir -p "$ROOTFS_DIR/etc/network" "$ROOTFS_DIR/etc/acpi/events" "$ROOTFS_DIR/usr/local/sbin" "$ROOTFS_DIR/root" "$ROOTFS_DIR/var/log"
 # Never ship Alpine's bootstrap root account with an empty password.
 if grep -q '^root::' "$ROOTFS_DIR/etc/shadow"; then
   sed -i 's/^root::/root:!:/' "$ROOTFS_DIR/etc/shadow"
@@ -75,6 +75,25 @@ if ! grep -q '^ttyS0:' "$ROOTFS_DIR/etc/inittab"; then
   printf '%s\n' 'ttyS0::respawn:/sbin/getty -L 115200 ttyS0 vt100' >> "$ROOTFS_DIR/etc/inittab"
 fi
 grep -q '^ttyS0::respawn:' "$ROOTFS_DIR/etc/inittab"
+
+# Ensure the ACPI power-button driver is loaded before the acpid daemon.
+touch "$ROOTFS_DIR/etc/modules"
+if ! grep -qx 'button' "$ROOTFS_DIR/etc/modules"; then
+  printf '%s\\n' 'button' >> "$ROOTFS_DIR/etc/modules"
+fi
+cat > "$ROOTFS_DIR/usr/local/sbin/ronin-acpi-poweroff" <<'EOF'
+#!/bin/sh
+# Explicit evidence that the guest received the ACPI power-button event.
+echo "RONIN_ACPI_POWER_EVENT" > /dev/ttyS0
+exec /sbin/poweroff
+EOF
+chmod 0755 "$ROOTFS_DIR/usr/local/sbin/ronin-acpi-poweroff"
+rm -f "$ROOTFS_DIR/etc/acpi/events/anything"
+cat > "$ROOTFS_DIR/etc/acpi/events/power-button" <<'EOF'
+event=button/power.*
+action=/usr/local/sbin/ronin-acpi-poweroff
+EOF
+
 
 # Execute RONIN Core inside the booted guest, not only in the build chroot.
 mkdir -p "$ROOTFS_DIR/etc/local.d"
@@ -131,10 +150,10 @@ EOF
 for service in devfs dmesg mdev; do
   [ -x "$ROOTFS_DIR/etc/init.d/$service" ] && ln -sf "/etc/init.d/$service" "$ROOTFS_DIR/etc/runlevels/sysinit/$service"
 done
-for service in hwdrivers hostname networking; do
+for service in modules hwdrivers hostname networking; do
   [ -x "$ROOTFS_DIR/etc/init.d/$service" ] && ln -sf "/etc/init.d/$service" "$ROOTFS_DIR/etc/runlevels/boot/$service"
 done
-for service in bootmisc syslog crond; do
+for service in acpid bootmisc syslog crond local; do
   [ -x "$ROOTFS_DIR/etc/init.d/$service" ] && ln -sf "/etc/init.d/$service" "$ROOTFS_DIR/etc/runlevels/default/$service"
 done
 
