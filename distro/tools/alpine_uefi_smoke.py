@@ -158,20 +158,25 @@ def main() -> int:
                         client.sendall(b"root\n\n")
                         wait_serial(client, serial_log, rb"#\s*$", 30)
 
-                    client.sendall(
-                        b"echo RR_ALPINE_RELEASE_BEGIN; cat /etc/alpine-release; "
-                        b"echo RR_ALPINE_RELEASE_END; "
-                        b"ip link show eth0; echo RR_ETH0_PRESENT; poweroff\n"
+                    client.sendall(b"echo RR_RELEASE_BEGIN\\n")
+                    wait_serial(client, serial_log, rb"(?:^|\\r\\n)RR_RELEASE_BEGIN\\r?\\n", 10)
+
+                    client.sendall(b"cat /etc/alpine-release\\n")
+                    release = wait_serial(
+                        client, serial_log,
+                        rb"(?:^|\\r\\n)" + re.escape(VERSION.encode()) + rb"\\r?\\n", 10
                     )
-                    transcript = wait_serial(
-                        client, serial_log, rb"RR_ETH0_PRESENT", 45
-                    )
-                    if VERSION.encode() not in transcript:
-                        raise RuntimeError(f"guest did not report Alpine {VERSION}; serial tail: {transcript[-4000:]!r}")
-                    if b"RR_ALPINE_RELEASE_END" not in transcript:
-                        raise RuntimeError(f"release probe did not finish; serial tail: {transcript[-4000:]!r}")
-                    if b"RR_ETH0_PRESENT" not in transcript:
-                        raise RuntimeError(f"virtio network interface eth0 not detected; serial tail: {transcript[-4000:]!r}")
+                    if VERSION.encode() not in release:
+                        raise RuntimeError(f"guest did not report Alpine {VERSION}; serial tail: {release[-4000:]!r}")
+
+                    client.sendall(b"ip link show eth0\\n")
+                    network = wait_serial(client, serial_log, rb"(?:^|\\r\\n)\\d+: eth0:", 10)
+                    if b"eth0:" not in network:
+                        raise RuntimeError(f"virtio network interface eth0 not detected; serial tail: {network[-4000:]!r}")
+
+                    client.sendall(b"echo RR_ETH0_PRESENT\\n")
+                    wait_serial(client, serial_log, rb"(?:^|\\r\\n)RR_ETH0_PRESENT\\r?\\n", 10)
+                    client.sendall(b"poweroff\\n")
 
                 try:
                     exit_code = proc.wait(timeout=30)
