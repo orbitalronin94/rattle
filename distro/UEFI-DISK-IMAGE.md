@@ -18,11 +18,11 @@ The image builder uses mtools and filesystem image creation; it does not require
 
 ## Build and test
 
-The workflow rebuilds the rootfs, assembles the sparse GPT image, verifies its partition table and checksums, then boots it with OVMF/QEMU under TCG. Serial and QEMU logs are uploaded even when the boot test fails.
+The workflow rebuilds the rootfs, builds and installs the in-tree RONIN Core APK, executes `ronin-core --version` inside chroot, assembles the sparse GPT image, verifies its partition table and checksums, then boots it with OVMF/QEMU under TCG. Serial and QEMU logs are uploaded even when the boot test fails.
 
 ## Security / Seguridad
 
-- Root remains locked; no password or private signing key is embedded.
+- Root remains locked; no password or private signing key is embedded. The RONIN Core APK signing key is ephemeral in CI; only the public key is included in the rootfs.
 - The image is a development artifact and must not be exposed as a production service.
 - No installer, first-boot user creation, persistent upgrade/rollback or recovery path is claimed.
 - The root filesystem uses a pinned Alpine branch but not a vendored repository snapshot; bit-for-bit reproducibility is not yet claimed.

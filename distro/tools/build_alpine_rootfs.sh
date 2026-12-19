@@ -1,6 +1,6 @@
 #!/bin/sh
-# Build the first Rattle Ronin Alpine/musl rootfs bootstrap.
-# Run inside Alpine 3.25 as root. This is a rootfs artifact, not a bootable disk.
+# Build the first Rattle Ronin Alpine/musl rootfs bootstrap, including RONIN Core.
+# Run inside Alpine 3.25 as root. This is a rootfs artifact, not a release image.
 set -eu
 
 ALPINE_BRANCH="${ALPINE_BRANCH:-v3.25}"
@@ -8,6 +8,7 @@ ROOTFS_DIR="${ROOTFS_DIR:-$PWD/out/rootfs}"
 OUT_DIR="${OUT_DIR:-$PWD/out}"
 ARCH="${APK_ARCH:-x86_64}"
 REPOSITORIES_FILE="${REPOSITORIES_FILE:-/etc/apk/repositories}"
+REPO_ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)"
 
 case "$ROOTFS_DIR" in
   ""|"/"|"/." ) echo "Refusing unsafe ROOTFS_DIR: $ROOTFS_DIR" >&2; exit 2 ;;
@@ -22,6 +23,11 @@ case "$(cat /etc/alpine-release)" in
   *) echo "Expected Alpine 3.25, got $(cat /etc/alpine-release)" >&2; exit 2 ;;
 esac
 [ -f "$REPOSITORIES_FILE" ] || { echo "Missing repositories file: $REPOSITORIES_FILE" >&2; exit 2; }
+for tool in abuild abuild-keygen cargo rustc; do
+  command -v "$tool" >/dev/null 2>&1 || { echo "Missing required build tool: $tool" >&2; exit 2; }
+done
+[ -f "$REPO_ROOT/ronin-core/rust/Cargo.toml" ] || { echo "Missing in-tree RONIN Core Rust crate" >&2; exit 2; }
+[ -f "$REPO_ROOT/distro/packages/ronin-core/APKBUILD" ] || { echo "Missing RONIN Core APKBUILD" >&2; exit 2; }
 
 rm -rf "$ROOTFS_DIR"
 mkdir -p "$ROOTFS_DIR" "$OUT_DIR"
@@ -38,9 +44,28 @@ apk --root "$ROOTFS_DIR" --initdb --arch "$ARCH" \
   --keys-dir /etc/apk/keys --repositories-file "$OUT_DIR/repositories" \
   add alpine-base openrc linux-virt
 
+# Build the in-tree RONIN Core APK with an ephemeral CI signing key, trust its
+# public half inside the target rootfs, and install the signed local package.
+abuild-keygen -a -n
+PUBKEY="$(find "$HOME/.config/abuild" -maxdepth 1 -name '*.rsa.pub' -type f -print -quit)"
+[ -n "$PUBKEY" ] && [ -f "$PUBKEY" ] || { echo "abuild did not create a public key" >&2; exit 2; }
+mkdir -p "$ROOTFS_DIR/etc/apk/keys"
+install -Dm644 "$PUBKEY" "/etc/apk/keys/$(basename "$PUBKEY")"
+install -m 0644 "$PUBKEY" "$ROOTFS_DIR/etc/apk/keys/$(basename "$PUBKEY")"
+(
+  cd "$REPO_ROOT/distro/packages/ronin-core"
+  abuild -F -r
+)
+APK_FILE="$(find "$REPO_ROOT" "$HOME" -type f -name 'ronin-core-*.apk' -print -quit 2>/dev/null || true)"
+[ -n "$APK_FILE" ] && [ -f "$APK_FILE" ] || { echo "RONIN Core APK was not produced" >&2; exit 2; }
+apk --root "$ROOTFS_DIR" --repositories-file "$OUT_DIR/repositories" \
+  --keys-dir "$ROOTFS_DIR/etc/apk/keys" add "$APK_FILE"
+chroot "$ROOTFS_DIR" /usr/bin/ronin-core --version > "$OUT_DIR/ronin-core-version.txt"
+grep -q '^RONIN ' "$OUT_DIR/ronin-core-version.txt"
+
 mkdir -p "$ROOTFS_DIR/etc/runlevels/sysinit" "$ROOTFS_DIR/etc/runlevels/boot" \
   "$ROOTFS_DIR/etc/runlevels/default" "$ROOTFS_DIR/etc/runlevels/shutdown"
-mkdir -p "$ROOTFS_DIR"/etc/network "$ROOTFS_DIR"/root "$ROOTFS_DIR"/var/log
+mkdir -p "$ROOTFS_DIR/etc/network" "$ROOTFS_DIR/root" "$ROOTFS_DIR/var/log"
 # Never ship Alpine's bootstrap root account with an empty password.
 if grep -q '^root::' "$ROOTFS_DIR/etc/shadow"; then
   sed -i 's/^root::/root:!:/' "$ROOTFS_DIR/etc/shadow"
@@ -92,16 +117,18 @@ done
 # Capture package versions and the exact base repository configuration.
 apk --root "$ROOTFS_DIR" info -v | LC_ALL=C sort > "$OUT_DIR/packages.txt"
 cp "$OUT_DIR/repositories" "$ROOTFS_DIR/etc/apk/repositories"
-printf '%s\n' "schema=rattle-ronin-rootfs-manifest-v1" \
+printf '%s\n' "schema=rattle-ronin-rootfs-manifest-v2" \
   "alpine_branch=$ALPINE_BRANCH" "architecture=$ARCH" \
   "kernel_package=linux-virt" "init=OpenRC" "libc=musl" \
+  "ronin_core=installed-from-in-tree-signed-apk" \
+  "ronin_core_version=$(cat "$OUT_DIR/ronin-core-version.txt")" \
   "package_count=$(wc -l < "$OUT_DIR/packages.txt" | tr -d ' ')" \
   > "$OUT_DIR/rootfs-manifest.txt"
 
 # Stable archive metadata. Package payload bytes remain those signed by Alpine.
 tar --sort=name --format=posix --numeric-owner --owner=0 --group=0 \
   --mtime='UTC 2026-01-01' -C "$ROOTFS_DIR" -cf - . | gzip -n > "$OUT_DIR/rattle-ronin-rootfs.tar.gz"
-( cd "$OUT_DIR" && sha256sum rattle-ronin-rootfs.tar.gz packages.txt rootfs-manifest.txt > SHA256SUMS )
+( cd "$OUT_DIR" && sha256sum rattle-ronin-rootfs.tar.gz packages.txt rootfs-manifest.txt ronin-core-version.txt > SHA256SUMS )
 
 echo "Rootfs created: $OUT_DIR/rattle-ronin-rootfs.tar.gz"
 cat "$OUT_DIR/rootfs-manifest.txt"
