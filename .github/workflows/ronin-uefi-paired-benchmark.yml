@@ -54,7 +54,7 @@ jobs:
             distro/tools/benchmark_uefi_pair.py \
             distro/tools/test_benchmark_uefi_pair.py \
             distro/tools/aggregate_uefi_pair.py \
-            distro/tools/test_aggregate_uefi_pair.py
+            distro/tools/test_aggregate_uefi_pair.py \
             distro/tools/benchmark_rootfs_pair.py \
             distro/tools/test_benchmark_rootfs_pair.py
           python3 -m unittest discover -s distro/tools -p 'test_*uefi_pair.py' -v
