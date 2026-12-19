@@ -70,6 +70,7 @@ jobs:
           mkdir -p artifacts
           python3 distro/tools/alpine_uefi_smoke.py
       - name: Upload serial transcript, firmware log and result
+        if: always()
         uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.2
         with:
           name: alpine-3.25.1-uefi-qemu-smoke-${{ github.run_id }}

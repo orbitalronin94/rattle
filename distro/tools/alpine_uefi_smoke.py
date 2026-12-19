@@ -167,11 +167,11 @@ def main() -> int:
                         client, serial_log, rb"RR_ETH0_PRESENT", 45
                     )
                     if VERSION.encode() not in transcript:
-                        raise RuntimeError("guest did not report the expected Alpine release")
+                        raise RuntimeError(f"guest did not report Alpine {VERSION}; serial tail: {transcript[-4000:]!r}")
                     if b"RR_ALPINE_RELEASE_END" not in transcript:
-                        raise RuntimeError("release probe did not finish")
+                        raise RuntimeError(f"release probe did not finish; serial tail: {transcript[-4000:]!r}")
                     if b"RR_ETH0_PRESENT" not in transcript:
-                        raise RuntimeError("virtio network interface eth0 not detected")
+                        raise RuntimeError(f"virtio network interface eth0 not detected; serial tail: {transcript[-4000:]!r}")
 
                 try:
                     exit_code = proc.wait(timeout=30)
