@@ -66,6 +66,11 @@ grep -q '^RONIN ' "$OUT_DIR/ronin-core-version.txt"
 mkdir -p "$ROOTFS_DIR/etc/runlevels/sysinit" "$ROOTFS_DIR/etc/runlevels/boot" \
   "$ROOTFS_DIR/etc/runlevels/default" "$ROOTFS_DIR/etc/runlevels/shutdown"
 mkdir -p "$ROOTFS_DIR/etc/network" "$ROOTFS_DIR/etc/acpi/events" "$ROOTFS_DIR/root" "$ROOTFS_DIR/var/log"
+# linux-virt ships ACPI button and evdev as modules; load both before acpid.
+cat > "$ROOTFS_DIR/etc/modules" <<'EOF'
+button
+evdev
+EOF
 # Never ship Alpine's bootstrap root account with an empty password.
 if grep -q '^root::' "$ROOTFS_DIR/etc/shadow"; then
   sed -i 's/^root::/root:!:/' "$ROOTFS_DIR/etc/shadow"
@@ -143,13 +148,16 @@ chmod 0755 "$ROOTFS_DIR/etc/acpi/power-button"
 for service in devfs dmesg mdev; do
   [ -x "$ROOTFS_DIR/etc/init.d/$service" ] && ln -sf "/etc/init.d/$service" "$ROOTFS_DIR/etc/runlevels/sysinit/$service"
 done
-for service in hwdrivers hostname networking; do
+for service in modules hwdrivers hostname networking; do
   [ -x "$ROOTFS_DIR/etc/init.d/$service" ] && ln -sf "/etc/init.d/$service" "$ROOTFS_DIR/etc/runlevels/boot/$service"
 done
 for service in bootmisc syslog crond acpid; do
   [ -x "$ROOTFS_DIR/etc/init.d/$service" ] && ln -sf "/etc/init.d/$service" "$ROOTFS_DIR/etc/runlevels/default/$service"
 done
+test -x "$ROOTFS_DIR/etc/init.d/modules"
 test -x "$ROOTFS_DIR/etc/init.d/acpid"
+grep -qx 'button' "$ROOTFS_DIR/etc/modules"
+grep -qx 'evdev' "$ROOTFS_DIR/etc/modules"
 test -x "$ROOTFS_DIR/etc/acpi/power-button"
 grep -qx 'PWRB power-button' "$ROOTFS_DIR/etc/acpid.conf"
 grep -qx 'PWRF power-button' "$ROOTFS_DIR/etc/acpid.conf"
