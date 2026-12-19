@@ -187,19 +187,32 @@ C2_TEST_USERNAME = "ronintest"
 C2_TEST_PASSWORD = b"Rattle-C2-Test-Only-2026!"
 
 
-def provision_firstboot_user(serial: socket.socket, serial_log) -> bytes:
-    """Drive the local first-boot wizard using a disposable CI-only credential."""
+def provision_firstboot_user(
+    serial: socket.socket, serial_log, boot_started: float
+) -> tuple[bytes, dict]:
+    """Drive first boot and record timings at the interactive C2 milestones."""
     data = bytearray()
+    phases = {}
+    prompt_wait_started = time.monotonic()
     data.extend(wait_serial(serial, serial_log, rb"RATTLE_FIRSTBOOT_USERNAME:\s*$", 180))
+    username_prompt_at = time.monotonic()
+    phases["qemu_start_to_firstboot_prompt_seconds"] = round(username_prompt_at - boot_started, 3)
+    phases["firstboot_prompt_wait_seconds"] = round(username_prompt_at - prompt_wait_started, 3)
     serial.sendall((C2_TEST_USERNAME + "\n").encode())
     data.extend(wait_serial(serial, serial_log, rb"New password:\s*$", 45))
+    new_password_prompt_at = time.monotonic()
+    phases["username_to_password_prompt_seconds"] = round(new_password_prompt_at - username_prompt_at, 3)
     time.sleep(1.0)
     serial.sendall(C2_TEST_PASSWORD + b"\n")
     data.extend(wait_serial(serial, serial_log, rb"Retype (?:new )?password:\s*$", 45))
+    retype_prompt_at = time.monotonic()
+    phases["password_to_retype_prompt_seconds"] = round(retype_prompt_at - new_password_prompt_at, 3)
     time.sleep(1.0)
     serial.sendall(C2_TEST_PASSWORD + b"\n")
     data.extend(wait_serial(serial, serial_log, rb"RATTLE_FIRSTBOOT_COMPLETE", 90))
-    return bytes(data)
+    complete_at = time.monotonic()
+    phases["firstboot_prompt_to_complete_seconds"] = round(complete_at - username_prompt_at, 3)
+    return bytes(data), phases
 
 
 def verify_non_root_and_doas(serial: socket.socket, serial_log) -> bytes:
@@ -266,13 +279,30 @@ def run_one_boot(
             try:
                 serial = connect_unix(serial_path, proc, timeout=30)
                 with serial:
+                    phase_timings = {
+                        "qemu_start_to_serial_connect_seconds": round(time.monotonic() - boot_started, 3)
+                    }
                     if boot_index == 1:
-                        serial_data = bytearray(provision_firstboot_user(serial, serial_log))
+                        firstboot_data, firstboot_phases = provision_firstboot_user(
+                            serial, serial_log, boot_started
+                        )
+                        serial_data = bytearray(firstboot_data)
+                        phase_timings.update(firstboot_phases)
+                        firstboot_complete_at = time.monotonic()
                     else:
                         serial_data = bytearray()
+                        firstboot_complete_at = time.monotonic()
+                    login_wait_started = time.monotonic()
                     serial_data.extend(
                         wait_serial(serial, serial_log, rb"rattle-ronin login:\s*$", 240)
                     )
+                    login_prompt_at = time.monotonic()
+                    phase_timings["qemu_start_to_login_prompt_seconds"] = round(login_prompt_at - boot_started, 3)
+                    if boot_index == 1:
+                        phase_timings["firstboot_complete_to_login_prompt_seconds"] = round(
+                            login_prompt_at - firstboot_complete_at, 3
+                        )
+                    phase_timings["login_prompt_wait_seconds"] = round(login_prompt_at - login_wait_started, 3)
                     if boot_index > 1 and b"RATTLE_FIRSTBOOT_USERNAME" in serial_data:
                         raise RuntimeError("first-boot wizard unexpectedly repeated after completion")
                     if b"lease of " not in serial_data and b"Obtaining IP via DHCP" not in serial_data:
@@ -293,17 +323,26 @@ def run_one_boot(
                         raise RuntimeError(
                             f"RONIN Core guest-side CLI smoke failed; serial tail={bytes(serial_data[-4000:])!r}"
                         )
+                    login_started = time.monotonic()
                     login_data = verify_non_root_and_doas(serial, serial_log)
+                    authenticated_at = time.monotonic()
+                    phase_timings["login_prompt_to_authenticated_doas_seconds"] = round(
+                        authenticated_at - login_started, 3
+                    )
+                    phase_timings["qemu_start_to_authenticated_doas_seconds"] = round(
+                        authenticated_at - boot_started, 3
+                    )
                     serial_data.extend(login_data)
                     if C2_TEST_PASSWORD in bytes(serial_data):
                         raise RuntimeError("C2 test password appeared in serial output")
-                    boot_seconds = time.monotonic() - boot_started
+                    boot_seconds = authenticated_at - boot_started
                     shutdown_data, shutdown_seconds = request_clean_poweroff(
                         proc, serial, serial_log, monitor_path, qemu_log
                     )
                 return {
                     "boot": boot_index,
                     "boot_seconds": round(boot_seconds, 3),
+                    "phase_timings": phase_timings,
                     "clean_shutdown": True,
                     "shutdown_seconds": round(shutdown_seconds, 3),
                     "serial_log": str(serial_log_path),
