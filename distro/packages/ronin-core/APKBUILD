@@ -1,0 +1,34 @@
+# Alpine package recipe for the in-tree RONIN Core Rust runtime.
+# This is a repository-local bootstrap recipe; a release recipe must move to
+# a pinned source archive and a committed SHA-256 before publication.
+pkgname=ronin-core
+pkgver=0.1.0
+pkgrel=0
+pkgdesc="RONIN Core declarative systems model runtime"
+url="https://github.com/orbitalronin94/rattle"
+arch="x86_64"
+license="MIT"
+depends="libgcc"
+makedepends="cargo rust"
+options="!check"
+builddir="$srcdir/$pkgname-$pkgver"
+
+_repo_root() {
+  printf '%s\n' "$startdir/../../.."
+}
+
+build() {
+  local root="$(_repo_root)"
+  cargo build --locked --release --manifest-path "$root/ronin-core/rust/Cargo.toml"
+}
+
+check() {
+  local root="$(_repo_root)"
+  cargo test --locked --manifest-path "$root/ronin-core/rust/Cargo.toml"
+}
+
+package() {
+  local root="$(_repo_root)"
+  install -Dm755 "$root/ronin-core/rust/target/release/ronin-core" \
+    "$pkgdir/usr/bin/ronin-core"
+}
