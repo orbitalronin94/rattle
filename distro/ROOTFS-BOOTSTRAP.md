@@ -41,6 +41,16 @@ The build requires the in-tree `ronin-core/rust/Cargo.toml` and `distro/packages
 - The rootfs is not by itself a disk image or installer. First-boot user creation, persistent updates/rollback and recovery remain separate gates.
 - Do not use this bootstrap artifact as a production system or expose a root login.
 
+## C2 — primer usuario / First user
+
+**ES:** El rootfs instala `doas` y el wrapper root-owned `/usr/sbin/rattle-firstboot-console`. La entrada ttyS0 de inittab ejecuta el wrapper antes de getty. Root permanece bloqueado; no se incluye un usuario ni una contraseña predeterminados. El asistente crea un usuario local, configura la contraseña con BusyBox `passwd` (sin eco), lo añade a `wheel` y crea `/etc/doas.conf` con la única regla `permit :wheel as root`, root:root 0400. No se permite `nopass`, `persist` ni drop-ins `/etc/doas.d`. El marcador versionado se escribe atómicamente en `/var/lib/rattle-ronin`. Los reinicios posteriores validan cuenta y política, omiten el asistente y ejecutan getty.
+
+**EN:** The rootfs installs `doas` and the root-owned `/usr/sbin/rattle-firstboot-console` wrapper. The ttyS0 inittab entry runs the wrapper before getty. Root remains locked; no default user or password is shipped. The wizard creates a local user, sets the password through BusyBox `passwd` (no echo), adds the user to `wheel`, and creates `/etc/doas.conf` with the single rule `permit :wheel as root`, root:root mode 0400. `nopass`, `persist`, and `/etc/doas.d` drop-ins are not allowed. A versioned marker is written atomically under `/var/lib/rattle-ronin`. Subsequent boots validate the account and policy, bypass the wizard, and exec getty.
+
+**ES:** Run [50486092003](https://github.com/orbitalronin94/rattle/actions/runs/50486092003) completó cinco grupos × cuatro ciclos = **20/20**. Los cinco primeros arranques provisionaron usuario; los 15 reinicios siguientes omitieron el asistente. Los 20 ciclos validaron login no-root, doas autenticado, contraseña ausente de logs, DHCP, RONIN Core y apagado ACPI limpio. El harness unitario pasó validación de nombres, interrupción/reanudación y marcador manipulado. Medianas QEMU/TCG: 64,380 s hasta prueba de login y 6,000 s de apagado. C2 está validado en PR #30; merge pendiente.
+
+**EN:** Run [50486092003](https://github.com/orbitalronin94/rattle/actions/runs/50486092003) completed five groups × four cycles = **20/20**. The five first boots provisioned a user; the next 15 reboots bypassed the wizard. All 20 cycles validated non-root login, authenticated doas, no password in logs, DHCP, RONIN Core, and clean ACPI shutdown. The unit harness passed username validation, interrupted-setup/resume, and tampered-marker checks. QEMU/TCG medians: 64.380 s to login test and 6.000 s shutdown. C2 is validated in PR #30; merge pending.
+
 ## Next gate / Siguiente etapa
 
 **ES:** C1 está superado. El siguiente gate es implementar C2: primer usuario no-root, privilegios mínimos, configuración idempotente y recuperación tras interrupción. La implementación debe conservar root bloqueado y no registrar contraseñas ni secretos. Mantener el baseline upstream de Alpine separado.
