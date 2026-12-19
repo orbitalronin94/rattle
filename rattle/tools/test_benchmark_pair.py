@@ -52,7 +52,7 @@ class BenchmarkPairTests(unittest.TestCase):
         self.assertEqual(result["invalid_pairs"], 1)
         self.assertEqual(result["candidate_wins"], 1)
         self.assertEqual(result["candidate_losses"], 1)
-        self.assertEqual(result["candidate_speedup"]["median"], 1.0)
+        self.assertAlmostEqual(result["candidate_speedup"]["median"], (1.25 + (10.0 / 12.0)) / 2.0)
 
     def test_paired_comparison_empty_when_no_complete_success(self):
         result = MODULE.paired_comparison([], "upstream", "ronin")
