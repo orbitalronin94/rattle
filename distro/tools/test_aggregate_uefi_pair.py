@@ -1,0 +1,79 @@
+import importlib.util
+from pathlib import Path
+import unittest
+
+SCRIPT = Path(__file__).with_name("aggregate_uefi_pair.py")
+SPEC = importlib.util.spec_from_file_location("aggregate_uefi_pair", SCRIPT)
+MODULE = importlib.util.module_from_spec(SPEC)
+assert SPEC.loader is not None
+SPEC.loader.exec_module(MODULE)
+
+
+def group(group_id, pair_ids, speedups):
+    pairs = []
+    for pair_id, speedup in zip(pair_ids, speedups):
+        checks = {"uefi": True, "firstboot": True, "doas": True, "acpi": True}
+        alpine = {
+            "checks": checks,
+            "qemu_version": "QEMU 8.2",
+            "disk_sha256": "a" * 64,
+        }
+        rattle = {
+            "checks": checks,
+            "qemu_version": "QEMU 8.2",
+            "disk_sha256": "b" * 64,
+        }
+        pairs.append({
+            "pair": pair_id,
+            "alpine": alpine,
+            "rattle_ronin": rattle,
+            "alpine_boot_seconds": 10.0,
+            "rattle_boot_seconds": 9.0,
+            "alpine_shutdown_seconds": 2.0,
+            "rattle_shutdown_seconds": 1.8,
+            "alpine_cycle_seconds": 12.0,
+            "rattle_cycle_seconds": 10.8,
+            "boot_speedup": 10.0 / 9.0,
+            "shutdown_speedup": 2.0 / 1.8,
+            "cycle_speedup": speedup,
+        })
+    return {"pair_group": group_id, "host_runner": f"runner-{group_id}", "pairs": pairs}
+
+
+class UefiAggregationTests(unittest.TestCase):
+    def reports(self, speedups=None):
+        speedups = speedups or [1.01] * 10
+        return [
+            group(g, [2 * g - 1, 2 * g], speedups[2 * g - 2:2 * g])
+            for g in range(1, 6)
+        ]
+
+    def test_aggregates_exactly_ten_pairs(self):
+        result = MODULE.summarize(self.reports())
+        self.assertEqual(result["pair_count"], 10)
+        self.assertTrue(result["strict_v1_boot_gate"]["passed"])
+
+    def test_one_cycle_loss_blocks_strict_gate(self):
+        result = MODULE.summarize(self.reports([1.01] * 9 + [0.99]))
+        self.assertFalse(result["strict_v1_boot_gate"]["passed"])
+        self.assertEqual(result["strict_v1_boot_gate"]["rattle_cycle_losses"], 1)
+
+    def test_missing_group_fails_closed(self):
+        with self.assertRaises(ValueError):
+            MODULE.summarize(self.reports()[:-1])
+
+    def test_failed_guest_check_fails_closed(self):
+        reports = self.reports()
+        reports[0]["pairs"][0]["alpine"]["checks"]["doas"] = False
+        with self.assertRaises(ValueError):
+            MODULE.summarize(reports)
+
+    def test_changed_disk_hash_fails_closed(self):
+        reports = self.reports()
+        reports[1]["pairs"][0]["rattle_ronin"]["disk_sha256"] = "c" * 64
+        with self.assertRaises(ValueError):
+            MODULE.summarize(reports)
+
+
+if __name__ == "__main__":
+    unittest.main()
