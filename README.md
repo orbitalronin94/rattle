@@ -160,10 +160,6 @@ La decisión está aplazada. Antes de anunciar soporte se probarán dispositivos
 
 El plan detallado, los gates y los criterios de aceptación están en [distro/ROADMAP.md](distro/ROADMAP.md).
 
-## Plan de ejecución posterior a C1
-
-C1 y C2 han superado sus gates de laboratorio. El siguiente paso principal es C3: especificar e implementar instalador y recuperación sobre el usuario no-root ya probado. C5 (threat model, SBOM, claves, permisos y política CVE) continúa como línea transversal; C4 depende de C3 y de la cadena de firma. C6/C7 pueden avanzar aislados del camino crítico, C8 exige perfiles equivalentes, y C9–C11 siguen siendo gates posteriores. Android ARM64 permanece como objetivo opcional separado. Los criterios detallados están en [distro/ROADMAP.md](distro/ROADMAP.md).
-
 ## Plan de ejecución posterior a C2
 
 C1 y C2 han superado sus gates de laboratorio. El siguiente paso principal es C3: especificar e implementar instalador y recuperación sobre el usuario no-root ya probado. C5 (threat model, SBOM, claves, permisos y política CVE) continúa como línea transversal; C4 depende de C3 y de la cadena de firma. C6/C7 pueden avanzar aislados del camino crítico, C8 exige perfiles equivalentes, y C9–C11 siguen siendo gates posteriores. Android ARM64 permanece como objetivo opcional separado. Los criterios detallados están en [distro/ROADMAP.md](distro/ROADMAP.md).
@@ -171,8 +167,7 @@ C1 y C2 han superado sus gates de laboratorio. El siguiente paso principal es C3
 ## 8. Lo que todavía no existe
 
 - No hay ISO de producción ni instalador.
-- No hay instalador, actualizaciones persistentes, rollback ni imagen de rescate.
-- No hay sistema de actualización, rollback o recuperación validado.
+- No hay instalador, actualizaciones persistentes, rollback ni imagen de rescate; C3/C4 siguen pendientes.
 - No hay soporte Android v1 implementado.
 - No hay compatibilidad universal con hardware.
 - No se ha demostrado una ventaja global de rendimiento frente a Alpine.
