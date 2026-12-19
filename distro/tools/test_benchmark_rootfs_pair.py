@@ -28,6 +28,10 @@ class RootfsPairTests(unittest.TestCase):
             "acpi_handler_sha256": "d" * 64,
             "acpi_modules": "button-evdev",
             "login_banner": "issue-no-motd",
+            "sysinit_services": "devfs,dmesg,mdev",
+            "boot_services": "hostname,hwdrivers,modules,networking",
+            "default_services": "acpid,bootmisc,crond,syslog",
+            "shutdown_services": "killprocs,mount-ro,savecache",
         }
         self.assertEqual(MODULE.feature_mismatches(fields, dict(fields)), {})
 
@@ -49,9 +53,32 @@ class RootfsPairTests(unittest.TestCase):
             "acpi_handler_sha256": "d" * 64,
             "acpi_modules": "button-evdev",
             "login_banner": "issue-no-motd",
+            "sysinit_services": "devfs,dmesg,mdev",
+            "boot_services": "hostname,hwdrivers,modules,networking",
+            "default_services": "acpid,bootmisc,crond,syslog",
+            "shutdown_services": "killprocs,mount-ro,savecache",
         }
         mismatches = MODULE.feature_mismatches(fields, dict(fields))
         self.assertIn("c2_firstboot", mismatches)
+
+    def test_shutdown_runlevel_mismatch_is_not_comparable(self):
+        left = {
+            "release": "3.25.1",
+            "arch": "x86_64",
+            "packages": "44",
+            "package_manifest_sha256": "a" * 64,
+            "openrc": "present",
+            "kernel": "linux-virt-present",
+            "ronin_core": "RONIN Core 0.1.0",
+            "sysinit_services": "devfs,dmesg,mdev",
+            "boot_services": "hostname,hwdrivers,modules,networking",
+            "default_services": "acpid,bootmisc,crond,syslog",
+            "shutdown_services": "killprocs,mount-ro,savecache",
+        }
+        right = dict(left)
+        right["shutdown_services"] = ""
+        mismatches = MODULE.feature_mismatches(left, right)
+        self.assertIn("shutdown_services", mismatches)
 
     def test_package_version_fingerprint_mismatch_is_not_comparable(self):
         left = {"package_manifest_sha256": "a" * 64, "packages": "44"}
