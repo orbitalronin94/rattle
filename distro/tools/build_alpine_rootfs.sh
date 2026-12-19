@@ -243,14 +243,6 @@ tar --sort=name --format=posix --numeric-owner --owner=0 --group=0 \
 
 echo "Rootfs created: $OUT_DIR/rattle-ronin-rootfs.tar.gz"
 cat "$OUT_DIR/rootfs-manifest.txt"
- "$ROOTFS_DIR/etc/inittab"
-test -x "$ROOTFS_DIR/usr/bin/doas"
-if ! grep -q '^wheel:' "$ROOTFS_DIR/etc/group"; then
-  chroot "$ROOTFS_DIR" addgroup -S wheel
-fi
-grep -q '^wheel:' "$ROOTFS_DIR/etc/group"
-test ! -e "$ROOTFS_DIR/etc/doas.conf"
-
 # Run the RONIN Core CLI from the booted guest, not only in the build chroot.
 mkdir -p "$ROOTFS_DIR/etc/local.d"
 cat > "$ROOTFS_DIR/etc/local.d/ronin-core-smoke.start" <<'EOF'
