@@ -135,14 +135,24 @@ grep -q 'RONIN_GETTY_EXECUTED' "$TMP/runtime-cleanup.log"
 [ ! -e "$RUNTIME_SCRIPT" ]
 
 # A password interruption leaves the account locked and no completion marker;
-# a second boot resumes without duplicating the account.
+# a second boot resumes without duplicating the account. The extracted payload
+# must also be removed when the state machine exits through its failure path.
 ROOT2="$TMP/interrupted"
 new_root "$ROOT2"
+mkdir -p "$TMP/interrupted-runtime"
+RUNTIME_SCRIPT="$TMP/interrupted-runtime/rattle-firstboot.interrupted.sh"
+cp "$SCRIPT" "$RUNTIME_SCRIPT"
 : > "$ROOT2/fail-passwd-once"
-if run_firstboot "$ROOT2" 'resumeuser\nunused\nunused\n' "$TMP/interrupted.log"; then
+if printf '%b' 'resumeuser\nunused\nunused\n' | env \
+  RATTLE_FIRSTBOOT_TEST_ROOT="$ROOT2" \
+  RATTLE_FIRSTBOOT_TEST_PATH="$MOCK" \
+  RATTLE_GETTY_BIN="$MOCK/getty" \
+  RATTLE_FIRSTBOOT_TEMP_SCRIPT="$RUNTIME_SCRIPT" \
+  sh "$RUNTIME_SCRIPT" > "$TMP/interrupted.log" 2>&1; then
   echo "expected simulated passwd interruption to fail" >&2
   exit 1
 fi
+[ ! -e "$RUNTIME_SCRIPT" ]
 grep -q '^resumeuser:!:' "$ROOT2/etc/shadow"
 [ ! -e "$ROOT2/var/lib/rattle-ronin/firstboot-v1" ]
 run_firstboot "$ROOT2" 'resumeuser\nresume-pass\nresume-pass\n' "$TMP/resume.log"
