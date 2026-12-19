@@ -41,7 +41,19 @@ La ambición es alta: construir una distro que pueda superar a Alpine en rendimi
 
 **EN.** Rattle Ronin began after identifying the potential of Anthropic's Rattle. Its README describes it as a *research preview*, says it is not maintained, and states that it is not accepting contributions. With no practical upstream contribution path and a need for a different development pace, I studied its architecture and started building from a fork toward a Linux distribution that combines those ideas with solutions I had already developed in **ronin-lang**. We preserve the original project's attribution, licenses, and notices, and distinguish inherited work from our own changes and development.
 
-## ✦ Objetivos de diseño
+## ✦ Objetivos de diseño / Design goals
+
+**EN.** Rattle Ronin aims to be a small, fast, secure, reproducible, and maintainable Linux distribution. It starts from **Alpine Linux + musl + the upstream Linux kernel** and evolves in layers while preserving compatibility and measuring every decision against an equivalent Alpine installation. The ambition is to outperform Alpine where evidence supports it—performance, resource use, image size, boot time, operational security, reproducibility, and maintenance. No overall win is claimed without repeatable tests, raw data, and public conditions.
+
+| Goal | Practical meaning |
+|---|---|
+| **Small footprint** | Reduce memory, storage, and process overhead without removing equivalent functionality. |
+| **Performance** | Improve latency and throughput on real workloads, not only microbenchmarks. |
+| **Security** | Minimize attack surface; make packages traceable; authenticate updates; test recovery. |
+| **Reproducibility** | Identify builds and publish manifests, hashes, SBOMs, and repeatable results. |
+| **Reliability** | Consistent boot, predictable services, safe updates, and rollback. |
+| **Maintainability** | Keep a sensible upstream base, automation, and auditable small changes. |
+| **Verification** | Use Rattle and AnTT only where their guarantees are implemented and tested.
 
 | Objetivo | Qué significa en la práctica |
 |---|---|
@@ -53,7 +65,21 @@ La ambición es alta: construir una distro que pueda superar a Alpine en rendimi
 | **Mantenibilidad** | Una base upstream sensata, automatización y cambios pequeños que se puedan auditar. |
 | **Verificación** | Integrar Rattle y AnTT donde sus garantías estén implementadas y probadas de verdad. |
 
-## ◈ Arquitectura
+## ◈ Arquitectura / Architecture
+
+**EN.** The initial platform is x86-64, based on Alpine Linux and musl, with the upstream Linux kernel, OpenRC, apk, and UEFI/OVMF under QEMU as the first lab boot target. We deliberately avoid maintaining a custom kernel, C library, or package manager before evidence justifies such a change.
+
+| Layer | Initial choice |
+|---|---|
+| Architecture | x86-64 |
+| Base distribution | Alpine Linux |
+| C library | musl |
+| Kernel | Upstream Linux |
+| Lab boot | UEFI + OVMF on QEMU |
+| Init and services | OpenRC |
+| Packages | apk |
+| First environment | Minimal bootable lab image, serial console, virtual networking |
+
 
 La primera plataforma objetivo está decidida:
 
@@ -87,6 +113,20 @@ flowchart TB
 ```
 
 **¿Por qué esta base?** Porque queremos dedicar el esfuerzo a construir una distribución mejor, no mantener prematuramente un kernel, libc o gestor de paquetes propios. Alpine ofrece una base pequeña y musl mantiene una huella contenida. Si una sustitución propia aporta una ventaja medible y conserva el comportamiento requerido, la estudiaremos por separado.
+
+### Procedencia de componentes / Component provenance
+
+| Component or work | Origin and status |
+|---|---|
+| Rattle compiler/toolchain and AnTT | Forked/upstream-derived technology. Original notices and applicable licenses are retained; Ronin changes are tracked separately. |
+| RONIN Core Rust runtime | Derived from the user's **ronin-lang** project: parser, solver, simulator, diagnostics, IR, and CLI recovered/integrated into this repository. |
+| Python oracle and RONIN 1.1 specification | Preserved from ronin-lang for conformance and reference purposes. The Python oracle is test-only; the specification has its own documentary license and NOTICE. |
+| Alpine rootfs, UEFI disk builder, OpenRC integration, CI and distro roadmap | Rattle Ronin distribution engineering developed in this repository, built on Alpine and upstream Linux. |
+| Experimental formal models and adapters | Mixed provenance; each directory's README, NOTICE, and license are authoritative. |
+
+**ES.** «Derivado de ronin-lang» no significa que todo el repositorio sea ronin-lang ni que todas sus licencias sean iguales. La procedencia se documenta por componente. No se debe copiar o relicenciar la especificación documental RONIN 1.1 como si fuese código MIT o Apache-2.0.
+
+**EN.** “Derived from ronin-lang” does not mean the whole repository is ronin-lang or that every component shares one license. Provenance is documented per component. The RONIN 1.1 documentary specification must not be copied or relicensed as if it were MIT or Apache-2.0 code.
 
 ### El papel de Rattle, AnTT y RONIN
 
@@ -143,6 +183,22 @@ No compararemos una instalación mínima con otra cargada de servicios, ni confu
 
 **EN.** We maintain two independent comparisons: (A) **upstream Rattle vs Rattle Ronin**, measuring compilation, memory, tests, verification obligations, compatibility, and ronin-lang integration; and (B) **Rattle Ronin vs Alpine**, measuring the complete Linux distribution. Results will never be mixed. The initial upstream baseline is pinned to commit `3237c1496bb7566637d2bacf51c67d8c984d4e56`; the bilingual protocol is documented in [UPSTREAM-RATTLE-COMPARISON.md](docs/UPSTREAM-RATTLE-COMPARISON.md).
 
+## ◉ Android como objetivo futuro / Android as a future target
+
+**ES.** Android es una posible plataforma de despliegue para Rattle Ronin 1.0, no una plataforma de desarrollo o soporte comprometida en esta fase. Mantendremos el rootfs Alpine y RONIN Core lo bastante desacoplados del arranque UEFI/x86 como permita el diseño, y evaluaremos dos rutas cuando llegue el momento:
+
+1. **Vía sin root — Termux/proot:** ejecutar el rootfs Alpine como entorno de usuario dentro de Android. Es la ruta de menor fricción y no requiere sustituir el sistema Android ni obtener privilegios root. El acceso a hardware y servicios queda limitado por Android, Termux y proot.
+2. **Vía con root — chroot:** ejecutar el rootfs junto a Android con mayor acceso al kernel y a dispositivos, sujeto a permisos, compatibilidad del dispositivo y riesgos de seguridad.
+
+No elegimos ahora entre ambas. Antes de anunciar soporte habrá que probar ABI/arquitectura (incluido ARM64), almacenamiento, red, terminal, consumo de memoria, ciclo de vida en segundo plano y acceso real a aceleradores. La cifra de tamaño del rootfs se publicará solo a partir de un artefacto medido y con su método de compresión claramente indicado.
+
+**EN.** Android is a possible Rattle Ronin 1.0 deployment target, not a platform committed for development or support at this stage. We will keep the Alpine rootfs and RONIN Core as independent of the current UEFI/x86 boot path as practical, then evaluate two routes when the time comes:
+
+1. **No-root route — Termux/proot:** run the Alpine rootfs as a user-space environment inside Android. This is the lower-friction option and does not require replacing Android or obtaining root. Hardware and service access remain constrained by Android, Termux, and proot.
+2. **Rooted route — chroot:** run the rootfs alongside Android with broader access to the kernel and devices, subject to permissions, device compatibility, and security risks.
+
+We are not choosing between them now. Before claiming support, we must test ABI/architecture (including ARM64), storage, networking, terminal use, memory footprint, background lifecycle, and real accelerator access. Rootfs size figures will be published only from a measured artifact with the compression method stated.
+
 ## ⛳ Roadmap
 
 El desarrollo está organizado en checkpoints con criterios de aceptación. No se marcará una fase como completada solo porque exista documentación o código sin ejecutar.
@@ -166,7 +222,7 @@ El roadmap detallado, las pruebas y las puertas de salida están en [Roadmap emp
 
 ## ◉ Estado del proyecto
 
-**Fase actual: baseline upstream de Alpine validada parcialmente; construcción de D0 pendiente.**
+**Fase actual / Current phase: D0 de laboratorio construido y con arranque UEFI demostrado; fiabilidad repetida y apagado limpio siguen en validación. / Lab D0 has been built and UEFI boot has been demonstrated; repeated reliability and clean shutdown remain under validation.**
 
 Ya está decidido:
 - Alpine + musl como base de userland.
@@ -175,18 +231,22 @@ Ya está decidido:
 - OpenRC y apk como componentes iniciales.
 - Comparación empírica continua contra Alpine equivalente.
 
-En preparación:
+**EN.** A 1 GiB GPT/UEFI laboratory disk has been built from an Alpine 3.25 rootfs and booted under OVMF/QEMU. The guest mounts its ext4 root, starts OpenRC, obtains virtual DHCP networking, reaches the serial login prompt, and includes the signed RONIN Core APK. PR #23 also validated the RONIN Core CLI in the booted guest. These results validate a lab image—not an installer, production system, or hardware-wide compatibility.
+
+En preparación / In progress:
 - Baseline container-level de Alpine 3.25.1 obtenida: mediana 94,809 ms en 10 muestras; p95 3.398,536 ms por un primer arranque frío. Es una medición de contenedor mínimo, no de arranque del sistema.
 - Smoke UEFI/OVMF completado en run [50461400398](https://github.com/orbitalronin94/rattle/actions/runs/50461400398): la ISO oficial Alpine 3.25.1 arranca con OVMF/QEMU, valida release, interfaz virtio eth0 y apagado del guest. Es una baseline upstream, no una imagen Ronin.
 - Workflows de GitHub Actions para conservar resultados y logs.
 - Roadmap de C0 a 1.0 con criterios de aceptación.
 
-Todavía no afirmamos que exista:
-- una ISO o imagen arrancable de Rattle Ronin;
-- un instalador;
-- un sistema de actualizaciones propio;
-- un kernel propio;
-- una ventaja de rendimiento demostrada frente a Alpine.
+**EN.** We do not yet claim:
+- a production-ready ISO or installable image;
+- an installer or first-boot user-creation flow;
+- a distribution update/rollback system;
+- a custom kernel;
+- a measured performance advantage over Alpine.
+
+
 
 **La primera entrega técnica será D0:** una imagen de laboratorio reproducible que arranque con UEFI en QEMU, llegue a login, tenga conectividad básica y se apague limpiamente. Después vendrán instalación, persistencia, actualizaciones y recuperación.
 
@@ -233,7 +293,9 @@ Antes de proponer una optimización, define qué métrica mejora, qué comportam
 
 ## 📜 Licencia y procedencia
 
-Este repositorio deriva de [Anthropic Rattle](https://github.com/anthropics/rattle). Conserva los avisos y licencias de cada componente. El código está sujeto a [Apache License 2.0](LICENSE), salvo que un directorio incluya condiciones específicas; consulta [NOTICE](NOTICE).
+**ES.** Este repositorio deriva parcialmente de [Anthropic Rattle](https://github.com/anthropics/rattle) e integra componentes derivados de **ronin-lang**. Conserva los avisos y licencias de cada componente. No asumas una licencia única para todo el árbol: el código de Rattle heredado se rige por los términos Apache-2.0 aplicables; los componentes recuperados de ronin-lang conservan sus avisos MIT cuando corresponda, y la especificación/documentación RONIN 1.1 mantiene su licencia documental independiente. Consulta los archivos [LICENSE](LICENSE), [NOTICE](NOTICE) y los avisos de cada subdirectorio.
+
+**EN.** This repository is partly derived from [Anthropic Rattle](https://github.com/anthropics/rattle) and integrates components derived from **ronin-lang**. Original notices and component licenses are retained. Do not assume one license applies to the entire tree: inherited Rattle code follows its applicable Apache-2.0 terms; recovered ronin-lang code retains its MIT notices where applicable; and the RONIN 1.1 specification/documentation keeps its separate documentary license. See [LICENSE](LICENSE), [NOTICE](NOTICE), and each subdirectory's notices.
 
 ---
 
