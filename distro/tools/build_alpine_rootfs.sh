@@ -99,15 +99,16 @@ fi
 grep -q '^root:!:' "$ROOTFS_DIR/etc/shadow"
 # The first-boot wrapper owns ttyS0, then execs getty after provisioning.
 sed -i '/^ttyS0:/d' "$ROOTFS_DIR/etc/inittab"
-mkdir -p "$ROOTFS_DIR/usr/lib/rattle"
 sh "$REPO_ROOT/distro/tools/build_firstboot_launcher.sh" \
   "$REPO_ROOT/distro/tools/rattle-firstboot-console.sh" \
   "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console"
-mv "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console.gz" \
-  "$ROOTFS_DIR/usr/lib/rattle/firstboot-console.sh.gz"
-sh -n "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console"
-gzip -t "$ROOTFS_DIR/usr/lib/rattle/firstboot-console.sh.gz"
-chroot "$ROOTFS_DIR" sh -c "command -v gzip >/dev/null"
+PAYLOAD_OFFSET="$(sed -n 's/^PAYLOAD_OFFSET=//p' "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console" | head -n 1)"
+case "$PAYLOAD_OFFSET" in
+  *[!0-9]*|"") echo "invalid C2 launcher payload offset" >&2; exit 2 ;;
+esac
+tail -c "+$PAYLOAD_OFFSET" "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console" | gzip -t
+tail -c "+$PAYLOAD_OFFSET" "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console" | gzip -dc | sh -n
+chroot "$ROOTFS_DIR" sh -c "command -v tail >/dev/null && command -v gzip >/dev/null"
 printf '%s\n' 'ttyS0::respawn:/usr/sbin/rattle-firstboot-console' >> "$ROOTFS_DIR/etc/inittab"
 grep -q 'rattle-firstboot-console' "$ROOTFS_DIR/etc/inittab"
 test -x "$ROOTFS_DIR/usr/bin/doas"
