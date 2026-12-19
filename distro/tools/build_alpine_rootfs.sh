@@ -38,7 +38,8 @@ apk --root "$ROOTFS_DIR" --initdb --arch "$ARCH" \
   --keys-dir /etc/apk/keys --repositories-file "$OUT_DIR/repositories" \
   add alpine-base openrc linux-virt
 
-mkdir -p "$ROOTFS_DIR"/etc/runlevels/{sysinit,boot,default,shutdown}
+mkdir -p "$ROOTFS_DIR/etc/runlevels/sysinit" "$ROOTFS_DIR/etc/runlevels/boot" \
+  "$ROOTFS_DIR/etc/runlevels/default" "$ROOTFS_DIR/etc/runlevels/shutdown"
 mkdir -p "$ROOTFS_DIR"/etc/network "$ROOTFS_DIR"/root "$ROOTFS_DIR"/var/log
 printf '%s\n' "rattle-ronin" > "$ROOTFS_DIR/etc/hostname"
 cat > "$ROOTFS_DIR/etc/os-release" <<'EOF'
