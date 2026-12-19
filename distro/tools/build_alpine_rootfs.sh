@@ -61,6 +61,9 @@ APK_FILE="$(find "$REPO_ROOT" "$HOME" -type f -name 'ronin-core-*.apk' -print -q
 [ -n "$APK_FILE" ] && [ -f "$APK_FILE" ] || { echo "RONIN Core APK was not produced" >&2; exit 2; }
 apk --root "$ROOTFS_DIR" --repositories-file "$OUT_DIR/repositories" \
   --keys-dir "$ROOTFS_DIR/etc/apk/keys" add "$APK_FILE"
+# Alpine's doas APK ships a disabled example config. Remove it so C2
+# creates its exact authenticated wheel policy during first boot.
+rm -f "$ROOTFS_DIR/etc/doas.conf"
 if ! chroot "$ROOTFS_DIR" /usr/bin/ronin-core --version > "$OUT_DIR/ronin-core-version.txt"; then
   echo "RONIN Core chroot version probe failed; inspecting loader and binary" >&2
   ls -l "$ROOTFS_DIR/usr/bin/ronin-core" "$ROOTFS_DIR/lib/ld-musl-$ARCH.so.1" >&2 || true
