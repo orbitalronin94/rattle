@@ -139,9 +139,29 @@ def evaluate(
 
     if len(sample_groups) != attempted:
         errors.append("raw samples do not cover every attempted pair")
+    paired_by_id = {
+        int(row["pair_index"]): row
+        for row in pair_rows
+        if isinstance(row, dict) and str(row.get("pair_index", "")).isdigit()
+    }
     for pair_id, variants in sample_groups.items():
         if set(variants) != set(expected):
             errors.append(f"pair {pair_id} does not contain exactly one baseline and one candidate sample")
+            continue
+        paired_row = paired_by_id.get(pair_id)
+        if paired_row is None:
+            errors.append(f"raw pair {pair_id} has no matching paired-comparison row")
+            continue
+        baseline_sample = variants[str(baseline_label)]
+        candidate_sample = variants[str(candidate_label)]
+        for label, sample, time_key, rss_key in (
+            ("baseline", baseline_sample, "baseline_wall_seconds", "baseline_peak_sampled_rss_bytes"),
+            ("candidate", candidate_sample, "candidate_wall_seconds", "candidate_peak_sampled_rss_bytes"),
+        ):
+            if sample.get("wall_seconds") != paired_row.get(time_key):
+                errors.append(f"{label} raw wall time does not match paired row for pair {pair_id}")
+            if sample.get("peak_sampled_rss_bytes") != paired_row.get(rss_key):
+                errors.append(f"{label} raw RSS does not match paired row for pair {pair_id}")
     if pair_ids != set(sample_groups):
         errors.append("raw sample pair indexes do not match paired comparison indexes")
 
