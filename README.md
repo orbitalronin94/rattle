@@ -141,7 +141,7 @@ La PR #44 probó un launcher gzip autoextraíble que ejecuta el payload desde un
 
 ### Comparación de ciclo de vida de contenedores
 
-Run [50535611339](https://github.com/orbitalronin94/rattle/actions/runs/50535611339), diez parejas Docker sin red, 2 CPU/1 GiB, 44 paquetes idénticos y mismo hash del script C2. Rattle ganó 5/10 parejas y perdió 5/10; ratio mediano pareado 1,0023, pero mediana absoluta Alpine 362,332 ms vs Rattle 363,778 ms. La imagen Docker de Rattle fue 355 bytes mayor y el rootfs quedó igual (81.904 KiB). Gate estricto de contenedor: **FAIL**. Esta prueba mide create/start/probe/stop de contenedor, no arranque UEFI ni kernel.
+Run [50535611339](https://github.com/orbitalronin94/rattle/actions/runs/50535611339): 5/10 victorias, imagen +355 B; ratio mediano 1,0023. Repetición [50536582535](https://github.com/orbitalronin94/rattle/actions/runs/50536582535): 6/10 victorias, 4 derrotas; ratio mediano 1,0068; medianas absolutas Alpine 381,384 ms vs Rattle 378,476 ms, pero un outlier Rattle llegó a 697,302 ms. La imagen fue 941 B menor en esta repetición, pero el rootfs siguió idéntico (81.904 KiB); el tamaño de imagen varió entre ejecuciones. Gate estricto de contenedor: **FAIL** por pérdidas pareadas y rootfs no menor. Mide create/start/probe/stop de contenedor, no arranque UEFI ni kernel.
 
 ## 6. Android como objetivo de despliegue v1
 
@@ -341,7 +341,7 @@ PR #44 tested a gzip self-extracting launcher that executes its payload from a p
 
 ### Container lifecycle comparison
 
-Run [50535611339](https://github.com/orbitalronin94/rattle/actions/runs/50535611339), ten offline Docker pairs, 2 CPUs/1 GiB, identical 44 packages, and the same C2 script hash. Rattle won 5/10 pairs and lost 5/10; median paired ratio 1.0023, but absolute medians were Alpine 362.332 ms vs Rattle 363.778 ms. Rattle's Docker image was 355 bytes larger and the rootfs was unchanged (81,904 KiB). Strict container gate: **FAIL**. This measures container create/start/probe/stop, not UEFI or kernel boot.
+Run [50535611339](https://github.com/orbitalronin94/rattle/actions/runs/50535611339): 5/10 wins, image +355 B; median ratio 1.0023. Repeat [50536582535](https://github.com/orbitalronin94/rattle/actions/runs/50536582535): 6/10 wins, 4 losses; median ratio 1.0068; absolute medians Alpine 381.384 ms vs Rattle 378.476 ms, but one Rattle outlier reached 697.302 ms. The image was 941 B smaller in this repeat, but rootfs remained identical (81,904 KiB); image size varied between runs. Strict container gate: **FAIL** due paired losses and no smaller rootfs. This measures container create/start/probe/stop, not UEFI or kernel boot.
 
 ## 6. Android as a v1 deployment target
 
