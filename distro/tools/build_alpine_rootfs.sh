@@ -64,6 +64,7 @@ apk --root "$ROOTFS_DIR" --repositories-file "$OUT_DIR/repositories" \
 # Alpine's doas APK ships a disabled example config. Remove it so C2
 # creates its exact authenticated wheel policy during first boot.
 rm -f "$ROOTFS_DIR/etc/doas.conf"
+rm -rf "$ROOTFS_DIR/etc/doas.d"
 if ! chroot "$ROOTFS_DIR" /usr/bin/ronin-core --version > "$OUT_DIR/ronin-core-version.txt"; then
   echo "RONIN Core chroot version probe failed; inspecting loader and binary" >&2
   ls -l "$ROOTFS_DIR/usr/bin/ronin-core" "$ROOTFS_DIR/lib/ld-musl-$ARCH.so.1" >&2 || true
