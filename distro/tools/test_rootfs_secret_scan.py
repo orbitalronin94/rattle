@@ -1,0 +1,118 @@
+import io
+import tarfile
+import tempfile
+import unittest
+from pathlib import Path
+
+from scan_rootfs_secrets import SecretScanError, scan_rootfs
+
+
+class RootfsSecretScanTests(unittest.TestCase):
+    def make_archive(self, files):
+        temp = tempfile.TemporaryDirectory()
+        path = Path(temp.name) / "rootfs.tar.gz"
+        with tarfile.open(path, "w:gz") as archive:
+            for name, payload in files.items():
+                data = payload if isinstance(payload, bytes) else payload.encode("utf-8")
+                info = tarfile.TarInfo(name)
+                info.size = len(data)
+                archive.addfile(info, io.BytesIO(data))
+        return temp, path
+
+    def clean_files(self):
+        return {
+            "./etc/shadow": "root:!:20000:0:99999:7:::" + "\n",
+            "./etc/apk/keys/alpine.rsa.pub": "-----BEGIN CERTIFICATE-----\npublic-key-only\n-----END CERTIFICATE-----\n",
+            "./usr/bin/ronin-core": b"binary payload",
+        }
+
+    def test_clean_rootfs_passes_and_reports_read_only_result(self):
+        temp, path = self.make_archive(self.clean_files())
+        with temp:
+            result = scan_rootfs(path)
+        self.assertTrue(result["passed"])
+        self.assertTrue(result["root_account_locked"])
+        self.assertTrue(result["doas_policy_absent"])
+        self.assertEqual(result["secret_findings"], 0)
+        self.assertFalse(result["destructive_operations_performed"])
+
+    def test_unlocked_root_account_is_rejected(self):
+        files = self.clean_files()
+        files["./etc/shadow"] = "root:$6$hashed-password:20000:0:99999:7:::" + "\n"
+        temp, path = self.make_archive(files)
+        with temp, self.assertRaises(SecretScanError):
+            scan_rootfs(path)
+
+    def test_private_key_pem_is_rejected(self):
+        files = self.clean_files()
+        files["./etc/ssl/private/server.key"] = (
+            "-----BEGIN PRIVATE KEY-----\nnot-a-real-key\n-----END PRIVATE KEY-----\n"
+        )
+        temp, path = self.make_archive(files)
+        with temp, self.assertRaises(SecretScanError):
+            scan_rootfs(path)
+
+    def test_github_token_is_rejected(self):
+        files = self.clean_files()
+        token = "ghp_" + ("a" * 32)
+        files["./etc/example.conf"] = "token=" + token + "\n"
+        temp, path = self.make_archive(files)
+        with temp, self.assertRaises(SecretScanError):
+            scan_rootfs(path)
+
+    def test_aws_access_key_is_rejected(self):
+        files = self.clean_files()
+        key = "AKIA" + "1234567890ABCDEF"
+        files["./etc/example.conf"] = "aws_access_key_id=" + key + "\n"
+        temp, path = self.make_archive(files)
+        with temp, self.assertRaises(SecretScanError):
+            scan_rootfs(path)
+
+    def test_slack_token_is_rejected(self):
+        files = self.clean_files()
+        token = "xoxb-" + ("1" * 12) + "-" + ("a" * 16)
+        files["./etc/example.conf"] = token + "\n"
+        temp, path = self.make_archive(files)
+        with temp, self.assertRaises(SecretScanError):
+            scan_rootfs(path)
+
+    def test_preinstalled_doas_conf_is_rejected(self):
+        files = self.clean_files()
+        files["./etc/doas.conf"] = "permit :wheel as root\n"
+        temp, path = self.make_archive(files)
+        with temp, self.assertRaises(SecretScanError):
+            scan_rootfs(path)
+
+    def test_preinstalled_doas_dropin_is_rejected(self):
+        files = self.clean_files()
+        files["./etc/doas.d/10-admin.conf"] = "permit :wheel as root\n"
+        temp, path = self.make_archive(files)
+        with temp, self.assertRaises(SecretScanError):
+            scan_rootfs(path)
+
+    def test_missing_shadow_is_rejected(self):
+        files = self.clean_files()
+        del files["./etc/shadow"]
+        temp, path = self.make_archive(files)
+        with temp, self.assertRaises(SecretScanError):
+            scan_rootfs(path)
+
+    def test_ambiguous_root_entries_are_rejected(self):
+        files = self.clean_files()
+        files["./etc/shadow"] = (
+            "root:!:20000:0:99999:7:::" + "\n"
+            + "root:*:20000:0:99999:7:::" + "\n"
+        )
+        temp, path = self.make_archive(files)
+        with temp, self.assertRaises(SecretScanError):
+            scan_rootfs(path)
+
+    def test_public_certificate_is_not_mistaken_for_private_key(self):
+        temp, path = self.make_archive(self.clean_files())
+        with temp:
+            result = scan_rootfs(path)
+        self.assertTrue(result["passed"])
+
+
+if __name__ == "__main__":
+    unittest.main()
