@@ -37,7 +37,8 @@ jobs:
           tar -tzf out/rattle-ronin-rootfs.tar.gz > out/rootfs-files.txt
           grep -qx './sbin/init' out/rootfs-files.txt
           grep -qx './sbin/apk' out/rootfs-files.txt
-          grep -qx './etc/init.d/rc' out/rootfs-files.txt
+          grep -qx './etc/init.d/bootmisc' out/rootfs-files.txt
+          grep -qx './etc/init.d/networking' out/rootfs-files.txt
           grep -qx './boot/vmlinuz-virt' out/rootfs-files.txt
           test -s out/packages.txt
           test -s out/SHA256SUMS
