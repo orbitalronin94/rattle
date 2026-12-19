@@ -42,7 +42,7 @@ printf '%s\n' \
 
 apk --root "$ROOTFS_DIR" --initdb --arch "$ARCH" \
   --keys-dir /etc/apk/keys --repositories-file "$OUT_DIR/repositories" \
-  add alpine-base openrc linux-virt
+  add alpine-base openrc linux-virt acpid
 
 # Build the in-tree RONIN Core APK with an ephemeral CI signing key, trust its
 # public half inside the target rootfs, and install the signed local package.
@@ -65,7 +65,7 @@ grep -q '^RONIN ' "$OUT_DIR/ronin-core-version.txt"
 
 mkdir -p "$ROOTFS_DIR/etc/runlevels/sysinit" "$ROOTFS_DIR/etc/runlevels/boot" \
   "$ROOTFS_DIR/etc/runlevels/default" "$ROOTFS_DIR/etc/runlevels/shutdown"
-mkdir -p "$ROOTFS_DIR/etc/network" "$ROOTFS_DIR/root" "$ROOTFS_DIR/var/log"
+mkdir -p "$ROOTFS_DIR/etc/network" "$ROOTFS_DIR/etc/acpi/events" "$ROOTFS_DIR/root" "$ROOTFS_DIR/var/log"
 # Never ship Alpine's bootstrap root account with an empty password.
 if grep -q '^root::' "$ROOTFS_DIR/etc/shadow"; then
   sed -i 's/^root::/root:!:/' "$ROOTFS_DIR/etc/shadow"
@@ -102,6 +102,10 @@ cat > "$ROOTFS_DIR/etc/motd" <<'EOF'
 Rattle Ronin bootstrap
 Laboratory image — not a production distribution.
 EOF
+cat > "$ROOTFS_DIR/etc/acpi/events/power-button" <<'EOF'
+event=button/power.*
+action=/sbin/poweroff
+EOF
 
 # Enable only standard OpenRC services that are part of the installed package set.
 for service in devfs dmesg mdev; do
@@ -110,7 +114,7 @@ done
 for service in hwdrivers hostname networking; do
   [ -x "$ROOTFS_DIR/etc/init.d/$service" ] && ln -sf "/etc/init.d/$service" "$ROOTFS_DIR/etc/runlevels/boot/$service"
 done
-for service in bootmisc syslog crond; do
+for service in bootmisc syslog crond acpid; do
   [ -x "$ROOTFS_DIR/etc/init.d/$service" ] && ln -sf "/etc/init.d/$service" "$ROOTFS_DIR/etc/runlevels/default/$service"
 done
 
