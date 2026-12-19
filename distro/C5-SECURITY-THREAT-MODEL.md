@@ -109,6 +109,7 @@
 - La matriz CI QEMU 50486092003 pasó 20/20 ciclos: login no-root, doas autenticado, sin contraseña en logs serie, marcador persistente, DHCP, RONIN Core y apagado ACPI limpio.
 - Se verifican firmas APK; el APK local de RONIN Core se firma e instala usando su clave pública.
 - La clave de firma APK CI es efímera y no se copia al rootfs.
+- PR #35 ejecuta un escaneo acotado del rootfs antes de publicarlo: 11/11 tests, 1.307 ficheros regulares, cero hallazgos de los patrones definidos, root bloqueado y sin política doas preinstalada (run 50489909366).
 
 ## Rootfs SBOM prototype / Prototipo SBOM del rootfs
 
@@ -119,6 +120,16 @@ Límites: es un inventario de paquetes instalados, no un análisis de archivos n
 **EN — PR #34:** the bootstrap workflow generates an SPDX 2.3 document from `/lib/apk/db/installed` inside the actual rootfs tarball. Run [50489184819](https://github.com/orbitalronin94/rattle/actions/runs/50489184819) completed successfully: 44 packages, 44 `DESCRIBES` relationships, per-package PURLs, architecture and version, raw APK license metadata retained as comments without reinterpretation, the rootfs SHA-256 digest embedded in the document, and SHA-256 verification of all five published artifacts. The SBOM artifact is retained alongside the rootfs and manifests.
 
 Limitations: this is an installed-package inventory, not file analysis or a complete source-code dependency graph. SPDX declared licenses remain `NOASSERTION`; original APK fields are preserved for review. It does not establish SLSA provenance, sign releases, or replace vulnerability auditing.
+
+## Rootfs credential scan / Escaneo de credenciales del rootfs
+
+**ES — PR #35:** antes de publicar el rootfs, CI escanea el tar real en modo de solo lectura. Run [50489909366](https://github.com/orbitalronin94/rattle/actions/runs/50489909366) pasó 11/11 pruebas y revisó 1.307 ficheros regulares: cero hallazgos de claves privadas PEM/PGP o patrones de credenciales GitHub, AWS y Slack. También verifica exactamente una entrada root bloqueada en `/etc/shadow` y rechaza `/etc/doas.conf` o drop-ins `/etc/doas.d` en la imagen base. El informe `secret-scan.json` se publica con el rootfs y está incluido en SHA256SUMS; el manifiesto registra `secret_scan=passed`.
+
+Alcance limitado: no escanea el historial Git, código fuente, logs de CI, secretos de cuentas conectadas ni todos los formatos posibles. No es un escáner de CVE ni sustituye GitHub secret scanning, revisión manual o controles de custodia de claves. Cero hallazgos significa que no coincidieron los patrones definidos, no que se haya demostrado ausencia universal de secretos.
+
+**EN — PR #35:** before rootfs publication, CI scans the actual tar archive in read-only mode. Run [50489909366](https://github.com/orbitalronin94/rattle/actions/runs/50489909366) passed 11/11 tests and inspected 1,307 regular files: zero findings for PEM/PGP private keys or GitHub, AWS, and Slack credential patterns. It also requires exactly one locked root entry in `/etc/shadow` and rejects `/etc/doas.conf` or `/etc/doas.d` drop-ins in the base image. The `secret-scan.json` report is published with the rootfs and included in SHA256SUMS; the manifest records `secret_scan=passed`.
+
+Limited scope: it does not scan Git history, source code, CI logs, connected-account secrets, or every possible secret format. It is not a CVE scanner and does not replace GitHub secret scanning, manual review, or key-custody controls. Zero findings means none of the defined patterns matched, not that universal absence of secrets has been proven.
 
 ## Open controls and decisions / Controles y decisiones pendientes
 
