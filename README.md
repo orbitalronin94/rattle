@@ -154,6 +154,12 @@ La decisión está aplazada. Antes de anunciar soporte se probarán dispositivos
 
 El plan detallado, los gates y los criterios de aceptación están en [distro/ROADMAP.md](distro/ROADMAP.md).
 
+## Plan de ejecución posterior a C1 / Post-C1 execution plan
+
+**ES —** Después de cerrar C1, el orden propuesto es: C2 primer usuario y sistema mínimo; C5 seguridad y cadena de suministro como trabajo transversal; C3 instalación y recuperación; C4 actualizaciones firmadas y rollback; C6 integración Rattle/AnTT; C7 ampliación funcional de RONIN Core; C8 benchmarks de perfiles equivalentes; C9 hardware real; C10 beta pública; C11 mantenimiento 1.0. Los diseños y auditorías pueden prepararse en paralelo, pero la implementación del rootfs C2 espera a C1, el instalador espera a C2 y las actualizaciones esperan a que instalación/estado y firma estén definidos. Android ARM64 sigue siendo una línea opcional separada. Los gates y entregables detallados están en [distro/ROADMAP.md](distro/ROADMAP.md).
+
+**EN —** After C1 closes, the proposed order is: C2 first user and minimal system; C5 security and supply chain as cross-cutting work; C3 installation and recovery; C4 signed updates and rollback; C6 Rattle/AnTT integration; C7 expanded RONIN Core functionality; C8 benchmarks on equivalent profiles; C9 real hardware; C10 public beta; C11 1.0 maintenance. Designs and audits can be prepared in parallel, but C2 rootfs implementation waits for C1, the installer waits for C2, and updates wait until installation/state and signing are defined. Android ARM64 remains a separate optional track. Detailed gates and deliverables are in [distro/ROADMAP.md](distro/ROADMAP.md).
+
 ## 8. Lo que todavía no existe
 
 - No hay ISO de producción ni instalador.
@@ -331,6 +337,12 @@ The decision is deferred. Before announcing support, real ARM64 devices will be 
 | Android v1 | ARM64 user-space environment on Android | Optional target; route undecided |
 
 The detailed plan, gates, and acceptance criteria are in [distro/ROADMAP.md](distro/ROADMAP.md).
+
+## Plan de ejecución posterior a C1 / Post-C1 execution plan
+
+**ES —** Después de cerrar C1, el orden propuesto es: C2 primer usuario y sistema mínimo; C5 seguridad y cadena de suministro como trabajo transversal; C3 instalación y recuperación; C4 actualizaciones firmadas y rollback; C6 integración Rattle/AnTT; C7 ampliación funcional de RONIN Core; C8 benchmarks de perfiles equivalentes; C9 hardware real; C10 beta pública; C11 mantenimiento 1.0. Los diseños y auditorías pueden prepararse en paralelo, pero la implementación del rootfs C2 espera a C1, el instalador espera a C2 y las actualizaciones esperan a que instalación/estado y firma estén definidos. Android ARM64 sigue siendo una línea opcional separada. Los gates y entregables detallados están en [distro/ROADMAP.md](distro/ROADMAP.md).
+
+**EN —** After C1 closes, the proposed order is: C2 first user and minimal system; C5 security and supply chain as cross-cutting work; C3 installation and recovery; C4 signed updates and rollback; C6 Rattle/AnTT integration; C7 expanded RONIN Core functionality; C8 benchmarks on equivalent profiles; C9 real hardware; C10 public beta; C11 1.0 maintenance. Designs and audits can be prepared in parallel, but C2 rootfs implementation waits for C1, the installer waits for C2, and updates wait until installation/state and signing are defined. Android ARM64 remains a separate optional track. Detailed gates and deliverables are in [distro/ROADMAP.md](distro/ROADMAP.md).
 
 ## 8. What does not exist yet
 
