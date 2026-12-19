@@ -162,7 +162,7 @@ La decisión está aplazada. Antes de anunciar soporte se probarán dispositivos
 | C5 | Seguridad y cadena de suministro | Parcial: SBOM 10/10 y escaneo 11/11; firma de releases y política CVE pendientes |
 | C6 | Integración Rattle + AnTT | Pendiente |
 | C7 | RONIN Core como herramienta de la distro | Runtime, APK y smoke guest; suite funcional ampliada pendiente |
-| C8 | Torneo de rendimiento | En curso; UEFI pareado 6/10 victorias, gate estricto FAIL |
+| C8 | Torneo de rendimiento | En curso; UEFI pareado 6/10 victorias, gate FAIL; PR #44 prueba launcher tmpfs, CI pendiente |
 | C9 | Pruebas en hardware real | Pendiente |
 | C10 | Beta pública | Pendiente |
 | C11 | Rattle Ronin 1.0 mantenible | Pendiente |
@@ -358,7 +358,7 @@ The decision is deferred. Before announcing support, real ARM64 devices will be 
 | C5 | Security and supply chain | Partial: SBOM 10/10 and secret scan 11/11; release signing and CVE policy pending |
 | C6 | Rattle + AnTT integration | Pending |
 | C7 | RONIN Core as a distribution tool | Runtime, APK, and guest smoke test; expanded functional suite pending |
-| C8 | Performance tournament | In progress; paired UEFI 6/10 wins, strict gate FAIL |
+| C8 | Performance tournament | In progress; paired UEFI 6/10 wins, gate FAIL; PR #44 tests tmpfs launcher, CI pending |
 | C9 | Real hardware testing | Pending |
 | C10 | Public beta | Pending |
 | C11 | Maintainable Rattle Ronin 1.0 | Pending |
