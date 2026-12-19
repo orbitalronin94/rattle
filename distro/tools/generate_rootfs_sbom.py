@@ -36,9 +36,12 @@ def parse_apk_installed(text: str) -> list[dict[str, str]]:
         key, separator, value = line.partition(":")
         if not separator or len(key) != 1:
             continue
-        if key in current:
-            raise SbomError(f"Duplicate APK metadata field {key}.")
-        current[key] = value.strip()
+        # APK's installed database can repeat ownership/checksum fields (F/R/etc.).
+        # Only the single-valued package metadata used by this SBOM is retained.
+        if key in {"P", "V", "A", "L", "T", "U"}:
+            if key in current:
+                raise SbomError(f"Duplicate APK package metadata field {key}.")
+            current[key] = value.strip()
 
     packages.sort(key=lambda item: (item["P"], item["V"], item["A"]))
     names = [item["P"] for item in packages]
@@ -71,6 +74,7 @@ def create_spdx_document(
     alpine_release: str,
     source_commit: str,
     source_epoch: int,
+    rootfs_sha256: str,
 ) -> dict[str, Any]:
     if not alpine_release.strip():
         raise SbomError("Alpine release must be supplied.")
@@ -78,6 +82,8 @@ def create_spdx_document(
         raise SbomError("Source commit must be supplied.")
     if source_epoch < 0:
         raise SbomError("Source epoch must be non-negative.")
+    if len(rootfs_sha256) != 64 or any(ch not in "0123456789abcdef" for ch in rootfs_sha256.lower()):
+        raise SbomError("Rootfs artifact SHA-256 must be 64 hexadecimal characters.")
 
     package_projection = [
         {key: package.get(key, "") for key in ("P", "V", "A", "L", "T", "U")}
@@ -87,6 +93,7 @@ def create_spdx_document(
         {
             "alpine_release": alpine_release,
             "source_commit": source_commit,
+            "rootfs_sha256": rootfs_sha256.lower(),
             "packages": package_projection,
         },
         sort_keys=True,
@@ -148,7 +155,8 @@ def create_spdx_document(
         },
         "comment": (
             "Package inventory extracted from /lib/apk/db/installed inside the built rootfs. "
-            f"Alpine release: {alpine_release}; source commit: {source_commit}. "
+            f"Alpine release: {alpine_release}; source commit: {source_commit}; "
+            f"rootfs archive SHA-256: {rootfs_sha256.lower()}. "
             "Package license expressions are reported as NOASSERTION; raw APK license strings "
             "are retained in licenseComments and are not silently reinterpreted as SPDX expressions."
         ),
@@ -169,11 +177,13 @@ def main() -> int:
     try:
         installed = read_installed_database(args.rootfs_tar)
         packages = parse_apk_installed(installed)
+        rootfs_digest = hashlib.sha256(args.rootfs_tar.read_bytes()).hexdigest()
         document = create_spdx_document(
             packages,
             args.alpine_release,
             args.source_commit,
             args.source_epoch,
+            rootfs_digest,
         )
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(
