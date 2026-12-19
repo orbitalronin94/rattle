@@ -30,9 +30,9 @@ The image builder uses mtools and filesystem image creation; it does not require
 
 ## Current evidence / Evidencia actual
 
-**ES:** El build GPT/UEFI pasó en el run [50482613276](https://github.com/orbitalronin94/rattle/actions/runs/50482613276). En la última consulta, los cinco grupos seguían ejecutando sus cuatro ciclos. El run anterior [50482017709](https://github.com/orbitalronin94/rattle/actions/runs/50482017709) no completó la matriz: los guests llegaban al login, pero no se observaba la secuencia serie de apagado. C1 sigue pendiente; no se declara 20/20.
+**ES:** El build GPT/UEFI pasó en el run [50482613276](https://github.com/orbitalronin94/rattle/actions/runs/50482613276). La matriz parcial confirma 17 apagados limpios: grupos 4 y 5 completaron cuatro ciclos cada uno; grupos 1, 2 y 3 completaron tres ciclos cada uno. Los logs de esos 17 ciclos prueban login, DHCP, ejecución de RONIN Core, marcador del handler y Power down del kernel. Los cuartos ciclos de los grupos 1–3 quedaron incompletos y no se cuentan. Los tres jobs se cancelaron durante actualizaciones de la rama. C1 sigue abierto hasta una ejecución completa e ininterrumpida de 20/20.
 
-**EN:** GPT/UEFI build passed in run [50482613276](https://github.com/orbitalronin94/rattle/actions/runs/50482613276). At the latest check, all five groups were still running their four cycles. Previous run [50482017709](https://github.com/orbitalronin94/rattle/actions/runs/50482017709) did not complete the matrix: guests reached login, but the serial shutdown sequence was not observed. C1 remains open; 20/20 is not claimed.
+**EN:** GPT/UEFI build passed in run [50482613276](https://github.com/orbitalronin94/rattle/actions/runs/50482613276). The partial matrix confirms 17 clean shutdowns: groups 4 and 5 completed four cycles each; groups 1, 2, and 3 completed three cycles each. Logs for those 17 cycles prove login, DHCP, RONIN Core execution, handler marker, and kernel Power down. The fourth cycles in groups 1–3 remained incomplete and are not counted. Those three jobs were cancelled during branch updates. C1 remains open until a complete, uninterrupted 20/20 run.
 
 ## Security and scope / Seguridad y alcance
 
