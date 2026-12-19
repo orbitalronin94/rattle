@@ -101,6 +101,11 @@ def request_clean_poweroff(
     exit_code = proc.wait(timeout=5)
     if exit_code != 0:
         raise RuntimeError(f"QEMU exited with status {exit_code}")
+    if b"RONIN_ACPI_POWER_EVENT" not in shutdown_data:
+        raise RuntimeError(
+            "ACPI handler did not emit its serial marker; "
+            f"tail={bytes(shutdown_data[-4000:])!r}"
+        )
     if b"Power down" not in shutdown_data:
         raise RuntimeError(
             "QEMU exited but guest serial log did not prove kernel poweroff; "
@@ -172,6 +177,7 @@ def run_one_boot(
                     "qemu_log": str(qemu_log_path),
                     "hostname": b"rattle-ronin login:" in serial_data,
                     "dhcp": b"lease of " in serial_data or b"Obtaining IP via DHCP" in serial_data,
+                    "acpi_handler_marker": b"RONIN_ACPI_POWER_EVENT" in shutdown_data,
                     "kernel_powerdown": b"Power down" in shutdown_data,
                 }
             finally:
@@ -248,6 +254,7 @@ def main() -> int:
             "ronin_core_guest_runtime": all(item["ronin_core_guest_runtime"] for item in runs),
             "initramfs_dhcp": all(item["dhcp"] for item in runs),
             "clean_guest_shutdown": all(item["clean_shutdown"] for item in runs),
+            "acpi_handler_marker": all(item["acpi_handler_marker"] for item in runs),
             "kernel_powerdown": all(item["kernel_powerdown"] for item in runs),
         },
         "runs": runs,
