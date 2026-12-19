@@ -150,7 +150,7 @@ La decisión está aplazada. Antes de anunciar soporte se probarán dispositivos
 | C0 | Baseline reproducible de Alpine | Parcial |
 | C1 | Imagen D0, arranque y apagado fiables | Superado e integrado: 20/20 en run 50483272297 |
 | C2 | Sistema mínimo utilizable y usuario no-root | 20/20 ciclos QEMU superados en PR #30; merge y revisión pendientes |
-| C3 | Instalador y recuperación | Diseño en PR #31; implementación pendiente |
+| C3 | Instalador y recuperación | Diseño PR #31; inventario read-only PR #32 (7 tests); preflight dry-run PR #33 (13 tests); escritura pendiente |
 | C4 | Actualizaciones seguras y rollback | Pendiente |
 | C5 | Seguridad y cadena de suministro | Threat model PR #31; SBOM SPDX 2.3 de rootfs en PR #34 (44 paquetes, hashes verificados); firma/procedencia release pendientes |
 | C6 | Integración Rattle + AnTT | Pendiente |
@@ -340,7 +340,7 @@ The decision is deferred. Before announcing support, real ARM64 devices will be 
 | C0 | Reproducible Alpine baseline | Partial |
 | C1 | D0 image, reliable boot and shutdown | Passed and merged: 20/20 in run 50483272297 |
 | C2 | Usable minimal system and non-root user | 20/20 QEMU cycles passed in PR #30; merge and review pending |
-| C3 | Installer and recovery | Design in PR #31; implementation pending |
+| C3 | Installer and recovery | PR #31 design; PR #32 read-only inventory (7 tests); PR #33 dry-run preflight (13 tests); writes pending |
 | C4 | Safe updates and rollback | Pending |
 | C5 | Security and supply chain | PR #31 threat model; SPDX 2.3 rootfs SBOM in PR #34 (44 packages, hashes verified); release signing/provenance pending |
 | C6 | Rattle + AnTT integration | Pending |
