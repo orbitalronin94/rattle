@@ -31,7 +31,7 @@ jobs:
       - name: Build and test package payload
         working-directory: distro/packages/ronin-core
         run: |
-          abuild-keygen -a -i -n
+          abuild-keygen -a -n
           abuild -F -r
           apk_file="$(find "$HOME/packages" -name 'ronin-core-*.apk' -type f | head -n 1)"
           test -n "$apk_file"
