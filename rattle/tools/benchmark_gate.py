@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
-"""Fail-closed release gate for paired Rattle/RonIn benchmark JSON reports."""
+"""Fail-closed release gate for paired Rattle/Ronin benchmark JSON reports."""
 from __future__ import annotations
 
 import argparse
 import json
 from pathlib import Path
+import statistics
 import sys
 from typing import Any
+
+
+def number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
 def evaluate(
@@ -21,8 +26,12 @@ def evaluate(
 
     baseline = report.get("baseline") or {}
     candidate = report.get("candidate") or {}
+    baseline_label = baseline.get("label")
+    candidate_label = candidate.get("label")
     baseline_commit = baseline.get("git_commit")
     candidate_commit = candidate.get("git_commit")
+    if not baseline_label or not candidate_label or baseline_label == candidate_label:
+        errors.append("distinct baseline and candidate labels are required")
     if not baseline_commit or not candidate_commit:
         errors.append("both pinned Git commit SHAs are required")
     elif baseline_commit == candidate_commit:
@@ -40,75 +49,123 @@ def evaluate(
         errors.append("report does not prove both worktrees were clean at start")
     if report.get("worktrees_clean_after") is not True:
         errors.append("report does not prove both worktrees remained clean")
+    runner_label = (report.get("runner") or {}).get("label")
+    if not runner_label:
+        errors.append("runner label is required")
+    if report.get("cache_state_label") not in ("cold", "warm"):
+        errors.append("cache state must be explicitly cold or warm")
 
     comparison = report.get("paired_comparison") or {}
-    attempted = int(comparison.get("attempted_pairs", 0))
-    valid = int(comparison.get("valid_pairs", 0))
-    invalid = int(comparison.get("invalid_pairs", attempted - valid))
-    wins = int(comparison.get("candidate_wins", 0))
-    ties = int(comparison.get("ties", 0))
-    losses = int(comparison.get("candidate_losses", 0))
+    try:
+        attempted = int(comparison.get("attempted_pairs", 0))
+        valid = int(comparison.get("valid_pairs", 0))
+        invalid = int(comparison.get("invalid_pairs", attempted - valid))
+    except (TypeError, ValueError):
+        attempted, valid, invalid = 0, 0, 0
+        errors.append("pair counts must be integers")
+
     if valid < min_pairs:
         errors.append(f"only {valid} valid pairs; at least {min_pairs} are required")
     if attempted != valid or invalid != 0:
         errors.append(f"all attempted pairs must be valid (attempted={attempted}, valid={valid}, invalid={invalid})")
+
+    pair_rows = comparison.get("pairs")
+    if not isinstance(pair_rows, list):
+        pair_rows = []
+        errors.append("raw paired comparison rows are missing")
+    if len(pair_rows) != valid:
+        errors.append(f"paired comparison rows ({len(pair_rows)}) do not match valid pair count ({valid})")
+
+    computed_speedups: list[float] = []
+    computed_memory_ratios: list[float] = []
+    pair_ids: set[int] = set()
+    for pair in pair_rows:
+        try:
+            pair_id = int(pair["pair_index"])
+            base_time = pair["baseline_wall_seconds"]
+            candidate_time = pair["candidate_wall_seconds"]
+            base_rss = pair["baseline_peak_sampled_rss_bytes"]
+            candidate_rss = pair["candidate_peak_sampled_rss_bytes"]
+        except (KeyError, TypeError, ValueError):
+            errors.append("paired row is missing required timing, RSS, or pair-index fields")
+            continue
+        if pair_id in pair_ids:
+            errors.append(f"duplicate pair index: {pair_id}")
+        pair_ids.add(pair_id)
+        if not number(base_time) or not number(candidate_time) or base_time <= 0 or candidate_time <= 0:
+            errors.append(f"pair {pair_id} has invalid wall-time values")
+        else:
+            computed_speedups.append(float(base_time) / float(candidate_time))
+        if number(base_rss) and number(candidate_rss) and base_rss > 0 and candidate_rss > 0:
+            computed_memory_ratios.append(float(base_rss) / float(candidate_rss))
+
+    wins = sum(1 for value in computed_speedups if value > 1.0)
+    ties = sum(1 for value in computed_speedups if value == 1.0)
+    losses = sum(1 for value in computed_speedups if value < 1.0)
+    if len(computed_speedups) != valid:
+        errors.append("not every valid pair has a usable wall-time comparison")
     if wins != valid or ties != 0 or losses != 0:
         errors.append(f"strict win required in every valid pair (wins={wins}, ties={ties}, losses={losses}, valid={valid})")
-
-    speed = comparison.get("candidate_speedup") or {}
-    median_speedup = speed.get("median")
-    minimum_speedup = speed.get("min")
-    if not isinstance(median_speedup, (int, float)) or median_speedup <= min_speedup:
-        errors.append(f"median speedup must be greater than {min_speedup:.6f}; got {median_speedup!r}")
-    if not isinstance(minimum_speedup, (int, float)) or minimum_speedup <= min_speedup:
-        errors.append(f"every paired speedup must be greater than {min_speedup:.6f}; minimum was {minimum_speedup!r}")
+    if computed_speedups and min(computed_speedups) <= min_speedup:
+        errors.append(f"every paired speedup must be greater than {min_speedup:.6f}; minimum was {min(computed_speedups):.6f}")
 
     samples = report.get("samples")
     if not isinstance(samples, list) or not samples:
         errors.append("raw sample list is missing")
         samples = []
+    if len(samples) != attempted * 2:
+        errors.append(f"raw sample count ({len(samples)}) does not equal two samples per attempted pair ({attempted * 2})")
+
     expected = {
-        str(baseline.get("label")): baseline_commit,
-        str(candidate.get("label")): candidate_commit,
+        str(baseline_label): baseline_commit,
+        str(candidate_label): candidate_commit,
     }
+    sample_groups: dict[int, dict[str, dict[str, Any]]] = {}
     for sample in samples:
+        try:
+            pair_id = int(sample["pair_index"])
+        except (KeyError, TypeError, ValueError):
+            errors.append("raw sample has no valid pair index")
+            continue
         label = str(sample.get("label"))
         if label not in expected:
             errors.append(f"unexpected sample label: {label}")
             continue
+        sample_groups.setdefault(pair_id, {})[label] = sample
         if sample.get("git_commit") != expected[label]:
             errors.append(f"{label} sample uses a commit different from the pinned report commit")
         if sample.get("exit_code") != 0 or sample.get("timed_out") is not False:
-            errors.append(f"{label} sample {sample.get('sample_index')} failed or timed out")
+            errors.append(f"{label} sample in pair {pair_id} failed or timed out")
+
+    if len(sample_groups) != attempted:
+        errors.append("raw samples do not cover every attempted pair")
+    for pair_id, variants in sample_groups.items():
+        if set(variants) != set(expected):
+            errors.append(f"pair {pair_id} does not contain exactly one baseline and one candidate sample")
+    if pair_ids != set(sample_groups):
+        errors.append("raw sample pair indexes do not match paired comparison indexes")
 
     if require_memory_nonregression:
-        memory = comparison.get("candidate_memory_ratio") or {}
-        ratio = memory.get("median")
-        pair_ratios = [
-            pair.get("candidate_memory_ratio")
-            for pair in comparison.get("pairs", [])
-        ]
-        if not isinstance(ratio, (int, float)) or ratio < 1.0:
-            errors.append(f"median memory ratio must be >= 1.0; got {ratio!r}")
-        if len(pair_ratios) != valid or any(
-            not isinstance(value, (int, float)) or value < 1.0
-            for value in pair_ratios
-        ):
-            errors.append("memory must not regress in any valid pair")
+        if len(computed_memory_ratios) != valid:
+            errors.append("not every valid pair has a usable RSS comparison")
+        elif any(value < 1.0 for value in computed_memory_ratios):
+            errors.append("sampled memory must not regress in any valid pair")
+        if computed_memory_ratios and statistics.median(computed_memory_ratios) < 1.0:
+            errors.append("median sampled memory ratio must be >= 1.0")
 
     summary = {
         "passed": not errors,
         "baseline_commit": baseline_commit,
         "candidate_commit": candidate_commit,
-        "runner": (report.get("runner") or {}).get("label"),
+        "runner": runner_label,
         "cache_state": report.get("cache_state_label"),
         "attempted_pairs": attempted,
         "valid_pairs": valid,
         "wins": wins,
         "ties": ties,
         "losses": losses,
-        "median_speedup": median_speedup,
-        "minimum_speedup": minimum_speedup,
+        "median_speedup": statistics.median(computed_speedups) if computed_speedups else None,
+        "minimum_speedup": min(computed_speedups) if computed_speedups else None,
         "errors": errors,
     }
     return not errors, errors, summary
@@ -133,7 +190,7 @@ def main() -> int:
         print(f"FAIL: cannot read benchmark report: {exc}", file=sys.stderr)
         return 2
 
-    passed, errors, summary = evaluate(
+    passed, _, summary = evaluate(
         report,
         min_pairs=args.min_pairs,
         min_speedup=args.min_speedup,
