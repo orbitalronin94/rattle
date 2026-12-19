@@ -165,12 +165,12 @@ def build_inventory(
             part["partition_number"] = read_int(child / "partition")
             part["start_sector"] = read_int(child / "start")
             part["mountpoints"] = mountpoints_by_dev.get(part["major_minor"] or "", [])
-            part["active_swap"] = part["major_minor"] in swap_devs or part["path"] in swaps or Path(part["path"]).resolve().name in swaps
+            part["active_swap"] = False
             partitions.append(part)
             if part["major_minor"]:
                 dev_to_path[part["major_minor"]] = child
         disk["mountpoints"] = mountpoints_by_dev.get(disk["major_minor"] or "", [])
-        disk["active_swap"] = disk["major_minor"] in swap_devs or disk["path"] in swaps or disk["name"] in swaps
+        disk["active_swap"] = False
         disk["partitions"] = partitions
         if disk["major_minor"]:
             dev_to_path[disk["major_minor"]] = node
@@ -207,6 +207,19 @@ def build_inventory(
                 continue
             mount = max(candidates, key=lambda item: len(item["mountpoint"]))
             swap_devs.add(mount["major_minor"])
+
+    for disk in disks:
+        for part in disk["partitions"]:
+            part["active_swap"] = (
+                part["major_minor"] in swap_devs
+                or part["path"] in swaps
+                or Path(part["path"]).resolve().name in swaps
+            )
+        disk["active_swap"] = (
+            disk["major_minor"] in swap_devs
+            or disk["path"] in swaps
+            or disk["name"] in swaps
+        )
 
     swap_backing_disks: set[str] = set()
     for dev in swap_devs:
