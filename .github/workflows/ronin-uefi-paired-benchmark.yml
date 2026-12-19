@@ -7,8 +7,7 @@ on:
       - "distro/tools/build_alpine_reference_rootfs.sh"
       - "distro/tools/build_uefi_disk.sh"
       - "distro/tools/rattle-firstboot-console.sh"
-      - "distro/tools/rattle-firstboot-launcher.sh"
-      - "distro/tools/build_firstboot_launcher.sh"
+      - "distro/tools/test_firstboot_user.sh"
       - "distro/tools/ronin-core-guest-smoke.sh"
       - "distro/tools/rattle_uefi_smoke.py"
       - "distro/tools/benchmark_uefi_pair.py"
@@ -45,7 +44,8 @@ jobs:
           sh -n distro/tools/build_alpine_reference_rootfs.sh
           sh -n distro/tools/build_uefi_disk.sh
           sh -n distro/tools/rattle-firstboot-console.sh
-          sh -n distro/tools/build_firstboot_launcher.sh
+          sh -n distro/tools/test_firstboot_user.sh
+          sh distro/tools/test_firstboot_user.sh
           sh -n distro/tools/ronin-core-guest-smoke.sh
           python3 -m py_compile \
             distro/tools/rattle_uefi_smoke.py \
