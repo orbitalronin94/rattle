@@ -107,9 +107,37 @@ def request_clean_poweroff(
         shutdown_data.extend(chunk)
 
     if proc.poll() is None:
+        # Snapshot QEMU's state after the guest failed to react. This separates
+        # a still-running VM from a monitor/transport failure in the harness.
+        status_reply = bytearray()
+        try:
+            diagnostic = connect_unix(monitor_path, proc, timeout=3)
+            with diagnostic:
+                diagnostic.settimeout(1)
+                try:
+                    diagnostic.recv(4096)  # initial prompt
+                except TimeoutError:
+                    pass
+                diagnostic.sendall(b"info status\\n")
+                end = time.monotonic() + 2
+                while time.monotonic() < end and b"(qemu)" not in status_reply.lower():
+                    try:
+                        part = diagnostic.recv(4096)
+                    except TimeoutError:
+                        continue
+                    if not part:
+                        break
+                    status_reply.extend(part)
+        except Exception as exc:  # retain diagnostic failure in the artifact
+            status_reply.extend(f"diagnostic-error={exc!r}".encode())
+        qemu_log.write(b"[RONIN_HMP_INFO_STATUS_AFTER_TIMEOUT] " + bytes(status_reply) + b"\\n")
+        qemu_log.write(b"[RONIN_SHUTDOWN_SERIAL_BYTES] " + str(len(shutdown_data)).encode() + b"\\n")
+        qemu_log.flush()
         raise TimeoutError(
             f"guest did not power off after ACPI request within {timeout}s; "
-            f"serial tail={bytes(shutdown_data[-4000:])!r}"
+            f"serial_bytes={len(shutdown_data)}; "
+            f"serial tail={bytes(shutdown_data[-4000:])!r}; "
+            f"qemu_status={bytes(status_reply[-1000:])!r}"
         )
     # Drain bytes already buffered by QEMU before checking the kernel poweroff marker.
     while True:
@@ -196,7 +224,7 @@ def run_one_boot(
                         )
                     boot_seconds = time.monotonic() - boot_started
                     shutdown_data, shutdown_seconds = request_clean_poweroff(
-                        proc, serial, serial_log, monitor_path
+                        proc, serial, serial_log, monitor_path, qemu_log
                     )
                 return {
                     "boot": boot_index,
