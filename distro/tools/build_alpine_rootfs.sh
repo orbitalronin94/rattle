@@ -75,6 +75,28 @@ if ! grep -q '^ttyS0:' "$ROOTFS_DIR/etc/inittab"; then
   printf '%s\n' 'ttyS0::respawn:/sbin/getty -L 115200 ttyS0 vt100' >> "$ROOTFS_DIR/etc/inittab"
 fi
 grep -q '^ttyS0::respawn:' "$ROOTFS_DIR/etc/inittab"
+
+# Run the RONIN Core CLI from the booted guest, not only in the build chroot.
+mkdir -p "$ROOTFS_DIR/etc/local.d"
+cat > "$ROOTFS_DIR/etc/local.d/ronin-core-smoke.start" <<'EOF'
+#!/bin/sh
+exec >/dev/ttyS0 2>&1
+if ! VERSION="$(/usr/bin/ronin-core --version 2>&1)"; then
+  echo "RONIN_CORE_SMOKE_FAIL"
+  exit 1
+fi
+case "$VERSION" in
+  "RONIN "*) ;;
+  *) echo "RONIN_CORE_SMOKE_FAIL: unexpected version output"; exit 1 ;;
+esac
+printf '%s\n' "$VERSION" "RONIN_CORE_SMOKE_OK"
+EOF
+chmod 0755 "$ROOTFS_DIR/etc/local.d/ronin-core-smoke.start"
+[ -x "$ROOTFS_DIR/etc/init.d/local" ] || {
+  echo "OpenRC local service is missing; cannot run guest-side smoke" >&2
+  exit 2
+}
+ln -sf /etc/init.d/local "$ROOTFS_DIR/etc/runlevels/default/local"
 printf '%s\n' 'rattle-ronin' > "$ROOTFS_DIR/etc/hostname"
 cat > "$ROOTFS_DIR/etc/os-release" <<'EOF'
 NAME="Rattle Ronin"
