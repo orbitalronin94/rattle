@@ -94,6 +94,7 @@ jobs:
           grep -qx './usr/bin/ronin-core' out/rootfs-files.txt
           grep -qx './usr/bin/doas' out/rootfs-files.txt
           grep -qx './usr/sbin/rattle-firstboot-console' out/rootfs-files.txt
+          grep -qx './bin/gzip' out/rootfs-files.txt
           grep -qx './usr/lib/rattle/firstboot-console.sh.gz' out/rootfs-files.txt
           ! grep -qx './etc/network/interfaces' out/rootfs-files.txt
           tar -xOf out/rattle-ronin-rootfs.tar.gz ./usr/lib/rattle/firstboot-console.sh.gz | gzip -t
