@@ -35,7 +35,7 @@ def run(args: list[str], *, capture: bool = True, timeout: int = 180) -> str:
 def main() -> int:
     if REPEATS < 10:
         raise SystemExit("REPEATS must be >= 10 for the baseline protocol")
-    run(["docker", "version"])
+    docker_version = run(["docker", "version"])
     pull_started = time.perf_counter_ns()
     run(["docker", "pull", IMAGE], timeout=600)
     pull_ms = (time.perf_counter_ns() - pull_started) / 1e6
@@ -55,14 +55,14 @@ def main() -> int:
         "printf 'musl='; apk info -e musl || true; "
         "printf 'busybox='; apk info -e busybox || true; "
         "printf 'openrc='; apk info -e openrc || true; "
-        "printf 'rootfs_kib='; du -sk / 2>/dev/null | cut -f1"
+        "printf 'rootfs_kib='; du -skx / 2>/dev/null | cut -f1"
     )
     samples_ms = []
     probe_outputs = []
     for _ in range(REPEATS):
         started = time.perf_counter_ns()
         output = run(
-            ["docker", "run", "--rm", "--network", "none", IMAGE, "sh", "-ec", probe],
+            ["docker", "run", "--rm", "--network", "none", digest_ref, "sh", "-ec", probe],
             timeout=60,
         )
         samples_ms.append((time.perf_counter_ns() - started) / 1e6)
@@ -75,9 +75,12 @@ def main() -> int:
         "schema": "rattle-ronin-baseline-v1",
         "scope": "container-start-baseline-not-vm-or-kernel-boot",
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
-        "image": IMAGE,
+        "image_tag_requested": IMAGE,
+        "image": digest_ref,
         "image_digest": digest_ref,
         "image_size_bytes": image_size,
+        "image_size_definition": "Docker image inspect Size (uncompressed layer size)",
+        "docker_version": docker_version,
         "pull_time_ms": pull_ms,
         "repeats": REPEATS,
         "container_start_command_stop_ms": {
@@ -93,6 +96,7 @@ def main() -> int:
             "release": platform.release(),
             "machine": platform.machine(),
             "processor": platform.processor(),
+            "cpu_model": next((line.split(":", 1)[1].strip() for line in Path("/proc/cpuinfo").read_text(encoding="utf-8").splitlines() if line.lower().startswith("model name")), None),
             "python": sys.version.split()[0],
             "cpu_count": os.cpu_count(),
         },
@@ -100,6 +104,7 @@ def main() -> int:
             "Docker container startup is not firmware-to-login or kernel boot time.",
             "No memory peak, disk write amplification, hardware compatibility or update safety is measured.",
             "Use the same host and Docker version for paired comparisons.",
+            "All repetitions use the resolved immutable image digest, not the mutable tag.",
             "Image digest, not tag alone, identifies the tested artifact.",
         ],
     }
