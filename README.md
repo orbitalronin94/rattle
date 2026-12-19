@@ -79,7 +79,7 @@ Los siguientes hitos corresponden a código integrado o pruebas ejecutadas. Un h
 | PR #21: rootfs | Builder Alpine 3.25 con musl, OpenRC, linux-virt, mkinitfs, red, root bloqueado, manifiesto, lista de paquetes y checksums. |
 | PR #22: disco GPT/UEFI | Imagen con ESP FAT32, GRUB EFI, kernel/initramfs y root ext4. Se demostró arranque OVMF/QEMU, montaje de root por UUID, OpenRC, DHCP y consola de login. |
 | PR #23: RONIN Core en la imagen | Integración del APK en el rootfs y ejecución de la CLI desde el guest arrancado. |
-| PR #24: matriz C1 | Harness de arranque y apagado ACPI repetido, con logs por ciclo y validación de marcador del handler, Power down del kernel y salida de QEMU. La aceptación 20/20 sigue pendiente. |
+| PR #24: matriz C1 | Harness de arranque y apagado ACPI repetido, con logs por ciclo y validación de marcador del handler, Power down del kernel y salida de QEMU. La aceptación 20/20 está superada en el run 50483272297: cinco grupos, cuatro ciclos por grupo, todos los checks completos. |
 | PR #26: diseño C2 | Diseño documental de primer arranque seguro y creación de usuario local. No modifica aún el rootfs ni implementa el flujo. |
 
 ### Evidencia de arranque
@@ -88,9 +88,9 @@ La imagen de laboratorio ha demostrado un arranque UEFI/OVMF con kernel Linux, r
 
 ### Estado de la matriz de apagado C1
 
-En la ejecución parcial [50482613276](https://github.com/orbitalronin94/rattle/actions/runs/50482613276) se contabilizaron **17 de 20 ciclos limpios** a partir de las evidencias disponibles: los grupos 4 y 5 completaron cuatro ciclos cada uno y los grupos 1, 2 y 3 demostraron tres ciclos cada uno. Los tres ciclos restantes quedaron incompletos al cancelarse los jobs durante actualizaciones de la rama. No se contabilizan como éxitos.
+La matriz completa [50483272297](https://github.com/orbitalronin94/rattle/actions/runs/50483272297) terminó con **20/20 ciclos válidos**: cinco grupos, cuatro arranques independientes por grupo. Los cinco JSON de evidencia confirman UEFI/OVMF, GPT, hostname/login, DHCP, ejecución de RONIN Core, handler ACPI, marcador `RONIN_ACPI_POWER_EVENT`, `Power down` del kernel y apagado limpio. Los 20 logs serie individuales confirman los marcadores de login, ACPI y apagado. La ejecución corresponde al HEAD exacto de PR #24 (`42c35716bad481dda39d5d2bd8a7bb8ec3d1e053`) y los ocho check-runs terminaron SUCCESS.
 
-La ejecución posterior [50483272297](https://github.com/orbitalronin94/rattle/actions/runs/50483272297) se inició para repetir la matriz. En la última consulta registrada, el build del disco había terminado correctamente y los cinco grupos de arranque seguían en ejecución. No se declara C1 aprobado hasta verificar los artefactos de una ejecución completa e ininterrumpida con 20/20 ciclos válidos.
+Mediana observada de arranque hasta la prueba de login: 59,887 s (rango 42,020–71,119 s); mediana de apagado: 5,880 s (rango 5,186–7,613 s). Son tiempos bajo QEMU/TCG en CI, no mediciones de hardware físico. C1 supera su gate técnico; PR #24 queda lista para revisión.
 
 ## 5. Benchmark y reglas de medición
 
@@ -139,8 +139,8 @@ La decisión está aplazada. Antes de anunciar soporte se probarán dispositivos
 | Etapa | Objetivo | Estado |
 |---|---|---|
 | C0 | Baseline reproducible de Alpine | Parcial |
-| C1 | Imagen D0, arranque y apagado fiables | En validación; 20/20 pendiente |
-| C2 | Sistema mínimo utilizable y usuario no-root | Diseño documentado; implementación bloqueada hasta cerrar C1 |
+| C1 | Imagen D0, arranque y apagado fiables | Gate técnico superado: 20/20 en run 50483272297 |
+| C2 | Sistema mínimo utilizable y usuario no-root | Diseño en PR #26; implementación desbloqueada tras integrar C1 |
 | C3 | Instalador y recuperación | Pendiente |
 | C4 | Actualizaciones seguras y rollback | Pendiente |
 | C5 | Seguridad y cadena de suministro | Pendiente |
@@ -162,7 +162,7 @@ El plan detallado, los gates y los criterios de aceptación están en [distro/RO
 - No hay soporte Android v1 implementado.
 - No hay compatibilidad universal con hardware.
 - No se ha demostrado una ventaja global de rendimiento frente a Alpine.
-- C1 no está cerrado hasta demostrar 20/20 ciclos en una ejecución completa.
+- C1 ha superado su gate técnico con 20/20 ciclos en una ejecución completa; la integración de PR #24 sigue pendiente de revisión/merge.
 
 ## 9. Seguridad, contribución y licencias
 
@@ -266,9 +266,9 @@ The laboratory image has demonstrated UEFI/OVMF boot with the Linux kernel, ext4
 
 ### C1 clean-shutdown matrix status
 
-In partial run [50482613276](https://github.com/orbitalronin94/rattle/actions/runs/50482613276), **17 of 20 clean cycles** were counted from available evidence: groups 4 and 5 completed four cycles each, while groups 1, 2, and 3 demonstrated three cycles each. The remaining three cycles were incomplete because jobs were cancelled during branch updates. They are not counted as successes.
+The complete matrix [50483272297](https://github.com/orbitalronin94/rattle/actions/runs/50483272297) finished with **20/20 valid cycles**: five groups, four independent boots per group. All five evidence JSON files confirm UEFI/OVMF, GPT, hostname/login, DHCP, RONIN Core execution, ACPI handler, `RONIN_ACPI_POWER_EVENT` marker, kernel `Power down`, and clean shutdown. The 20 individual serial logs confirm login, ACPI, and shutdown markers. This run tested the exact PR #24 HEAD (`42c35716bad481dda39d5d2bd8a7bb8ec3d1e053`), and all eight check runs concluded SUCCESS.
 
-A subsequent run, [50483272297](https://github.com/orbitalronin94/rattle/actions/runs/50483272297), was started to repeat the matrix. At the last recorded check, the disk build had succeeded and all five boot groups were still running. C1 will not be marked as passed until artifacts from a complete, uninterrupted run demonstrate 20/20 valid cycles.
+Observed median boot-to-login-test time: 59.887 s (range 42.020–71.119 s); median shutdown: 5.880 s (range 5.186–7.613 s). These are QEMU/TCG CI timings, not physical-hardware measurements. C1 has passed its technical gate; PR #24 is ready for review.
 
 ## 5. Benchmarking and measurement rules
 
@@ -317,8 +317,8 @@ The decision is deferred. Before announcing support, real ARM64 devices will be 
 | Stage | Goal | Status |
 |---|---|---|
 | C0 | Reproducible Alpine baseline | Partial |
-| C1 | D0 image, reliable boot and shutdown | Under validation; 20/20 pending |
-| C2 | Usable minimal system and non-root user | Design documented; implementation blocked until C1 closes |
+| C1 | D0 image, reliable boot and shutdown | Technical gate passed: 20/20 in run 50483272297 |
+| C2 | Usable minimal system and non-root user | Design in PR #26; implementation unblocked after C1 integration |
 | C3 | Installer and recovery | Pending |
 | C4 | Safe updates and rollback | Pending |
 | C5 | Security and supply chain | Pending |
@@ -340,7 +340,7 @@ The detailed plan, gates, and acceptance criteria are in [distro/ROADMAP.md](dis
 - No implemented Android v1 support.
 - No universal hardware compatibility.
 - No demonstrated overall performance advantage over Alpine.
-- C1 is not closed until 20/20 cycles are demonstrated in one complete run.
+- C1 has passed its technical gate with 20/20 cycles in one complete run; PR #24 integration remains subject to review/merge.
 
 ## 9. Security, contribution, and licensing
 
