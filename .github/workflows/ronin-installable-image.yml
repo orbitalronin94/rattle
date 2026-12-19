@@ -68,9 +68,17 @@ jobs:
           test "$(stat -c %s out/rattle-ronin-installable-uefi.img)" -eq $((4 * 1024 * 1024 * 1024))
           (cd out && sha256sum -c install-image-SHA256SUMS)
           sfdisk --verify out/rattle-ronin-installable-uefi.img
-          grep -q 'size=1048576' out/install-partition-table.txt
-          grep -q 'root=ext4' out/install-image-manifest.txt
-          grep -q 'writes=regular image file only' out/install-image-manifest.txt
+          cat out/install-partition-table.txt
+          cat out/install-image-manifest.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          table = Path("out/install-partition-table.txt").read_text()
+          manifest = Path("out/install-image-manifest.txt").read_text()
+          assert "size=1048576" in table, f"Expected 512 MiB ESP partition in sfdisk dump:\\n{table}"
+          assert "root=ext4" in manifest, f"Missing ext4 root manifest entry:\\n{manifest}"
+          assert "writes=regular image file only" in manifest, f"Unsafe write scope not recorded:\\n{manifest}"
+          print("INSTALL_IMAGE_LAYOUT_ASSERTIONS_OK")
+          PY
       - name: Upload install image
         uses: actions/upload-artifact@v4
         with:
