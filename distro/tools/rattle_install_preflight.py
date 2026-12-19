@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""Generate a non-destructive, explicit-target installation plan.
+
+This module validates an existing read-only disk inventory and prints a
+proposed GPT layout. It never opens devices or performs storage operations.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+from typing import Any
+
+GIB = 1024 ** 3
+MIB = 1024 ** 2
+ESP_SIZE_BYTES = 512 * MIB
+DEFAULT_MINIMUM_SIZE_BYTES = 4 * GIB
+
+
+class PreflightError(ValueError):
+    """Raised when an installation target cannot be proven safe."""
+
+
+def build_install_plan(
+    inventory: dict[str, Any],
+    target_path: str,
+    minimum_size_bytes: int = DEFAULT_MINIMUM_SIZE_BYTES,
+) -> dict[str, Any]:
+    if inventory.get("schema") != "rattle-ronin-readonly-disk-inventory-v1":
+        raise PreflightError("Unsupported or missing disk inventory schema.")
+    if inventory.get("read_only") is not True:
+        raise PreflightError("Inventory was not produced in read-only mode.")
+    if inventory.get("destructive_operations_performed") is not False:
+        raise PreflightError("Inventory reports unexpected destructive activity.")
+    for key in ("root_backing_resolved", "boot_backing_resolved", "swap_backing_resolved"):
+        if inventory.get(key) is not True:
+            raise PreflightError(f"Cannot safely resolve current {key.removesuffix('_resolved')} backing.")
+
+    matches = [
+        disk for disk in inventory.get("devices", [])
+        if disk.get("path") == target_path
+    ]
+    if len(matches) != 1:
+        raise PreflightError("Target must match exactly one inventoried whole-disk path.")
+    target = matches[0]
+
+    if target.get("backs_root") is True:
+        raise PreflightError("Refusing to target the disk backing the running root filesystem.")
+    if target.get("backs_boot") is True:
+        raise PreflightError("Refusing to target the disk backing the running boot filesystem.")
+    if target.get("mounted") is True or target.get("mountpoints"):
+        raise PreflightError("Refusing a disk with mounted filesystems.")
+    if target.get("has_active_swap") is True or target.get("active_swap") is True:
+        raise PreflightError("Refusing a disk used by active swap.")
+    for part in target.get("partitions", []):
+        if part.get("mountpoints") or part.get("active_swap") is True:
+            raise PreflightError(
+                f"Refusing a disk with mounted or swap-active child partition: {part.get('path', 'unknown')}."
+            )
+    if target.get("read_only") is True:
+        raise PreflightError("Target disk is marked read-only.")
+
+    size_bytes = target.get("size_bytes")
+    if not isinstance(size_bytes, int) or isinstance(size_bytes, bool) or size_bytes <= 0:
+        raise PreflightError("Target disk size is missing or invalid.")
+    if minimum_size_bytes < ESP_SIZE_BYTES + MIB:
+        raise PreflightError("Configured minimum is too small for the proposed EFI/root layout.")
+    if size_bytes < minimum_size_bytes:
+        raise PreflightError(
+            f"Target is too small: {size_bytes} bytes available; {minimum_size_bytes} required."
+        )
+
+    stable_id = target.get("wwid") or target.get("serial")
+    if not isinstance(stable_id, str) or not stable_id.strip():
+        raise PreflightError("Target has no WWID or serial; stable identity cannot be confirmed.")
+
+    identity = {
+        "path": target_path,
+        "stable_id_type": "wwid" if target.get("wwid") else "serial",
+        "stable_id": stable_id.strip(),
+        "model": target.get("model"),
+        "size_bytes": size_bytes,
+        "transport": target.get("transport"),
+    }
+    token_payload = json.dumps(identity, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    confirmation_token = hashlib.sha256(token_payload).hexdigest()[:12].upper()
+    root_size_bytes = size_bytes - ESP_SIZE_BYTES
+
+    return {
+        "schema": "rattle-ronin-install-preflight-v1",
+        "status": "PLAN_ONLY_REQUIRES_OPERATOR_CONFIRMATION",
+        "read_only": True,
+        "writes_authorized": False,
+        "destructive_operations_performed": False,
+        "target": identity,
+        "target_confirmation_token": confirmation_token,
+        "minimum_size_bytes": minimum_size_bytes,
+        "proposed_partition_table": "GPT",
+        "proposed_partitions": [
+            {
+                "number": 1,
+                "size_bytes": ESP_SIZE_BYTES,
+                "type": "EFI System Partition",
+                "filesystem": "FAT32",
+                "mountpoint": "/boot/efi",
+            },
+            {
+                "number": 2,
+                "size_bytes": root_size_bytes,
+                "type": "Linux filesystem",
+                "filesystem": "ext4",
+                "mountpoint": "/",
+            },
+        ],
+        "operator_warning": (
+            "This is a dry-run plan. No confirmation has been accepted and no disk "
+            "has been opened, partitioned, formatted, mounted, or modified."
+        ),
+        "removable_media_warning": (
+            "Target is removable media; physically verify the device before any future write workflow."
+            if target.get("removable") is True else None
+        ),
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Generate a dry-run install plan for one explicitly selected disk."
+    )
+    parser.add_argument("--inventory", required=True, type=Path, help="JSON from rattle_disk_inventory.py --json")
+    parser.add_argument("--target", required=True, help="Exact whole-disk path, e.g. /dev/vdb")
+    parser.add_argument(
+        "--minimum-size-gib",
+        type=float,
+        default=4.0,
+        help="Provisional minimum target size in GiB (default: 4)",
+    )
+    args = parser.parse_args()
+    if args.minimum_size_gib <= 0:
+        parser.error("--minimum-size-gib must be positive")
+    try:
+        inventory = json.loads(args.inventory.read_text(encoding="utf-8"))
+        plan = build_install_plan(
+            inventory,
+            args.target,
+            int(args.minimum_size_gib * GIB),
+        )
+    except (OSError, json.JSONDecodeError, PreflightError) as exc:
+        parser.exit(2, f"PRECHECK_REFUSED: {exc}\n")
+
+    print(json.dumps(plan, indent=2, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
