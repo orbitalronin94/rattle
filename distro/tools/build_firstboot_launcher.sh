@@ -7,19 +7,34 @@ OUTPUT=$2
 mkdir -p "$(dirname "$OUTPUT")"
 TMP_PAYLOAD="${OUTPUT}.payload.tmp.$$"
 TMP_HEADER="${OUTPUT}.header.tmp.$$"
-TMP_FINAL="${OUTPUT}.patched-header.tmp.$$"
+TMP_HEADER_FINAL="${OUTPUT}.header-final.tmp.$$"
+TMP_FOOTER="${OUTPUT}.footer.tmp.$$"
 TMP_FINAL_OUTPUT="${OUTPUT}.final.tmp.$$"
-trap 'rm -f "$TMP_PAYLOAD" "$TMP_HEADER" "$TMP_FINAL" "$TMP_FINAL_OUTPUT"' EXIT HUP INT TERM
+trap 'rm -f "$TMP_PAYLOAD" "$TMP_HEADER" "$TMP_HEADER_FINAL" "$TMP_FOOTER" "$TMP_FINAL_OUTPUT"' EXIT HUP INT TERM
 
 gzip -9 -n -c "$SOURCE" > "$TMP_PAYLOAD"
+SOURCE_SHA="$(sha256sum "$SOURCE" | cut -d ' ' -f1)"
+DELIMITER="__RATTLE_C2_PAYLOAD_END_${SOURCE_SHA}__"
+DELIMITER_SUFFIX=0
+while grep -Fq "$DELIMITER" "$TMP_PAYLOAD"; do
+  DELIMITER_SUFFIX=$((DELIMITER_SUFFIX + 1))
+  DELIMITER="__RATTLE_C2_PAYLOAD_END_${SOURCE_SHA}_${DELIMITER_SUFFIX}__"
+done
+
 cat > "$TMP_HEADER" <<'LAUNCHER'
 #!/bin/sh
-# The audited C2 state machine is gzip-compressed after this shell header.
-# tail extracts the payload without awk/base64 or a temporary runtime file.
+# The audited C2 state machine is a gzip payload inside a literal here-document.
+# The shell parser treats the binary body as data; tail/head extract it at runtime.
 set -eu
 umask 077
 PAYLOAD_OFFSET=0000000000
-if ! SCRIPT_CONTENT="$(tail -c "+$PAYLOAD_OFFSET" "$0" | gzip -dc)"; then
+PAYLOAD_LENGTH=0000000000
+: <<'__RATTLE_C2_PAYLOAD_END_TOKEN__'
+LAUNCHER
+sed "s/__RATTLE_C2_PAYLOAD_END_TOKEN__/$DELIMITER/g" "$TMP_HEADER" > "$TMP_HEADER_FINAL"
+
+cat > "$TMP_FOOTER" <<'FOOTER'
+if ! SCRIPT_CONTENT="$(tail -c "+$PAYLOAD_OFFSET" "$0" | head -c "$PAYLOAD_LENGTH" | gzip -dc)"; then
   echo "RATTLE_FIRSTBOOT_LAUNCHER_ERROR: cannot decompress C2 payload" >&2
   exit 1
 fi
@@ -28,29 +43,31 @@ fi
   exit 1
 }
 exec /bin/sh -c "$SCRIPT_CONTENT"
-LAUNCHER
-sh -n "$TMP_HEADER"
-HEADER_BYTES="$(wc -c < "$TMP_HEADER" | tr -d ' ')"
+FOOTER
+
+HEADER_BYTES="$(wc -c < "$TMP_HEADER_FINAL" | tr -d ' ')"
+PAYLOAD_LENGTH="$(wc -c < "$TMP_PAYLOAD" | tr -d ' ')"
 PAYLOAD_OFFSET=$((HEADER_BYTES + 1))
 OFFSET_PADDED="$(printf '%010d' "$PAYLOAD_OFFSET")"
-sed "s/^PAYLOAD_OFFSET=0000000000$/PAYLOAD_OFFSET=$OFFSET_PADDED/" \
-  "$TMP_HEADER" > "$TMP_FINAL"
-[ "$(wc -c < "$TMP_FINAL" | tr -d ' ')" = "$HEADER_BYTES" ] || {
-  echo "launcher header size changed while writing payload offset" >&2
-  exit 1
-}
-gzip -t "$TMP_PAYLOAD"
-gzip -dc "$TMP_PAYLOAD" | sh -n
-cat "$TMP_FINAL" "$TMP_PAYLOAD" > "$TMP_FINAL_OUTPUT"
+LENGTH_PADDED="$(printf '%010d' "$PAYLOAD_LENGTH")"
+sed \
+  -e "s/^PAYLOAD_OFFSET=0000000000$/PAYLOAD_OFFSET=$OFFSET_PADDED/" \
+  -e "s/^PAYLOAD_LENGTH=0000000000$/PAYLOAD_LENGTH=$LENGTH_PADDED/" \
+  "$TMP_HEADER_FINAL" > "$TMP_HEADER"
+
+cat "$TMP_HEADER" "$TMP_PAYLOAD" > "$TMP_FINAL_OUTPUT"
+printf '\n%s\n' "$DELIMITER" >> "$TMP_FINAL_OUTPUT"
+cat "$TMP_FOOTER" >> "$TMP_FINAL_OUTPUT"
 chmod 0755 "$TMP_FINAL_OUTPUT"
-tail -c "+$PAYLOAD_OFFSET" "$TMP_FINAL_OUTPUT" | gzip -t
-tail -c "+$PAYLOAD_OFFSET" "$TMP_FINAL_OUTPUT" | gzip -dc | sh -n
-SOURCE_SHA="$(sha256sum "$SOURCE" | cut -d ' ' -f1)"
-PAYLOAD_SHA="$(tail -c "+$PAYLOAD_OFFSET" "$TMP_FINAL_OUTPUT" | gzip -dc | sha256sum | cut -d ' ' -f1)"
+
+sh -n "$TMP_FINAL_OUTPUT"
+tail -c "+$PAYLOAD_OFFSET" "$TMP_FINAL_OUTPUT" | head -c "$PAYLOAD_LENGTH" | gzip -t
+tail -c "+$PAYLOAD_OFFSET" "$TMP_FINAL_OUTPUT" | head -c "$PAYLOAD_LENGTH" | gzip -dc | sh -n
+PAYLOAD_SHA="$(tail -c "+$PAYLOAD_OFFSET" "$TMP_FINAL_OUTPUT" | head -c "$PAYLOAD_LENGTH" | gzip -dc | sha256sum | cut -d ' ' -f1)"
 [ "$SOURCE_SHA" = "$PAYLOAD_SHA" ] || {
   echo "C2 launcher payload does not match the source script" >&2
   exit 1
 }
 mv "$TMP_FINAL_OUTPUT" "$OUTPUT"
 trap - EXIT HUP INT TERM
-rm -f "$TMP_PAYLOAD" "$TMP_HEADER" "$TMP_FINAL"
+rm -f "$TMP_PAYLOAD" "$TMP_HEADER" "$TMP_HEADER_FINAL" "$TMP_FOOTER"
