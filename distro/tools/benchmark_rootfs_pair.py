@@ -29,6 +29,25 @@ printf 'rootfs_kib='; du -skx / 2>/dev/null | cut -f1
 if apk info -e openrc >/dev/null 2>&1; then echo openrc=present; else echo openrc=absent; fi
 if apk info -e linux-virt >/dev/null 2>&1; then echo kernel=linux-virt-present; else echo kernel=absent; fi
 if [ -x /usr/bin/ronin-core ]; then printf 'ronin_core='; /usr/bin/ronin-core --version; else echo ronin_core=absent; fi
+if [ -x /usr/sbin/rattle-firstboot-console ] && grep -q 'rattle-firstboot-console' /etc/inittab; then
+  echo c2_firstboot=enabled
+  printf 'c2_source_sha256='
+  if grep -q '^# BEGIN_RATTLE_FIRSTBOOT_PAYLOAD$' /usr/sbin/rattle-firstboot-console; then
+    awk '/^# BEGIN_RATTLE_FIRSTBOOT_PAYLOAD$/ { payload=1; next } /^# END_RATTLE_FIRSTBOOT_PAYLOAD$/ { payload=0; next } payload { print }' /usr/sbin/rattle-firstboot-console | base64 -d | gzip -dc | sha256sum | cut -d ' ' -f1
+  else
+    sha256sum /usr/sbin/rattle-firstboot-console | cut -d ' ' -f1
+  fi
+else
+  echo c2_firstboot=absent
+  echo c2_source_sha256=absent
+fi
+if grep -q '^root:!:' /etc/shadow; then echo root_account=locked; else echo root_account=unlocked; fi
+if grep -q '^wheel:' /etc/group; then echo wheel_group=present; else echo wheel_group=absent; fi
+if [ -x /usr/bin/doas ] && [ ! -e /etc/doas.conf ] && [ ! -e /etc/doas.d ]; then echo doas_policy=firstboot-only; else echo doas_policy=other; fi
+if [ -f /etc/network/interfaces ]; then printf 'network_config_sha256='; sha256sum /etc/network/interfaces | cut -d ' ' -f1; else echo network_config_sha256=absent; fi
+if [ -f /etc/acpi/PWRF/00000080 ]; then printf 'acpi_handler_sha256='; sha256sum /etc/acpi/PWRF/00000080 | cut -d ' ' -f1; else echo acpi_handler_sha256=absent; fi
+if grep -qx button /etc/modules && grep -qx evdev /etc/modules; then echo acpi_modules=button-evdev; else echo acpi_modules=absent; fi
+if [ -f /etc/issue ] && [ ! -e /etc/motd ]; then echo login_banner=issue-no-motd; else echo login_banner=other; fi
 """
 
 REQUIRED_EQUIVALENCE_FIELDS = (
@@ -67,6 +86,13 @@ def feature_mismatches(left: dict[str, str], right: dict[str, str]) -> dict[str,
         "openrc": "present",
         "kernel": "linux-virt-present",
     }
+    # C2 is an explicit fail-closed invariant: equally incomplete images
+    # are not a valid baseline.
+    if left.get("c2_firstboot") != "enabled" or right.get("c2_firstboot") != "enabled":
+        mismatches["c2_firstboot"] = {
+            "alpine_reference": left.get("c2_firstboot"),
+            "rattle_ronin": right.get("c2_firstboot"),
+        }
     for key, expected in required_values.items():
         if left.get(key) != expected or right.get(key) != expected:
             mismatches[key] = {

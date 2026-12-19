@@ -19,8 +19,39 @@ class RootfsPairTests(unittest.TestCase):
             "openrc": "present",
             "kernel": "linux-virt-present",
             "ronin_core": "RONIN Core 0.1.0",
+            "c2_firstboot": "enabled",
+            "c2_source_sha256": "b" * 64,
+            "root_account": "locked",
+            "wheel_group": "present",
+            "doas_policy": "firstboot-only",
+            "network_config_sha256": "c" * 64,
+            "acpi_handler_sha256": "d" * 64,
+            "acpi_modules": "button-evdev",
+            "login_banner": "issue-no-motd",
         }
         self.assertEqual(MODULE.feature_mismatches(fields, dict(fields)), {})
+
+    def test_missing_c2_feature_is_not_comparable(self):
+        fields = {
+            "release": "3.25.1",
+            "arch": "x86_64",
+            "packages": "44",
+            "package_manifest_sha256": "a" * 64,
+            "openrc": "present",
+            "kernel": "linux-virt-present",
+            "ronin_core": "RONIN Core 0.1.0",
+            "c2_firstboot": "absent",
+            "c2_source_sha256": "b" * 64,
+            "root_account": "locked",
+            "wheel_group": "present",
+            "doas_policy": "firstboot-only",
+            "network_config_sha256": "c" * 64,
+            "acpi_handler_sha256": "d" * 64,
+            "acpi_modules": "button-evdev",
+            "login_banner": "issue-no-motd",
+        }
+        mismatches = MODULE.feature_mismatches(fields, dict(fields))
+        self.assertIn("c2_firstboot", mismatches)
 
     def test_package_version_fingerprint_mismatch_is_not_comparable(self):
         left = {"package_manifest_sha256": "a" * 64, "packages": "44"}
