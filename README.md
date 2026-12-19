@@ -1,207 +1,383 @@
-# RATTLE RONIN
+# Rattle Ronin
 
-### Una distribución Linux ligera, verificable y diseñada para medirse.
-### A lightweight Linux distribution engineered for verification and measurement.
+> **ES — Una distribución Linux en desarrollo, construida para ser reproducible, verificable y medible.**
+>
+> **EN — A Linux distribution under development, built to be reproducible, verifiable, and measurable.**
 
-**Rattle Ronin es una distribución Linux en desarrollo. / Rattle Ronin is a Linux distribution under active development.**
-
-[Arquitectura / Architecture](#arquitectura--architecture) · [Origen / Origin](#origen-y-procedencia--origin-and-provenance) · [Android v1](#android-como-objetivo-de-despliegue-para-v1--android-as-a-v1-deployment-target) · [Hoja de ruta / Roadmap](#roadmap--hoja-de-ruta) · [Estado / Status](#estado-actual--current-status) · [Contribuir / Contributing](#desarrollo-y-contribución--development-and-contributing)
+Este README está organizado en dos ediciones completas: primero español y después inglés. Ambas describen el mismo alcance, estado, hitos, limitaciones y hoja de ruta. / This README is organized into two complete editions: Spanish first, then English. Both describe the same scope, status, milestones, limitations, and roadmap.
 
 ---
 
-## Qué estamos construyendo / What we are building
+# Edición en español
 
-**ES.** Rattle Ronin busca convertirse en una distribución Linux pequeña, rápida, segura, reproducible y mantenible. La base inicial es **Alpine Linux + musl + kernel Linux upstream**, con OpenRC y apk. No es solamente un compilador, un kernel experimental ni un conjunto de scripts: el objetivo es un sistema completo que pueda arrancar, actualizarse, recuperarse y mantenerse.
+## 1. Qué es Rattle Ronin
 
-La ambición es superar a Alpine en dimensiones concretas —rendimiento, consumo, tamaño, arranque, seguridad operativa y mantenimiento— sin esconder regresiones. No declararemos una victoria global por intuición: cada mejora debe estar respaldada por pruebas repetibles, datos brutos y condiciones públicas.
+Rattle Ronin es un proyecto para construir una **distribución Linux**, no solamente un compilador, un kernel experimental ni una colección de scripts. La base inicial es Alpine Linux 3.25, musl, el kernel Linux upstream, OpenRC y apk. La plataforma de desarrollo y arranque actual es x86-64 mediante GPT, UEFI/OVMF y QEMU.
 
-**EN.** Rattle Ronin aims to become a small, fast, secure, reproducible, and maintainable Linux distribution. Its initial foundation is **Alpine Linux + musl + the upstream Linux kernel**, with OpenRC and apk. It is not merely a compiler, experimental kernel, or collection of scripts: the goal is a complete system that can boot, update, recover, and be maintained.
+El objetivo es evolucionar hacia un sistema pequeño, mantenible, seguro y reproducible que pueda arrancar, ofrecer un entorno utilizable, actualizarse y recuperarse. No se sustituirán componentes upstream por versiones propias salvo que exista una ventaja medible y se mantenga la compatibilidad necesaria.
 
-The ambition is to outperform Alpine in specific dimensions—performance, resource use, size, boot time, operational security, and maintenance—without hiding regressions. We will not claim an overall win by intuition: every improvement must be backed by repeatable tests, raw data, and public conditions.
+La ambición es mejorar frente a Alpine en dimensiones concretas —arranque, consumo, tamaño, rendimiento, seguridad operativa y mantenimiento— sin ocultar regresiones. No se declara una victoria global hasta disponer de pruebas equivalentes y reproducibles.
 
-## Origen y procedencia / Origin and provenance
+## 2. Origen y procedencia
 
-**ES.** El proyecto nace al identificar potencial en [Rattle de Anthropic](https://github.com/anthropics/rattle). Al no existir una vía práctica para contribuir upstream y considerar que su ritmo de desarrollo no encajaba con los objetivos del proyecto, estudié su arquitectura y empecé a trabajar desde un fork. La distribución combina esa tecnología con soluciones que ya había desarrollado en **ronin-lang**. Se conservan los avisos, atribuciones y licencias originales; la procedencia se documenta por componente.
+El proyecto nace al identificar potencial en [Rattle de Anthropic](https://github.com/anthropics/rattle). Al no existir una vía práctica para contribuir externamente y considerar que el ritmo de desarrollo no encajaba con los objetivos del proyecto, se estudió su arquitectura y se comenzó a trabajar desde un fork.
 
-**EN.** The project began after identifying potential in [Anthropic's Rattle](https://github.com/anthropics/rattle). With no practical upstream contribution path and a development pace that did not fit the project's goals, I studied its architecture and began working from a fork. The distribution combines that technology with solutions previously developed in **ronin-lang**. Original notices, attributions, and licenses are preserved; provenance is documented component by component.
+Rattle Ronin combina esa tecnología con soluciones desarrolladas previamente en [ronin-lang](https://github.com/orbitalronin94/ronin-lang). Se conservan avisos, atribuciones y licencias originales. La procedencia se debe evaluar por componente, no asumir una licencia única para todo el árbol.
 
-### Procedencia de componentes / Component provenance
-
-| Componente / Component | Procedencia y alcance / Origin and scope |
+| Componente | Procedencia y alcance |
 |---|---|
-| Rattle y AnTT / Rattle and AnTT | Tecnología derivada del upstream; se mantienen sus avisos y licencia aplicable. / Upstream-derived technology; applicable notices and licenses are retained. |
-| RONIN Core Rust | Runtime integrado desde ronin-lang: parser, solver, simulador, diagnósticos, IR y CLI. / Runtime integrated from ronin-lang: parser, solver, simulator, diagnostics, IR, and CLI. |
-| Oracle Python y especificación RONIN 1.1 / Python oracle and RONIN 1.1 specification | Preservados para pruebas de conformidad y referencia; la especificación conserva su licencia documental independiente. / Preserved for conformance testing and reference; the specification retains its separate documentary license. |
-| Rootfs, imagen UEFI, integración OpenRC y CI / Rootfs, UEFI image, OpenRC integration, and CI | Ingeniería de la distribución desarrollada en este repositorio sobre Alpine y Linux upstream. / Distribution engineering developed in this repository on Alpine and upstream Linux. |
+| Rattle y AnTT | Tecnología derivada del upstream de Anthropic; se conservan sus avisos y la licencia aplicable. |
+| RONIN Core Rust | Runtime integrado desde ronin-lang: parser, solver, simulador, diagnósticos, representación intermedia (IR) y CLI. |
+| Oracle Python | Runtime Python original conservado como referencia temporal para pruebas de paridad. |
+| Especificación RONIN 1.1 | Documentación de ronin-lang preservada con su licencia documental independiente. |
+| Rootfs, imagen UEFI, integración OpenRC y CI | Ingeniería de la distribución desarrollada en este repositorio sobre Alpine y Linux upstream. |
 
-**ES.** RONIN Core es una herramienta para modelar y analizar sistemas finitos. No sustituye al kernel, init, gestor de paquetes ni scheduler. La paridad entre el runtime Rust y el oracle Python comprueba los comportamientos cubiertos por las pruebas; no demuestra la corrección matemática de cualquier modelo.
+RONIN Core está especializado en modelar y analizar sistemas finitos y reparto de recursos. No es un lenguaje de propósito general ni sustituye al kernel, init, gestor de paquetes o scheduler. Las pruebas de paridad solo respaldan los comportamientos cubiertos; no demuestran la corrección matemática de cualquier modelo.
 
-**EN.** RONIN Core is a tool for modelling and analysing finite systems. It does not replace the kernel, init system, package manager, or scheduler. Parity between the Rust runtime and Python oracle checks behaviours covered by the tests; it does not prove the mathematical correctness of every possible model.
+## 3. Arquitectura actual
 
-## Arquitectura / Architecture
-
-| Capa / Layer | Elección inicial / Initial choice |
+| Capa | Implementación actual |
 |---|---|
-| Arquitectura / Architecture | x86-64 (plataforma inicial / initial platform) |
-| Base | Alpine Linux 3.25 |
+| Arquitectura inicial | x86-64 |
+| Distribución base | Alpine Linux 3.25 |
 | C library | musl |
-| Kernel | Linux upstream |
-| Init y servicios / Init and services | OpenRC |
-| Paquetes / Packages | apk |
-| Arranque de laboratorio / Lab boot | GPT + UEFI/OVMF + QEMU |
-| Sistema de archivos raíz / Root filesystem | ext4 |
-| Consola y red inicial / Initial console and network | Serie y DHCP virtual / Serial console and virtual DHCP |
+| Kernel | Linux upstream, paquete linux-virt |
+| Init y servicios | OpenRC |
+| Gestor de paquetes | apk |
+| Arranque de laboratorio | GPT + UEFI/OVMF + GRUB EFI + QEMU |
+| Root filesystem | ext4 |
+| Consola | ttyS0 y consola virtual |
+| Red de laboratorio | DHCP en interfaz virtual |
+| Herramienta integrada | RONIN Core Rust, empaquetado como APK |
 
-**ES.** Elegimos una base upstream para concentrar el esfuerzo en la distribución, no en mantener prematuramente un kernel, libc o gestor de paquetes propios. Las sustituciones solo se considerarán si aportan una ventaja medible y conservan el comportamiento requerido.
+Se usa Alpine para concentrar el esfuerzo en integrar y validar la distribución. No se mantiene prematuramente un kernel, libc o gestor de paquetes propio. La imagen UEFI actual es una imagen de laboratorio y no un instalador de producción.
 
-**EN.** We use an upstream foundation to focus effort on the distribution rather than prematurely maintaining our own kernel, C library, or package manager. Replacements will be considered only when they provide a measurable benefit while preserving required behaviour.
+### Papel de Rattle, AnTT y RONIN Core
 
-### Papel de Rattle, AnTT y RONIN / Role of Rattle, AnTT, and RONIN
+- **Rattle:** lenguaje y toolchain de compilación estudiado e integrado progresivamente.
+- **AnTT:** ecosistema de teoría de tipos y asistencia de pruebas asociado a Rattle.
+- **Modelo x86/Linux:** modelos formales y ejecutables que se incorporan gradualmente.
+- **RONIN Core:** herramienta de modelado de sistemas finitos; es una utilidad del entorno, no un componente crítico del arranque.
 
-- **Rattle:** lenguaje y toolchain de compilación. / Language and compiler toolchain.
-- **AnTT:** ecosistema de teoría de tipos y asistencia de pruebas asociado a Rattle. / Type-theory and proof-assistance ecosystem associated with Rattle.
-- **Modelo x86/Linux:** modelos formales y ejecutables que se integran gradualmente. / Formal and executable models integrated incrementally.
-- **RONIN Core:** herramienta opcional de modelado de sistemas finitos; no es un componente crítico del arranque. / Optional finite-system modelling tool; not a critical boot component.
+La integración de estas herramientas no significa que el kernel, Alpine, los paquetes, el bootloader o la imagen completa estén formalmente verificados.
 
-**ES.** La presencia de estas herramientas no convierte automáticamente en verificados el kernel, Alpine, los paquetes, el bootloader o la imagen completa. Cada garantía se limita a la versión, componente, configuración y supuestos cubiertos por sus pruebas.
+## 4. Trabajo completado y evidencia
 
-**EN.** The presence of these tools does not automatically verify the kernel, Alpine, packages, bootloader, or complete image. Every guarantee is limited to the version, component, configuration, and assumptions covered by its tests.
+Los siguientes hitos corresponden a código integrado o pruebas ejecutadas. Un hito de ingeniería no implica que la distribución completa esté terminada.
 
-## Filosofía de ingeniería y benchmarks / Engineering and benchmark philosophy
-
-**ES.** Mantenemos dos líneas de comparación independientes: (A) Rattle upstream frente a Rattle Ronin, para medir el compilador/toolchain y la integración; y (B) Rattle Ronin frente a Alpine equivalente, para medir la distribución completa. Nunca mezclaremos sus resultados.
-
-**EN.** We maintain two independent comparison tracks: (A) upstream Rattle versus Rattle Ronin, measuring the compiler/toolchain and integration; and (B) Rattle Ronin versus equivalent Alpine, measuring the complete distribution. Their results will never be mixed.
-
-Reglas / Rules:
-1. Misma máquina, arquitectura, configuración y workload. / Same machine, architecture, configuration, and workload.
-2. A/B pareado, orden alternado y al menos diez repeticiones cuando sea viable. / Paired A/B, alternating order, and at least ten repetitions where practical.
-3. Publicar mediana, p95, dispersión, resultados individuales y JSON bruto. / Publish median, p95, spread, individual samples, and raw JSON.
-4. Fijar commits, versiones, artefactos y comandos. / Pin commits, versions, artifacts, and commands.
-5. No confundir benchmarks de contenedor con arranque de kernel o del sistema completo. / Never confuse container benchmarks with kernel or full-system boot.
-6. Si una diferencia cabe en el ruido, es empate. / If a difference is within measurement noise, it is a tie.
-7. Una mejora de rendimiento no compensa una regresión crítica de seguridad, compatibilidad o recuperación. / A performance gain does not justify a critical regression in security, compatibility, or recovery.
-
-### Resultado reciente / Latest result
-
-**ES.** El benchmark Docker pareado más reciente es el run [50482613241](https://github.com/orbitalronin94/rattle/actions/runs/50482613241): diez parejas alternadas, mismo host x86-64, Docker 29.4.2, 2 vCPU, 1 GiB de RAM y red desactivada. La mediana del ciclo create/start/probe/stop fue **156,347 ms para Alpine** y **157,933 ms para Rattle Ronin**. La mediana pareada de velocidad relativa fue **0,9913**; Rattle ganó 5/10 parejas y Alpine 5/10. No hay una victoria demostrada: la diferencia central es pequeña y el resultado es un empate técnico con ligera desventaja de Rattle. Los p95 fueron 2.832,833 ms para Alpine (un outlier de arranque en frío) y 163,486 ms para Rattle. Las imágenes no son equivalentes: Alpine tiene 16 paquetes y 8.888 KiB de rootfs; Rattle tiene 43 paquetes y 81.864 KiB, además de OpenRC, kernel/initramfs y RONIN Core 0.1.0. El tamaño Docker sin comprimir fue 3.884.668 bytes para Alpine y 63.486.898 para Rattle. Este test mide exclusivamente el ciclo de contenedor; no mide UEFI, kernel boot, memoria pico, throughput, seguridad ni rendimiento global de la distro.
-
-**EN.** The latest paired Docker benchmark is run [50482613241](https://github.com/orbitalronin94/rattle/actions/runs/50482613241): ten alternating pairs, same x86-64 host, Docker 29.4.2, 2 vCPUs, 1 GiB RAM, and networking disabled. Median create/start/probe/stop lifecycle was **156.347 ms for Alpine** and **157.933 ms for Rattle Ronin**. Paired median relative speedup was **0.9913**; Rattle won 5/10 pairs and Alpine won 5/10. No win has been demonstrated: the central difference is small, so this is a technical tie with a slight Rattle disadvantage. p95 was 2,832.833 ms for Alpine (one cold-start outlier) and 163.486 ms for Rattle. The images are not feature-equivalent: Alpine has 16 packages and an 8,888 KiB rootfs; Rattle has 43 packages and 81,864 KiB, plus OpenRC, kernel/initramfs, and RONIN Core 0.1.0. Uncompressed Docker image sizes were 3,884,668 bytes for Alpine and 63,486,898 bytes for Rattle. This test measures only the container lifecycle; it does not measure UEFI, kernel boot, peak memory, throughput, security, or overall distribution performance.
-
-## Android como objetivo de despliegue para v1 / Android as a v1 deployment target
-
-**ES.** La idea para Rattle Ronin 1.0 es ofrecer, si las pruebas lo permiten, un **entorno Linux de usuario utilizable desde Android**, no sustituir Android ni fingir que una imagen x86-64/UEFI puede arrancar como si el teléfono fuera un PC. Android seguiría aportando su kernel y su capa de hardware; Rattle Ronin aportaría un entorno Alpine/musl, herramientas y utilidades propias adaptadas a ARM64.
-
-Hay dos rutas candidatas y la decisión se aplaza hasta probarlas:
-
-1. **Termux + proot, sin root.** Primera candidata por menor riesgo y facilidad de instalación. Ejecutaría el rootfs Alpine en espacio de usuario, sin cambiar el sistema Android ni necesitar root. El acceso a dispositivos, procesos, red y servicios queda limitado por Android, Termux y proot; no equivale a un chroot real ni a arrancar una distro independiente.
-2. **chroot con root.** Alternativa para dispositivos desbloqueados y rooteados. Puede ofrecer acceso más directo al kernel y a dispositivos, pero aumenta los requisitos de permisos, compatibilidad, mantenimiento y seguridad. No será el camino predeterminado sin una evaluación específica.
-
-**No se ha elegido todavía ninguna ruta.** Antes de anunciar soporte v1 se probarán dispositivos ARM64 reales y se validarán ABI, almacenamiento, red, terminal, consumo de memoria, ciclo de vida en segundo plano, permisos, aislamiento y acceso a aceleradores. También habrá que adaptar paquetes y binarios a ARM64; el rootfs x86-64 actual no sirve directamente. El primer objetivo será un entorno de usuario reproducible y documentado, no una ROM Android ni un reemplazo del sistema operativo del teléfono.
-
-**EN.** The Rattle Ronin 1.0 idea is to provide, if testing supports it, a **usable Linux user-space environment from Android**—not to replace Android or pretend that an x86-64/UEFI image can boot as though a phone were a PC. Android would continue to provide its kernel and hardware layer; Rattle Ronin would provide an Alpine/musl environment, tools, and its own utilities adapted to ARM64.
-
-Two routes are candidates, and the decision is deferred until both have been tested:
-
-1. **Termux + proot, no root.** The lower-risk and easier-to-install first candidate. It would run the Alpine rootfs in user space without changing Android or requiring root. Access to devices, processes, networking, and services is constrained by Android, Termux, and proot; this is not equivalent to a real chroot or booting an independent distribution.
-2. **Rooted chroot.** An alternative for unlocked, rooted devices. It may provide more direct kernel and device access, but increases permission, compatibility, maintenance, and security requirements. It will not become the default without a dedicated assessment.
-
-**No route has been selected yet.** Before announcing v1 support, we will test real ARM64 devices and validate ABI, storage, networking, terminal use, memory footprint, background lifecycle, permissions, isolation, and accelerator access. Packages and binaries must also be adapted for ARM64; the current x86-64 rootfs cannot be used directly. The first target is a reproducible, documented user-space environment—not an Android ROM or replacement phone operating system.
-
-## Hitos completados / Completed milestones
-
-Esta sección registra trabajo ya integrado o validado, no objetivos futuros. Los gates de fiabilidad pendientes se mantienen separados. / This section records work already integrated or validated, not future goals. Outstanding reliability gates are tracked separately.
-
-| Hito / Milestone | Resultado verificable / Verifiable outcome |
+| Hito | Trabajo realizado y evidencia |
 |---|---|
-| Arquitectura y baseline / Architecture and baseline | **ES:** Arquitectura definida sobre Alpine, musl, Linux upstream, OpenRC y apk; baseline y smoke workflows iniciales. **EN:** Architecture defined on Alpine, musl, upstream Linux, OpenRC, and apk; initial baseline and smoke workflows. |
-| Integración RONIN Core Rust (PR #13) | **ES:** Parser, solver, simulador, diagnósticos, IR y CLI integrados desde ronin-lang. **EN:** Parser, solver, simulator, diagnostics, IR, and CLI integrated from ronin-lang. |
-| Oracle y paridad (PR #14) | **ES:** Runtime Python conservado como oracle temporal; CI compara solver, aceptación/rechazo del parser, JSON IR y trayectorias simuladas con semilla fija. **EN:** Python runtime retained as a temporary oracle; CI compares solver behaviour, parser acceptance/rejection, JSON IR, and fixed-seed simulation traces. |
-| CI Alpine y smoke guest (PR #16–#17) | **ES:** Build/test del crate dentro de Alpine 3.25 y ejecución real de --version, list, check, run y compile dentro del guest. **EN:** Crate build/tests inside Alpine 3.25 and real guest execution of --version, list, check, run, and compile. |
-| APK RONIN Core (PR #19 y #23) | **ES:** APK local firmado en CI, instalado en el rootfs y ejecutado desde el guest. **EN:** Locally built APK signed in CI, installed into the rootfs, and executed inside the guest. |
-| Runner A/B de Rattle (PR #18) | **ES:** Comparador pareado upstream/candidato con orden alternado, worktrees fijados, wall time, RSS, logs y JSON; falta una campaña concluyente de rendimiento. **EN:** Paired upstream/candidate comparator with alternating order, pinned worktrees, wall time, RSS, logs, and JSON; a conclusive performance campaign is still outstanding. |
-| Rootfs Alpine 3.25 (PR #21) | **ES:** Builder y workflow producen rootfs con musl, OpenRC, kernel virt, initramfs, manifiesto, lista de paquetes y checksums; root permanece bloqueado. **EN:** Builder and workflow produce a rootfs with musl, OpenRC, virt kernel, initramfs, manifest, package list, and checksums; root remains locked. |
-| Disco GPT/UEFI (PR #22–#23) | **ES:** Imagen GPT con ESP FAT32, GRUB EFI, kernel/initramfs y root ext4; un guest OVMF/QEMU ya demostró arranque, montaje ext4, DHCP, OpenRC y smoke de RONIN Core. **EN:** GPT image with FAT32 ESP, EFI GRUB, kernel/initramfs, and ext4 root; an OVMF/QEMU guest has demonstrated boot, ext4 mount, DHCP, OpenRC, and RONIN Core smoke test. |
-| Procedencia y Android / Provenance and Android | **ES:** Origen de Rattle/AnTT y ronin-lang documentado; Termux/proot y chroot con root registrados como rutas futuras, sin decisión prematura. **EN:** Rattle/AnTT and ronin-lang provenance documented; Termux/proot and rooted chroot recorded as future options, with no premature decision. |
-| Matriz C1 de fiabilidad (PR #24) | **ES:** 17/20 apagados limpios demostrados en la matriz parcial del run 50482613276; faltan tres ciclos y una repetición completa sin cancelaciones. **EN:** 17/20 clean shutdowns demonstrated in the partial matrix from run 50482613276; three cycles and one uninterrupted full rerun remain. |
+| Baseline y arquitectura | Arquitectura Alpine/musl/Linux/OpenRC/apk documentada; workflows iniciales de validación y baseline. |
+| PR #6–#9: arranque de referencia | Smoke de Alpine en contenedor y UEFI/QEMU; correcciones del probe serie. El run 50461400398 validó Alpine upstream, interfaz eth0 y apagado limpio. Esto no era todavía una imagen propia de Rattle Ronin. |
+| PR #10: procedencia | Documentados el origen del fork, las dos líneas de comparación y la política documental bilingüe. |
+| PR #13: runtime Rust | Integrados parser, modelo, solver, simulador, diagnósticos, IR, CLI y fixtures desde ronin-lang. |
+| PR #14: oracle y paridad | Conservado el runtime Python como oracle temporal. CI compara solver numérico, aceptación/rechazo del parser, JSON IR y trayectorias simuladas con semilla fija. |
+| PR #16: build en Alpine | Cargo.lock y workflow que compila y prueba el crate dentro de Alpine 3.25. |
+| PR #17: CLI en guest | Smoke real dentro del guest Alpine: --version, list, check, run, compile y marcador JSON IR. |
+| PR #18: comparador A/B Rattle | Runner que prepara worktrees fijados, alterna el orden de cada pareja y registra tiempos, RSS, logs y JSON bruto. Todavía falta una campaña concluyente de rendimiento. |
+| PR #19 y #23: APK | APK de RONIN Core construido en CI, instalado en el rootfs y ejecutado dentro del guest. El paquete smoke se verificó con metadatos y binario. |
+| PR #21: rootfs | Builder Alpine 3.25 con musl, OpenRC, linux-virt, mkinitfs, red, root bloqueado, manifiesto, lista de paquetes y checksums. |
+| PR #22: disco GPT/UEFI | Imagen con ESP FAT32, GRUB EFI, kernel/initramfs y root ext4. Se demostró arranque OVMF/QEMU, montaje de root por UUID, OpenRC, DHCP y consola de login. |
+| PR #23: RONIN Core en la imagen | Integración del APK en el rootfs y ejecución de la CLI desde el guest arrancado. |
+| PR #24: matriz C1 | Harness de arranque y apagado ACPI repetido, con logs por ciclo y validación de marcador del handler, Power down del kernel y salida de QEMU. La aceptación 20/20 está superada en el run 50483272297: cinco grupos, cuatro ciclos por grupo, todos los checks completos. |
+| PR #26: diseño C2 | Diseño documental de primer arranque seguro y creación de usuario local. No modifica aún el rootfs ni implementa el flujo. |
 
-## Roadmap / Hoja de ruta
+### Evidencia de arranque
 
-El estado detallado, los gates y los criterios de aceptación viven en [distro/ROADMAP.md](distro/ROADMAP.md). / Detailed status, gates, and acceptance criteria live in [distro/ROADMAP.md](distro/ROADMAP.md).
+La imagen de laboratorio ha demostrado un arranque UEFI/OVMF con kernel Linux, root ext4 montado por UUID, OpenRC, DHCP y ejecución de RONIN Core. Esto valida el camino de laboratorio cubierto por esos tests, no compatibilidad universal ni una instalación de producción.
 
-| Etapa / Stage | Objetivo / Goal | Estado / Status |
+### Estado de la matriz de apagado C1
+
+La matriz completa [50483272297](https://github.com/orbitalronin94/rattle/actions/runs/50483272297) terminó con **20/20 ciclos válidos**: cinco grupos, cuatro arranques independientes por grupo. Los cinco JSON de evidencia confirman UEFI/OVMF, GPT, hostname/login, DHCP, ejecución de RONIN Core, handler ACPI, marcador `RONIN_ACPI_POWER_EVENT`, `Power down` del kernel y apagado limpio. Los 20 logs serie individuales confirman los marcadores de login, ACPI y apagado. La ejecución corresponde al HEAD exacto de PR #24 (`42c35716bad481dda39d5d2bd8a7bb8ec3d1e053`) y los ocho check-runs terminaron SUCCESS.
+
+Mediana observada de arranque hasta la prueba de login: 59,887 s (rango 42,020–71,119 s); mediana de apagado: 5,880 s (rango 5,186–7,613 s). Son tiempos bajo QEMU/TCG en CI, no mediciones de hardware físico. C1 está superado e integrado en main.
+
+## 5. Benchmark y reglas de medición
+
+Se mantienen dos comparaciones independientes:
+
+1. **Rattle upstream frente a Rattle Ronin:** mide el toolchain y las modificaciones de Rattle.
+2. **Alpine frente a Rattle Ronin:** mide la distribución y sus componentes integrados.
+
+Reglas obligatorias:
+
+- Misma máquina, arquitectura, configuración y workload.
+- Comparaciones A/B pareadas, orden alternado y al menos diez repeticiones cuando sea viable.
+- Publicación de mediana, p95, dispersión, muestras individuales y JSON bruto.
+- Commits, versiones, artefactos y comandos fijados.
+- No confundir ciclo de contenedor con arranque del kernel o del sistema completo.
+- Una diferencia dentro del ruido se considera empate.
+- Ninguna mejora de rendimiento justifica una regresión crítica de seguridad o recuperación.
+
+### Último benchmark Docker documentado
+
+El benchmark más reciente es el run [50483272269](https://github.com/orbitalronin94/rattle/actions/runs/50483272269): diez parejas alternadas en el mismo host x86-64, Docker 29.4.2, 2 vCPU, 1 GiB de RAM y red desactivada.
+
+- Mediana independiente del ciclo create/start/probe/stop: Alpine **164,615 ms**; Rattle Ronin **162,715 ms** (esta comparación simple favorece a Rattle aproximadamente un 1,2 %).
+- Mediana de la razón pareada Rattle/Alpine: **0,9558**; la lectura pareada favorece ligeramente a Alpine.
+- Parejas ganadas: Rattle **4/10**; Alpine **6/10**; empates **0**.
+- Diferencia pareada mediana Alpine menos Rattle: **−6,961 ms**.
+- p95: Alpine **7.386,947 ms** (outlier de arranque en frío); Rattle **272,611 ms**.
+- Rootfs: Alpine **8.888 KiB y 16 paquetes**; Rattle **81.864 KiB y 43 paquetes**.
+- Rattle incluye OpenRC, kernel/initramfs y RONIN Core 0.1.0; las imágenes no son equivalentes.
+
+Las dos vistas de la misma muestra no dan una señal concluyente: la mediana no pareada favorece levemente a Rattle, mientras que la mediana pareada y el recuento de victorias favorecen a Alpine. Debe tratarse como resultado mixto, no como victoria de ninguno. Este test solo mide el ciclo de vida de un contenedor Docker. No mide boot UEFI, tiempo de arranque del kernel, memoria pico, throughput, seguridad ni rendimiento global.
+
+## 6. Android como objetivo de despliegue v1
+
+La idea para v1 es ofrecer, si las pruebas lo permiten, un **entorno Linux de usuario ARM64 utilizable desde Android**. No se pretende sustituir Android, instalar una ROM ni arrancar directamente en el teléfono la imagen x86-64/UEFI de escritorio.
+
+Android seguiría proporcionando su kernel y su capa de hardware. Rattle Ronin aportaría un entorno Alpine/musl adaptado a ARM64, herramientas y utilidades propias. Hay dos rutas candidatas:
+
+1. **Termux + proot, sin root:** menor riesgo y fricción de instalación. Ejecuta el rootfs en espacio de usuario, pero no ofrece un init independiente ni acceso irrestricto a dispositivos, procesos o servicios.
+2. **chroot con root:** puede proporcionar acceso más directo al sistema de archivos y dispositivos, pero requiere root, más hardening y una evaluación de seguridad y compatibilidad.
+
+La decisión está aplazada. Antes de anunciar soporte se probarán dispositivos ARM64 reales y se validarán ABI, almacenamiento, permisos, red, terminal, memoria, temperatura, ciclo de vida en segundo plano, aislamiento, servicios y actualizaciones. Los aceleradores GPU/NPU solo se considerarán si existe una API compatible y se valida en hardware real. El rootfs x86-64 actual no sirve directamente en Android ARM64.
+
+## 7. Hoja de ruta
+
+| Etapa | Objetivo | Estado |
 |---|---|---|
-| C0 | Baseline reproducible de Alpine / Reproducible Alpine baseline | Parcial / Partial |
-| C1 | Imagen D0, arranque y apagado fiables / D0 image, reliable boot and shutdown | En validación; matriz ACPI pendiente / Under validation; ACPI matrix pending |
-| C2 | Sistema mínimo utilizable y usuario no-root / Usable minimal system and non-root user | Pendiente / Pending |
-| C3 | Instalador y recuperación / Installer and recovery | Pendiente / Pending |
-| C4 | Actualizaciones seguras y rollback / Safe updates and rollback | Pendiente / Pending |
-| C5 | Seguridad y cadena de suministro / Security and supply chain | Pendiente / Pending |
-| C6 | Integración Rattle + AnTT / Rattle + AnTT integration | Pendiente / Pending |
-| C7 | RONIN Core como herramienta / RONIN Core as a tool | Runtime, APK y smoke guest; suite funcional pendiente / Runtime, APK, and guest smoke test; functional suite pending |
-| C8 | Torneo de rendimiento / Performance tournament | Pendiente / Pending |
-| C9 | Hardware real / Real hardware | Pendiente / Pending |
-| C10 | Beta pública / Public beta | Pendiente / Pending |
-| C11 | Rattle Ronin 1.0 mantenible / Maintainable Rattle Ronin 1.0 | Pendiente / Pending |
-| Android v1 | Entorno de usuario ARM64 sobre Android / ARM64 user-space environment on Android | Objetivo opcional; vía sin decidir / Optional target; route undecided |
+| C0 | Baseline reproducible de Alpine | Parcial |
+| C1 | Imagen D0, arranque y apagado fiables | Superado e integrado: 20/20 en run 50483272297 |
+| C2 | Sistema mínimo utilizable y usuario no-root | Diseño en PR #26; implementación desbloqueada |
+| C3 | Instalador y recuperación | Pendiente |
+| C4 | Actualizaciones seguras y rollback | Pendiente |
+| C5 | Seguridad y cadena de suministro | Pendiente |
+| C6 | Integración Rattle + AnTT | Pendiente |
+| C7 | RONIN Core como herramienta de la distro | Runtime, APK y smoke guest; suite funcional ampliada pendiente |
+| C8 | Torneo de rendimiento | Pendiente |
+| C9 | Pruebas en hardware real | Pendiente |
+| C10 | Beta pública | Pendiente |
+| C11 | Rattle Ronin 1.0 mantenible | Pendiente |
+| Android v1 | Entorno de usuario ARM64 sobre Android | Objetivo opcional; vía sin decidir |
 
-## Estado actual / Current status
+El plan detallado, los gates y los criterios de aceptación están en [distro/ROADMAP.md](distro/ROADMAP.md).
 
-**ES.** La rama [distro/c1-clean-shutdown-boot-matrix](https://github.com/orbitalronin94/rattle/tree/distro/c1-clean-shutdown-boot-matrix) contiene el trabajo de la PR [#24](https://github.com/orbitalronin94/rattle/pull/24). La construcción del rootfs y del disco GPT/UEFI pasó en el run [50482613276](https://github.com/orbitalronin94/rattle/actions/runs/50482613276). El disco de laboratorio ha demostrado arranque OVMF/QEMU, kernel Linux, root ext4 montado por UUID, OpenRC, DHCP y ejecución de RONIN Core dentro del guest.
+## Plan de ejecución posterior a C1
 
-**Avance C1: 17/20 ciclos limpios confirmados en la matriz parcial.** Los grupos 4 y 5 completaron cuatro ciclos cada uno y publicaron JSON con todos los checks a true. En los grupos 1, 2 y 3, los logs seriales de los ciclos 1–3 contienen login, marcador RONIN_ACPI_POWER_EVENT y Power down; el cuarto ciclo de cada grupo quedó incompleto. Eso suma 8 + 9 = 17 ciclos demostrados. Los tres jobs restantes fueron cancelados durante las actualizaciones de la rama; no se cuentan sus cuartos ciclos. Evidencia: [run 50482613276](https://github.com/orbitalronin94/rattle/actions/runs/50482613276), artefactos de grupos 1–5.
+Después de cerrar C1, el orden propuesto es: C2 primer usuario y sistema mínimo; C5 seguridad y cadena de suministro como trabajo transversal; C3 instalación y recuperación; C4 actualizaciones firmadas y rollback; C6 integración Rattle/AnTT; C7 ampliación funcional de RONIN Core; C8 benchmarks de perfiles equivalentes; C9 hardware real; C10 beta pública; C11 mantenimiento 1.0. Los diseños y auditorías pueden prepararse en paralelo, pero la implementación del rootfs C2 espera a C1, el instalador espera a C2 y las actualizaciones esperan a que instalación/estado y firma estén definidos. Android ARM64 sigue siendo una línea opcional separada. Los gates y entregables detallados están en [distro/ROADMAP.md](distro/ROADMAP.md).
 
-**EN. C1 progress: 17/20 clean cycles confirmed in the partial matrix.** Groups 4 and 5 completed four cycles each and published JSON with every check true. In groups 1, 2, and 3, serial logs for cycles 1–3 contain login, the RONIN_ACPI_POWER_EVENT marker, and Power down; each group's fourth cycle is incomplete. That gives 8 + 9 = 17 demonstrated cycles. The remaining three jobs were cancelled during branch updates; their fourth cycles are not counted. Evidence: [run 50482613276](https://github.com/orbitalronin94/rattle/actions/runs/50482613276), group 1–5 artifacts.
+## 8. Lo que todavía no existe
 
-**ES.** Esto es un avance real, pero C1 no está cerrado: faltan tres ciclos y necesitamos una ejecución limpia de 20/20 sin cancelar jobs para la aceptación. El harness ya registra saludo/respuesta HMP y consulta info status en caso de timeout. No fusionar PR #24 hasta obtener 20/20.
+- No hay ISO de producción ni instalador.
+- No hay flujo de primer usuario ni login no-root implementado.
+- No hay sistema de actualización, rollback o recuperación validado.
+- No hay soporte Android v1 implementado.
+- No hay compatibilidad universal con hardware.
+- No se ha demostrado una ventaja global de rendimiento frente a Alpine.
+- C1 está integrado y superado: 20/20 ciclos en una ejecución completa.
 
-**EN.** This is real progress, but C1 is not complete: three cycles remain, and acceptance requires an uninterrupted 20/20 run with no cancelled jobs. The harness now records the HMP greeting/reply and queries info status on timeout. Do not merge PR #24 until 20/20 is achieved.
+## 9. Seguridad, contribución y licencias
 
-### Qué está implementado y qué falta / Implemented versus outstanding
+Rattle Ronin está en desarrollo temprano y no debe utilizarse como sistema de producción ni para cargas no confiables. No se deben introducir secretos en el repositorio o artefactos. Las fuentes y dependencias deben fijarse y verificarse; los manifiestos, hashes y evidencias deben conservarse. Las actualizaciones interrumpidas y la recuperación deben probarse antes de automatizarlas.
 
-- **ES — Implementado:** rootfs Alpine 3.25/musl; OpenRC y apk; kernel/initramfs virt; RONIN Core Rust + APK; pruebas de paridad con oracle Python; smoke CLI dentro del guest; imagen GPT/UEFI de laboratorio; DHCP y arranque OVMF/QEMU demostrados; 17 apagados ACPI limpios confirmados; checksums y manifiestos.
-- **EN — Implemented:** Alpine 3.25/musl rootfs; OpenRC and apk; virt kernel/initramfs; RONIN Core Rust + APK; Python-oracle parity tests; guest CLI smoke test; laboratory GPT/UEFI image; DHCP and OVMF/QEMU boot demonstrated; 17 clean ACPI shutdowns confirmed; checksums and manifests.
-- **ES — Pendiente:** tres ciclos ACPI adicionales y repetición 20/20 ininterrumpida; primer usuario no-root; instalador; actualización/rollback y recuperación; hardening completo; benchmarks de boot y workloads equivalentes; hardware real; ARM64/Android.
-- **EN — Outstanding:** three additional ACPI cycles and an uninterrupted 20/20 rerun; first non-root user; installer; update/rollback and recovery; complete hardening; boot and equivalent-workload benchmarks; real hardware; ARM64/Android.
+Las contribuciones útiles incluyen revisiones de arquitectura y threat model, auditorías de dependencias, pruebas de arranque/red/almacenamiento/recuperación, benchmarks pareados y documentación de fallos reproducibles. Cada optimización debe declarar métrica, invariantes y método de verificación.
 
-### Lo que no afirmamos / What we do not claim
+Este repositorio deriva parcialmente de Anthropic Rattle e integra componentes de ronin-lang. Consulta [LICENSE](LICENSE), [NOTICE](NOTICE) y los avisos de cada subdirectorio. No debe suponerse una licencia única para todo el árbol.
 
-- No hay ISO de producción ni instalador. / No production ISO or installer exists.
-- No hay todavía flujo de primer usuario ni login de usuario no privilegiado. / There is no first-user flow or non-root login yet.
-- No hay sistema de actualización/rollback validado. / No validated update/rollback system exists.
-- No hay soporte Android v1 implementado. / Android v1 support is not implemented.
-- No se ha demostrado una ventaja global de rendimiento frente a Alpine. / No overall performance advantage over Alpine has been demonstrated.
-- No se declara compatibilidad universal con hardware. / Universal hardware compatibility is not claimed.
+Toda documentación activa nueva o modificada debe mantenerse íntegramente en castellano e inglés. Cada avance del roadmap debe actualizar este README y `distro/ROADMAP.md` en el mismo cambio, indicando estado, pruebas, limitaciones y siguiente gate. Diseñar una etapa no equivale a completarla.
 
-## Desarrollo y contribución / Development and contributing
+### Documentación técnica
 
-**ES.** El trabajo actual se centra en la imagen, automatización, pruebas, seguridad y mediciones reproducibles. Las contribuciones útiles incluyen revisión de arquitectura y threat model, auditorías de dependencias, pruebas de arranque/red/almacenamiento/recuperación, benchmarks pareados y documentación de fallos reproducibles. Cada optimización debe indicar métrica, invariantes y método de verificación; los cambios experimentales deben ser reversibles.
-
-**EN.** Current work focuses on the image, automation, testing, security, and reproducible measurements. Useful contributions include architecture and threat-model reviews, dependency audits, boot/network/storage/recovery tests, paired benchmarks, and documentation of reproducible failures. Every optimization should state its metric, invariants, and verification method; experimental changes must be reversible.
-
-Guías técnicas / Technical guides:
-- [Rattle](rattle/README.md) · [AnTT](antt/README.md) · [Modelo x86](x86-model/README.md) · [RONIN Core](ronin-core/README.md)
-- [Roadmap de la distro / Distribution roadmap](distro/ROADMAP.md)
-- [Bootstrap del rootfs / Rootfs bootstrap](distro/ROOTFS-BOOTSTRAP.md)
-- [Imagen UEFI / UEFI disk image](distro/UEFI-DISK-IMAGE.md)
-
-## Seguridad y alcance / Security and scope
-
-**ES.** Rattle Ronin está en desarrollo temprano. No debe utilizarse como sistema de producción ni para ejecutar cargas no confiables. No introduzcas secretos en el repositorio o artefactos; fija y verifica fuentes y dependencias; conserva hashes, manifiestos y SBOM; y prueba actualización interrumpida y recuperación antes de automatizarlas. La imagen actual mantiene root bloqueado y no debe exponerse como servicio.
-
-**EN.** Rattle Ronin is early-stage software. It must not be used as a production system or to run untrusted workloads. Do not place secrets in the repository or artifacts; pin and verify sources and dependencies; retain hashes, manifests, and SBOMs; and test interrupted updates and recovery before automating them. The current image keeps root locked and must not be exposed as a service.
-
-## Licencia y documentación / Licensing and documentation
-
-**ES.** Este repositorio deriva parcialmente de Anthropic Rattle e integra componentes de ronin-lang. No asumas una licencia única para todo el árbol. Consulta [LICENSE](LICENSE), [NOTICE](NOTICE) y los avisos de cada subdirectorio. El código recuperado de ronin-lang conserva los avisos MIT cuando corresponda; la especificación documental RONIN 1.1 mantiene su licencia independiente.
-
-**EN.** This repository is partly derived from Anthropic Rattle and integrates components from ronin-lang. Do not assume one license applies to the entire tree. See [LICENSE](LICENSE), [NOTICE](NOTICE), and each subdirectory's notices. Recovered ronin-lang code retains its MIT notices where applicable; the RONIN 1.1 documentary specification keeps its separate license.
-
-**ES.** Toda documentación activa nueva o modificada debe publicarse en castellano e inglés. Cada avance del roadmap debe actualizar este README y distro/ROADMAP.md en el mismo cambio, incluyendo estado real, pruebas, limitaciones y siguiente gate. No se debe marcar una etapa como terminada solo por haber escrito su diseño.
-
-**EN.** All new or modified active documentation must be published in both Spanish and English. Every roadmap advancement must update this README and distro/ROADMAP.md in the same change, including actual status, tests, limitations, and the next gate. A stage must never be marked complete merely because its design has been documented.
+- [Rattle](rattle/README.md)
+- [AnTT](antt/README.md)
+- [Modelo x86](x86-model/README.md)
+- [RONIN Core](ronin-core/README.md)
+- [Roadmap de la distribución](distro/ROADMAP.md)
+- [Bootstrap del rootfs](distro/ROOTFS-BOOTSTRAP.md)
+- [Imagen de disco UEFI](distro/UEFI-DISK-IMAGE.md)
 
 ---
 
-**Un sistema no es mejor porque lo digamos. Es mejor cuando cualquiera puede reproducir la prueba.**  
+# English edition
+
+## 1. What Rattle Ronin is
+
+Rattle Ronin is a project to build a **Linux distribution**, not merely a compiler, experimental kernel, or collection of scripts. Its initial foundation is Alpine Linux 3.25, musl, the upstream Linux kernel, OpenRC, and apk. The current development and boot platform is x86-64 using GPT, UEFI/OVMF, and QEMU.
+
+The goal is to evolve into a small, maintainable, secure, and reproducible system that can boot, provide a usable environment, update, and recover. Upstream components will not be replaced with custom implementations unless there is a measurable benefit and required compatibility is preserved.
+
+The ambition is to improve on Alpine in specific dimensions—boot, resource use, size, performance, operational security, and maintenance—without hiding regressions. No overall win will be claimed until equivalent and reproducible tests are available.
+
+## 2. Origin and provenance
+
+The project began after identifying potential in [Anthropic's Rattle](https://github.com/anthropics/rattle). With no practical external contribution path and a development pace that did not fit the project's goals, its architecture was studied and work began from a fork.
+
+Rattle Ronin combines that technology with solutions previously developed in [ronin-lang](https://github.com/orbitalronin94/ronin-lang). Original notices, attributions, and licenses are preserved. Provenance must be assessed component by component; one license must not be assumed to cover the entire tree.
+
+| Component | Origin and scope |
+|---|---|
+| Rattle and AnTT | Technology derived from Anthropic upstream; applicable notices and licenses are retained. |
+| RONIN Core Rust | Runtime integrated from ronin-lang: parser, solver, simulator, diagnostics, intermediate representation (IR), and CLI. |
+| Python oracle | Original Python runtime retained as a temporary reference for parity tests. |
+| RONIN 1.1 specification | ronin-lang documentation preserved under its separate documentary license. |
+| Rootfs, UEFI image, OpenRC integration, and CI | Distribution engineering developed in this repository on Alpine and upstream Linux. |
+
+RONIN Core specializes in modelling and analysing finite systems and resource allocation. It is not a general-purpose language and does not replace the kernel, init system, package manager, or scheduler. Parity tests support only the behaviours they cover; they do not prove the mathematical correctness of every possible model.
+
+## 3. Current architecture
+
+| Layer | Current implementation |
+|---|---|
+| Initial architecture | x86-64 |
+| Base distribution | Alpine Linux 3.25 |
+| C library | musl |
+| Kernel | Upstream Linux, linux-virt package |
+| Init and services | OpenRC |
+| Package manager | apk |
+| Laboratory boot | GPT + UEFI/OVMF + EFI GRUB + QEMU |
+| Root filesystem | ext4 |
+| Console | ttyS0 and virtual console |
+| Laboratory networking | DHCP on a virtual interface |
+| Integrated tool | RONIN Core Rust, packaged as an APK |
+
+Alpine is used to focus effort on integrating and validating the distribution. A custom kernel, C library, or package manager is not being maintained prematurely. The current UEFI image is a laboratory image, not a production installer.
+
+### Roles of Rattle, AnTT, and RONIN Core
+
+- **Rattle:** language and compiler toolchain being studied and progressively integrated.
+- **AnTT:** type-theory and proof-assistance ecosystem associated with Rattle.
+- **x86/Linux model:** formal and executable models being integrated incrementally.
+- **RONIN Core:** finite-system modelling tool; an environment utility, not a critical boot component.
+
+Integrating these tools does not mean that the kernel, Alpine, packages, bootloader, or complete image are formally verified.
+
+## 4. Completed work and evidence
+
+The milestones below refer to integrated code or executed tests. An engineering milestone does not mean that the complete distribution is finished.
+
+| Milestone | Work completed and evidence |
+|---|---|
+| Baseline and architecture | Alpine/musl/Linux/OpenRC/apk architecture documented; initial validation and baseline workflows. |
+| PR #6–#9: reference boot | Alpine container and UEFI/QEMU smoke tests; serial probe fixes. Run 50461400398 validated upstream Alpine, eth0, and clean poweroff. This was not yet a Rattle Ronin image. |
+| PR #10: provenance | Documented fork origin, the two comparison tracks, and the bilingual documentation policy. |
+| PR #13: Rust runtime | Integrated parser, model, solver, simulator, diagnostics, IR, CLI, and fixtures from ronin-lang. |
+| PR #14: oracle and parity | Retained the Python runtime as a temporary oracle. CI compares numerical solver behaviour, parser acceptance/rejection, JSON IR, and fixed-seed simulation traces. |
+| PR #16: Alpine build | Cargo.lock and workflow that builds and tests the crate inside Alpine 3.25. |
+| PR #17: guest CLI | Real smoke test inside the Alpine guest: --version, list, check, run, compile, and JSON IR marker. |
+| PR #18: Rattle A/B comparator | Runner prepares pinned worktrees, alternates each pair's order, and records timings, RSS, logs, and raw JSON. A conclusive performance campaign is still outstanding. |
+| PR #19 and #23: APK | RONIN Core APK built in CI, installed into the rootfs, and executed inside the guest. The smoke package was checked for metadata and binary contents. |
+| PR #21: rootfs | Alpine 3.25 builder with musl, OpenRC, linux-virt, mkinitfs, networking, locked root, manifest, package list, and checksums. |
+| PR #22: GPT/UEFI disk | Image with FAT32 ESP, EFI GRUB, kernel/initramfs, and ext4 root. OVMF/QEMU boot, UUID-based root mount, OpenRC, DHCP, and login console were demonstrated. |
+| PR #23: RONIN Core in the image | Integrated the APK into the rootfs and ran the CLI from the booted guest. |
+| PR #24: C1 matrix | Repeated ACPI boot/shutdown harness, with per-cycle logs and validation of the handler marker, kernel Power down, and QEMU exit. The 20/20 acceptance gate remains open. |
+| PR #26: C2 design | Documented secure first-boot and local-user creation design. It does not yet modify the rootfs or implement that flow. |
+
+### Boot evidence
+
+The laboratory image has demonstrated UEFI/OVMF boot with the Linux kernel, ext4 root mounted by UUID, OpenRC, DHCP, and RONIN Core execution. This validates the laboratory path covered by those tests, not universal hardware compatibility or a production installation.
+
+### C1 clean-shutdown matrix status
+
+The complete matrix [50483272297](https://github.com/orbitalronin94/rattle/actions/runs/50483272297) finished with **20/20 valid cycles**: five groups, four independent boots per group. All five evidence JSON files confirm UEFI/OVMF, GPT, hostname/login, DHCP, RONIN Core execution, ACPI handler, `RONIN_ACPI_POWER_EVENT` marker, kernel `Power down`, and clean shutdown. The 20 individual serial logs confirm login, ACPI, and shutdown markers. This run tested the exact PR #24 HEAD (`42c35716bad481dda39d5d2bd8a7bb8ec3d1d053`), and all eight check runs concluded SUCCESS.
+
+Observed median boot-to-login-test time: 59.887 s (range 42.020–71.119 s); median shutdown: 5.880 s (range 5.186–7.613 s). These are QEMU/TCG CI timings, not physical-hardware measurements. C1 has passed and is integrated into main.
+
+## 5. Benchmarking and measurement rules
+
+Two independent comparisons are maintained:
+
+1. **Upstream Rattle versus Rattle Ronin:** measures the Rattle toolchain and its modifications.
+2. **Alpine versus Rattle Ronin:** measures the distribution and its integrated components.
+
+Mandatory rules:
+
+- Same machine, architecture, configuration, and workload.
+- Paired A/B comparisons, alternating order, and at least ten repetitions where practical.
+- Publish median, p95, spread, individual samples, and raw JSON.
+- Pin commits, versions, artifacts, and commands.
+- Do not confuse container lifecycle with kernel or full-system boot.
+- Treat differences within measurement noise as ties.
+- No performance gain justifies a critical security or recovery regression.
+
+### Latest documented Docker benchmark
+
+The latest benchmark is run [50483272269](https://github.com/orbitalronin94/rattle/actions/runs/50483272269): ten alternating pairs on the same x86-64 host, Docker 29.4.2, 2 vCPUs, 1 GiB RAM, and networking disabled.
+
+- Independent median create/start/probe/stop lifecycle: Alpine **164.615 ms**; Rattle Ronin **162.715 ms** (this simple comparison favours Rattle by about 1.2%).
+- Median paired Rattle/Alpine ratio: **0.9558**; the paired comparison slightly favours Alpine.
+- Pair wins: Rattle **4/10**; Alpine **6/10**; ties **0**.
+- Median paired Alpine-minus-Rattle difference: **−6.961 ms**.
+- p95: Alpine **7,386.947 ms** (cold-start outlier); Rattle **272.611 ms**.
+- Rootfs: Alpine **8,888 KiB and 16 packages**; Rattle **81,864 KiB and 43 packages**.
+- Rattle includes OpenRC, kernel/initramfs, and RONIN Core 0.1.0; the images are not feature-equivalent.
+
+The two views of the same sample are not conclusive: the unpaired median slightly favours Rattle, while the paired median and win count favour Alpine. Treat this as a mixed result, not a win for either system. This test measures only Docker container lifecycle. It does not measure UEFI boot, kernel boot time, peak memory, throughput, security, or overall performance.
+
+## 6. Android as a v1 deployment target
+
+The v1 idea is to provide, if testing supports it, a **usable ARM64 Linux user-space environment from Android**. The project does not aim to replace Android, install an Android ROM, or directly boot the desktop x86-64/UEFI image on a phone.
+
+Android would continue to provide its kernel and hardware layer. Rattle Ronin would provide an ARM64-adapted Alpine/musl environment, tools, and its own utilities. Two routes are candidates:
+
+1. **Termux + proot, no root:** lower risk and installation friction. It runs the rootfs in user space, but does not provide an independent init system or unrestricted access to devices, processes, or services.
+2. **Rooted chroot:** may provide more direct filesystem and device access, but requires root, additional hardening, and a dedicated security and compatibility assessment.
+
+The decision is deferred. Before announcing support, real ARM64 devices will be tested for ABI, storage, permissions, networking, terminal use, memory, thermals, background lifecycle, isolation, services, and updates. GPU/NPU acceleration will only be considered where a compatible API exists and is validated on real hardware. The current x86-64 rootfs cannot be used directly on Android ARM64.
+
+## 7. Roadmap
+
+| Stage | Goal | Status |
+|---|---|---|
+| C0 | Reproducible Alpine baseline | Partial |
+| C1 | D0 image, reliable boot and shutdown | Passed and merged: 20/20 in run 50483272297 |
+| C2 | Usable minimal system and non-root user | Design in PR #26; implementation unblocked |
+| C3 | Installer and recovery | Pending |
+| C4 | Safe updates and rollback | Pending |
+| C5 | Security and supply chain | Pending |
+| C6 | Rattle + AnTT integration | Pending |
+| C7 | RONIN Core as a distribution tool | Runtime, APK, and guest smoke test; expanded functional suite pending |
+| C8 | Performance tournament | Pending |
+| C9 | Real hardware testing | Pending |
+| C10 | Public beta | Pending |
+| C11 | Maintainable Rattle Ronin 1.0 | Pending |
+| Android v1 | ARM64 user-space environment on Android | Optional target; route undecided |
+
+The detailed plan, gates, and acceptance criteria are in [distro/ROADMAP.md](distro/ROADMAP.md).
+
+## Plan de ejecución posterior a C1 / Post-C1 execution plan
+
+**ES —** Después de cerrar C1, el orden propuesto es: C2 primer usuario y sistema mínimo; C5 seguridad y cadena de suministro como trabajo transversal; C3 instalación y recuperación; C4 actualizaciones firmadas y rollback; C6 integración Rattle/AnTT; C7 ampliación funcional de RONIN Core; C8 benchmarks de perfiles equivalentes; C9 hardware real; C10 beta pública; C11 mantenimiento 1.0. Los diseños y auditorías pueden prepararse en paralelo, pero la implementación del rootfs C2 espera a C1, el instalador espera a C2 y las actualizaciones esperan a que instalación/estado y firma estén definidos. Android ARM64 sigue siendo una línea opcional separada. Los gates y entregables detallados están en [distro/ROADMAP.md](distro/ROADMAP.md).
+
+**EN —** After C1 closes, the proposed order is: C2 first user and minimal system; C5 security and supply chain as cross-cutting work; C3 installation and recovery; C4 signed updates and rollback; C6 Rattle/AnTT integration; C7 expanded RONIN Core functionality; C8 benchmarks on equivalent profiles; C9 real hardware; C10 public beta; C11 1.0 maintenance. Designs and audits can be prepared in parallel, but C2 rootfs implementation waits for C1, the installer waits for C2, and updates wait until installation/state and signing are defined. Android ARM64 remains a separate optional track. Detailed gates and deliverables are in [distro/ROADMAP.md](distro/ROADMAP.md).
+
+## Post-C1 execution plan
+
+After C1 closes, the proposed order is: C2 first user and minimal system; C5 security and supply chain as cross-cutting work; C3 installation and recovery; C4 signed updates and rollback; C6 Rattle/AnTT integration; C7 expanded RONIN Core functionality; C8 benchmarks on equivalent profiles; C9 real hardware; C10 public beta; C11 1.0 maintenance. Designs and audits can be prepared in parallel, but C2 rootfs implementation waits for C1, the installer waits for C2, and updates wait until installation/state and signing are defined. Android ARM64 remains a separate optional track. Detailed gates and deliverables are in [distro/ROADMAP.md](distro/ROADMAP.md).
+
+## 8. What does not exist yet
+
+- No production ISO or installer.
+- No implemented first-user flow or non-root login.
+- No validated update, rollback, or recovery system.
+- No implemented Android v1 support.
+- No universal hardware compatibility.
+- No demonstrated overall performance advantage over Alpine.
+- C1 is merged and passed: 20/20 cycles in one complete run.
+
+## 9. Security, contribution, and licensing
+
+Rattle Ronin is early-stage software and must not be used as a production system or for untrusted workloads. Do not put secrets in the repository or artifacts. Sources and dependencies must be pinned and verified; manifests, hashes, and evidence must be retained. Interrupted updates and recovery must be tested before automation.
+
+Useful contributions include architecture and threat-model reviews, dependency audits, boot/network/storage/recovery tests, paired benchmarks, and documentation of reproducible failures. Every optimization must state its metric, invariants, and verification method.
+
+This repository is partly derived from Anthropic Rattle and integrates components from ronin-lang. See [LICENSE](LICENSE), [NOTICE](NOTICE), and each subdirectory's notices. Do not assume one license applies to the entire tree.
+
+All new or modified active documentation must be maintained fully in Spanish and English. Every roadmap advancement must update this README and `distro/ROADMAP.md` in the same change, including status, tests, limitations, and the next gate. Designing a stage does not mean it is complete.
+
+### Technical documentation
+
+- [Rattle](rattle/README.md)
+- [AnTT](antt/README.md)
+- [x86 model](x86-model/README.md)
+- [RONIN Core](ronin-core/README.md)
+- [Distribution roadmap](distro/ROADMAP.md)
+- [Rootfs bootstrap](distro/ROOTFS-BOOTSTRAP.md)
+- [UEFI disk image](distro/UEFI-DISK-IMAGE.md)
+
+---
+
+**Un sistema no es mejor porque lo digamos. Es mejor cuando cualquiera puede reproducir la prueba.**
+
 **A system is not better because we say so. It is better when anyone can reproduce the test.**
