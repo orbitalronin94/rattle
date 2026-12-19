@@ -80,7 +80,7 @@ Los siguientes hitos corresponden a código integrado o pruebas ejecutadas. Un h
 | PR #22: disco GPT/UEFI | Imagen con ESP FAT32, GRUB EFI, kernel/initramfs y root ext4. Se demostró arranque OVMF/QEMU, montaje de root por UUID, OpenRC, DHCP y consola de login. |
 | PR #23: RONIN Core en la imagen | Integración del APK en el rootfs y ejecución de la CLI desde el guest arrancado. |
 | PR #24: matriz C1 | Harness de arranque y apagado ACPI repetido, con logs por ciclo y validación de marcador del handler, Power down del kernel y salida de QEMU. La aceptación 20/20 está superada en el run 50483272297: cinco grupos, cuatro ciclos por grupo, todos los checks completos. |
-| PR #26: diseño C2 | Diseño documental de primer arranque seguro y creación de usuario local. No modifica aún el rootfs ni implementa el flujo. |
+| PR #26 → PR #30: C2 | El diseño inicial de #26 se implementa en #30: wrapper ttyS0, usuario interactivo, root bloqueado, OpenDoas/wheel, marcador atómico y matriz QEMU 20/20. La PR #30 sigue abierta para revisión. |
 
 ### Evidencia de arranque
 
@@ -91,6 +91,12 @@ La imagen de laboratorio ha demostrado un arranque UEFI/OVMF con kernel Linux, r
 La matriz completa [50483272297](https://github.com/orbitalronin94/rattle/actions/runs/50483272297) terminó con **20/20 ciclos válidos**: cinco grupos, cuatro arranques independientes por grupo. Los cinco JSON de evidencia confirman UEFI/OVMF, GPT, hostname/login, DHCP, ejecución de RONIN Core, handler ACPI, marcador `RONIN_ACPI_POWER_EVENT`, `Power down` del kernel y apagado limpio. Los 20 logs serie individuales confirman los marcadores de login, ACPI y apagado. La ejecución corresponde al HEAD exacto de PR #24 (`42c35716bad481dda39d5d2bd8a7bb8ec3d1e053`) y los ocho check-runs terminaron SUCCESS.
 
 Mediana observada de arranque hasta la prueba de login: 59,887 s (rango 42,020–71,119 s); mediana de apagado: 5,880 s (rango 5,186–7,613 s). Son tiempos bajo QEMU/TCG en CI, no mediciones de hardware físico. C1 está superado e integrado en main.
+
+### C2 — primer usuario y privilegios / First user and privileges
+
+La implementación de C2 está en la [PR #30](https://github.com/orbitalronin94/rattle/pull/30), todavía abierta para revisión. El run [50486092003](https://github.com/orbitalronin94/rattle/actions/runs/50486092003) probó el HEAD `7d1ed43824804cda9006f2af0cad7ca826d152ec`: cinco grupos × cuatro ciclos = **20/20**. En cada grupo el primer arranque creó el usuario; los tres siguientes omitieron el asistente mediante el marcador persistente. Los 20 ciclos validaron login no-root, elevación autenticada con doas, ausencia de contraseña en logs, DHCP, RONIN Core y apagado ACPI limpio. El harness unitario también pasó las pruebas de nombres inválidos, interrupción/reanudación y marcador manipulado.
+
+La política usa `permit :wheel as root`, sin `nopass` ni `persist`; root permanece bloqueado. El wrapper controla ttyS0, crea el usuario local y ejecuta getty después de validar la cuenta y escribir el marcador atómico. La mediana de arranque hasta la prueba de login fue 64,380 s (54,201–87,419 s); apagado mediano 6,000 s (5,466–7,421 s), bajo QEMU/TCG, no hardware físico. C2 está técnicamente probado en la rama de PR #30, pendiente de revisión/merge.
 
 ## 5. Benchmark y reglas de medición
 
@@ -140,7 +146,7 @@ La decisión está aplazada. Antes de anunciar soporte se probarán dispositivos
 |---|---|---|
 | C0 | Baseline reproducible de Alpine | Parcial |
 | C1 | Imagen D0, arranque y apagado fiables | Superado e integrado: 20/20 en run 50483272297 |
-| C2 | Sistema mínimo utilizable y usuario no-root | Diseño en PR #26; implementación desbloqueada |
+| C2 | Sistema mínimo utilizable y usuario no-root | 20/20 ciclos QEMU superados en PR #30; merge y revisión pendientes |
 | C3 | Instalador y recuperación | Pendiente |
 | C4 | Actualizaciones seguras y rollback | Pendiente |
 | C5 | Seguridad y cadena de suministro | Pendiente |
@@ -156,12 +162,12 @@ El plan detallado, los gates y los criterios de aceptación están en [distro/RO
 
 ## Plan de ejecución posterior a C1
 
-Después de cerrar C1, el orden propuesto es: C2 primer usuario y sistema mínimo; C5 seguridad y cadena de suministro como trabajo transversal; C3 instalación y recuperación; C4 actualizaciones firmadas y rollback; C6 integración Rattle/AnTT; C7 ampliación funcional de RONIN Core; C8 benchmarks de perfiles equivalentes; C9 hardware real; C10 beta pública; C11 mantenimiento 1.0. Los diseños y auditorías pueden prepararse en paralelo, pero la implementación del rootfs C2 espera a C1, el instalador espera a C2 y las actualizaciones esperan a que instalación/estado y firma estén definidos. Android ARM64 sigue siendo una línea opcional separada. Los gates y entregables detallados están en [distro/ROADMAP.md](distro/ROADMAP.md).
+C1 y C2 han superado sus gates de laboratorio. El siguiente paso principal es C3: especificar e implementar instalador y recuperación sobre el usuario no-root ya probado. C5 (threat model, SBOM, claves, permisos y política CVE) continúa como línea transversal; C4 depende de C3 y de la cadena de firma. C6/C7 pueden avanzar aislados del camino crítico, C8 exige perfiles equivalentes, y C9–C11 siguen siendo gates posteriores. Android ARM64 permanece como objetivo opcional separado. Los criterios detallados están en [distro/ROADMAP.md](distro/ROADMAP.md).
 
 ## 8. Lo que todavía no existe
 
 - No hay ISO de producción ni instalador.
-- No hay flujo de primer usuario ni login no-root implementado.
+- No hay instalador, actualizaciones persistentes, rollback ni imagen de rescate.
 - No hay sistema de actualización, rollback o recuperación validado.
 - No hay soporte Android v1 implementado.
 - No hay compatibilidad universal con hardware.
@@ -262,7 +268,7 @@ The milestones below refer to integrated code or executed tests. An engineering 
 | PR #22: GPT/UEFI disk | Image with FAT32 ESP, EFI GRUB, kernel/initramfs, and ext4 root. OVMF/QEMU boot, UUID-based root mount, OpenRC, DHCP, and login console were demonstrated. |
 | PR #23: RONIN Core in the image | Integrated the APK into the rootfs and ran the CLI from the booted guest. |
 | PR #24: C1 matrix | Repeated ACPI boot/shutdown harness, with per-cycle logs and validation of the handler marker, kernel Power down, and QEMU exit. The 20/20 acceptance gate remains open. |
-| PR #26: C2 design | Documented secure first-boot and local-user creation design. It does not yet modify the rootfs or implement that flow. |
+| PR #26 → PR #30: C2 | The initial #26 design is implemented in #30: ttyS0 wrapper, interactive user, locked root, OpenDoas/wheel, atomic marker, and a 20/20 QEMU matrix. PR #30 remains open for review. |
 
 ### Boot evidence
 
@@ -270,7 +276,7 @@ The laboratory image has demonstrated UEFI/OVMF boot with the Linux kernel, ext4
 
 ### C1 clean-shutdown matrix status
 
-The complete matrix [50483272297](https://github.com/orbitalronin94/rattle/actions/runs/50483272297) finished with **20/20 valid cycles**: five groups, four independent boots per group. All five evidence JSON files confirm UEFI/OVMF, GPT, hostname/login, DHCP, RONIN Core execution, ACPI handler, `RONIN_ACPI_POWER_EVENT` marker, kernel `Power down`, and clean shutdown. The 20 individual serial logs confirm login, ACPI, and shutdown markers. This run tested the exact PR #24 HEAD (`42c35716bad481dda39d5d2bd8a7bb8ec3d1d053`), and all eight check runs concluded SUCCESS.
+The complete matrix [50483272297](https://github.com/orbitalronin94/rattle/actions/runs/50483272297) finished with **20/20 valid cycles**: five groups, four independent boots per group. All five evidence JSON files confirm UEFI/OVMF, GPT, hostname/login, DHCP, RONIN Core execution, ACPI handler, `RONIN_ACPI_POWER_EVENT` marker, kernel `Power down`, and clean shutdown. The 20 individual serial logs confirm login, ACPI, and shutdown markers. This run tested the exact PR #24 HEAD (`42c35716bad481dda39d5d2bd8a7bb8ec3d1e053`), and all eight check runs concluded SUCCESS.
 
 Observed median boot-to-login-test time: 59.887 s (range 42.020–71.119 s); median shutdown: 5.880 s (range 5.186–7.613 s). These are QEMU/TCG CI timings, not physical-hardware measurements. C1 has passed and is integrated into main.
 
@@ -322,7 +328,7 @@ The decision is deferred. Before announcing support, real ARM64 devices will be 
 |---|---|---|
 | C0 | Reproducible Alpine baseline | Partial |
 | C1 | D0 image, reliable boot and shutdown | Passed and merged: 20/20 in run 50483272297 |
-| C2 | Usable minimal system and non-root user | Design in PR #26; implementation unblocked |
+| C2 | Usable minimal system and non-root user | 20/20 QEMU cycles passed in PR #30; merge and review pending |
 | C3 | Installer and recovery | Pending |
 | C4 | Safe updates and rollback | Pending |
 | C5 | Security and supply chain | Pending |
@@ -338,18 +344,18 @@ The detailed plan, gates, and acceptance criteria are in [distro/ROADMAP.md](dis
 
 ## Plan de ejecución posterior a C1 / Post-C1 execution plan
 
-**ES —** Después de cerrar C1, el orden propuesto es: C2 primer usuario y sistema mínimo; C5 seguridad y cadena de suministro como trabajo transversal; C3 instalación y recuperación; C4 actualizaciones firmadas y rollback; C6 integración Rattle/AnTT; C7 ampliación funcional de RONIN Core; C8 benchmarks de perfiles equivalentes; C9 hardware real; C10 beta pública; C11 mantenimiento 1.0. Los diseños y auditorías pueden prepararse en paralelo, pero la implementación del rootfs C2 espera a C1, el instalador espera a C2 y las actualizaciones esperan a que instalación/estado y firma estén definidos. Android ARM64 sigue siendo una línea opcional separada. Los gates y entregables detallados están en [distro/ROADMAP.md](distro/ROADMAP.md).
+**ES —** C1 y C2 han superado sus gates de laboratorio. El siguiente paso principal es C3: especificar e implementar instalador y recuperación sobre el usuario no-root ya probado. C5 (threat model, SBOM, claves, permisos y política CVE) continúa como línea transversal; C4 depende de C3 y de la cadena de firma. C6/C7 pueden avanzar aislados del camino crítico, C8 exige perfiles equivalentes, y C9–C11 siguen siendo gates posteriores. Android ARM64 permanece como objetivo opcional separado. Los criterios detallados están en [distro/ROADMAP.md](distro/ROADMAP.md).
 
-**EN —** After C1 closes, the proposed order is: C2 first user and minimal system; C5 security and supply chain as cross-cutting work; C3 installation and recovery; C4 signed updates and rollback; C6 Rattle/AnTT integration; C7 expanded RONIN Core functionality; C8 benchmarks on equivalent profiles; C9 real hardware; C10 public beta; C11 1.0 maintenance. Designs and audits can be prepared in parallel, but C2 rootfs implementation waits for C1, the installer waits for C2, and updates wait until installation/state and signing are defined. Android ARM64 remains a separate optional track. Detailed gates and deliverables are in [distro/ROADMAP.md](distro/ROADMAP.md).
+**EN —** C1 and C2 have passed their laboratory gates. The next main step is C3: specify and implement an installer and recovery path on top of the tested non-root account. C5 (threat model, SBOM, keys, permissions, and CVE policy) continues as a cross-cutting workstream; C4 depends on C3 and the signing chain. C6/C7 may progress away from the boot-critical path, C8 requires equivalent profiles, and C9–C11 remain later gates. Android ARM64 remains a separate optional target. Detailed criteria are in [distro/ROADMAP.md](distro/ROADMAP.md).
 
 ## Post-C1 execution plan
 
-After C1 closes, the proposed order is: C2 first user and minimal system; C5 security and supply chain as cross-cutting work; C3 installation and recovery; C4 signed updates and rollback; C6 Rattle/AnTT integration; C7 expanded RONIN Core functionality; C8 benchmarks on equivalent profiles; C9 real hardware; C10 public beta; C11 1.0 maintenance. Designs and audits can be prepared in parallel, but C2 rootfs implementation waits for C1, the installer waits for C2, and updates wait until installation/state and signing are defined. Android ARM64 remains a separate optional track. Detailed gates and deliverables are in [distro/ROADMAP.md](distro/ROADMAP.md).
+C1 and C2 have passed their laboratory gates. The next main step is C3: specify and implement an installer and recovery path on top of the tested non-root account. C5 (threat model, SBOM, keys, permissions, and CVE policy) continues as a cross-cutting workstream; C4 depends on C3 and the signing chain. C6/C7 may progress away from the boot-critical path, C8 requires equivalent profiles, and C9–C11 remain later gates. Android ARM64 remains a separate optional target. Detailed criteria are in [distro/ROADMAP.md](distro/ROADMAP.md).
 
 ## 8. What does not exist yet
 
 - No production ISO or installer.
-- No implemented first-user flow or non-root login.
+- No installer, persistent updates, rollback, or rescue image.
 - No validated update, rollback, or recovery system.
 - No implemented Android v1 support.
 - No universal hardware compatibility.
