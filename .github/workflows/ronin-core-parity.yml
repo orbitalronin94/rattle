@@ -19,7 +19,7 @@ jobs:
     name: Python oracle vs Rust runtime
     runs-on: ubuntu-latest
     env:
-      PYTHONPATH: ronin-core/oracle/python
+      PYTHONPATH: ${{ github.workspace }}/ronin-core/oracle/python
     steps:
       - name: Checkout
         uses: actions/checkout@v4
