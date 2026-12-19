@@ -65,7 +65,7 @@ grep -q '^RONIN ' "$OUT_DIR/ronin-core-version.txt"
 
 mkdir -p "$ROOTFS_DIR/etc/runlevels/sysinit" "$ROOTFS_DIR/etc/runlevels/boot" \
   "$ROOTFS_DIR/etc/runlevels/default" "$ROOTFS_DIR/etc/runlevels/shutdown"
-mkdir -p "$ROOTFS_DIR/etc/network" "$ROOTFS_DIR/etc/acpi/events" "$ROOTFS_DIR/root" "$ROOTFS_DIR/var/log"
+mkdir -p "$ROOTFS_DIR/etc/network" "$ROOTFS_DIR/etc/acpi" "$ROOTFS_DIR/root" "$ROOTFS_DIR/var/log"
 # linux-virt ships ACPI button and evdev as modules; load both before acpid.
 cat > "$ROOTFS_DIR/etc/modules" <<'EOF'
 button
@@ -86,6 +86,9 @@ mkdir -p "$ROOTFS_DIR/etc/local.d"
 cat > "$ROOTFS_DIR/etc/local.d/ronin-core-smoke.start" <<'EOF'
 #!/bin/sh
 exec >/dev/ttyS0 2>&1
+echo "RONIN_ACPI_MODULE_DIAGNOSTICS"
+grep -E '^(button|evdev) ' /proc/modules || true
+ls -l /dev/input/event* 2>/dev/null || echo "RONIN_ACPI_INPUT_MISSING"
 if ! VERSION="$(/usr/bin/ronin-core --version 2>&1)"; then
   echo "RONIN_CORE_SMOKE_FAIL"
   exit 1
