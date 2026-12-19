@@ -76,6 +76,8 @@ El runner pareado está integrado en `main` mediante PR #18. Su CI de sintaxis y
 
 The paired runner is integrated into `main` through PR #18. Its syntax and unit-test CI passed (run 50464359396). It computes per-pair speedup and memory ratio, plus wins/ties/losses, without counting incomplete pairs as successes. A real round of at least 10 pairs with pinned commits remains pending; there is still no valid measured performance claim against upstream.
 
+**Checkpoint ejecutado / Executed checkpoint (2026-12-19):** se ha generado un rootfs Alpine 3.25 x86-64 con OpenRC, musl, BusyBox, kernel `linux-virt` e initramfs. CI verificó el contenido y publicó un artefacto comprimido. La inspección del artefacto reveló checksums con rutas absolutas y un hash vacío en la cuenta root de Alpine; ambos problemas se han corregido y CI ahora exige root bloqueado y checksums relocatables. Esto sigue siendo un rootfs de laboratorio, no una imagen arrancable UEFI. / An Alpine 3.25 x86-64 rootfs with OpenRC, musl, BusyBox, `linux-virt`, and initramfs has been generated. CI inspected and uploaded the compressed artifact. Artifact inspection exposed absolute checksum paths and an empty Alpine root password hash; both have been fixed, and CI now requires a locked root account and relocatable checksums. This remains a laboratory rootfs, not a UEFI-bootable image.
+
 ## 1. Checkpoints
 
 ### C0 — Inventario y baseline de Alpine
@@ -300,13 +302,13 @@ La 1.0 no requiere ganar en absolutamente cada métrica. Sí exige demostrar ven
 | Arquitectura Alpine + musl + Linux upstream | decidido |
 | PR de definición de distro | consolidado en main |
 | C0 baseline de Alpine | parcial: container-level (10 muestras) y smoke UEFI/QEMU (release, eth0 y poweroff) pasan; falta baseline del sistema con OpenRC y perfiles adicionales |
-| C1 D0 imagen arrancable | pendiente |
+| C1 D0 imagen arrancable | rootfs bootstrap Alpine 3.25 creado y CI validada; aún no es imagen arrancable ni supera gate UEFI |
 | C2 sistema utilizable | pendiente |
 | C3 instalador y recovery | pendiente |
 | C4 updates y rollback | pendiente |
 | C5 seguridad/cadena de suministro | pendiente |
 | C6 integración Rattle/AnTT | pendiente |
-| C7 herramienta RONIN | pendiente |
+| C7 herramienta RONIN | runtime Rust integrado; APK bootstrap build/test/artefacto verificados en PR #19; pendiente instalación en rootfs e integración funcional |
 | C8 torneo de rendimiento | pendiente |
 | C9 hardware real | pendiente |
 | C10 beta | pendiente |
