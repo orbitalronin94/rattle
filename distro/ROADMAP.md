@@ -116,8 +116,9 @@ Trabajo:
 - manifiesto de paquetes, checksums, configuración y logs;
 - automatización QEMU con timeout y detección de errores.
 
-**Aceptación:** 20 arranques consecutivos limpios en QEMU, login automático de test, conectividad, apagado; 0 kernel panic y logs archivados. Rebuild desde cero documentado.  
-**No significa:** instalador, soporte físico amplio ni release pública.
+**Aceptación:** 20 arranques consecutivos independientes en QEMU/OVMF; prompt de login por consola serie, hostname, DHCP, ejecución del CLI de RONIN Core dentro del guest y apagado iniciado por ACPI que alcance `Power down`; 0 kernel panic y logs/JSON archivados por ciclo. Rebuild desde cero documentado.  
+**Acceptance:** 20 independent consecutive QEMU/OVMF boots; serial login prompt, hostname, DHCP, RONIN Core CLI execution inside the guest, and an ACPI-initiated shutdown reaching `Power down`; zero kernel panics, with per-cycle logs and JSON archived. A clean rebuild must be documented.  
+**No significa / Does not mean:** instalador, soporte físico amplio ni release pública / installer, broad physical-hardware support, or public release.
 
 ### C2 — Sistema mínimo utilizable
 
