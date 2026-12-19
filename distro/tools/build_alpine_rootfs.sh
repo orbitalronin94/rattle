@@ -89,6 +89,10 @@ exec >/dev/ttyS0 2>&1
 echo "RONIN_ACPI_MODULE_DIAGNOSTICS"
 grep -E '^(button|evdev) ' /proc/modules || true
 ls -l /dev/input/event* 2>/dev/null || echo "RONIN_ACPI_INPUT_MISSING"
+if ! grep -q 'Power Button' /proc/bus/input/devices; then
+  echo "RONIN_ACPI_BUTTON_MISSING"
+  exit 1
+fi
 if ! VERSION="$(/usr/bin/ronin-core --version 2>&1)"; then
   echo "RONIN_CORE_SMOKE_FAIL"
   exit 1
