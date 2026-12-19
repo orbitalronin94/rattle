@@ -109,10 +109,25 @@ def feature_mismatches(left: dict[str, str], right: dict[str, str]) -> dict[str,
             "rattle_ronin": right.get("c2_firstboot"),
         }
     for key, expected in required_values.items():
-        if left.get(key) != expected or right.get(key) != expected:
+        left_value = left.get(key, "")
+        right_value = right.get(key, "")
+        if key.endswith("_services"):
+            required_services = set(expected.split(","))
+            left_services = set(filter(None, left_value.split(",")))
+            right_services = set(filter(None, right_value.split(",")))
+            missing_left = sorted(required_services - left_services)
+            missing_right = sorted(required_services - right_services)
+            if missing_left or missing_right:
+                mismatches[key] = {
+                    "alpine_reference": left_value,
+                    "rattle_ronin": right_value,
+                    "missing_required_alpine": missing_left,
+                    "missing_required_rattle": missing_right,
+                }
+        elif left_value != expected or right_value != expected:
             mismatches[key] = {
-                "alpine_reference": left.get(key),
-                "rattle_ronin": right.get(key),
+                "alpine_reference": left_value,
+                "rattle_ronin": right_value,
             }
     for key, label in (("alpine_reference", left), ("rattle_ronin", right)):
         version = label.get("ronin_core", "")
