@@ -224,6 +224,9 @@ printf '%s\n' "schema=rattle-ronin-rootfs-manifest-v2" \
   "alpine_branch=$ALPINE_BRANCH" "architecture=$ARCH" \
   "kernel_package=linux-virt" "init=OpenRC" "libc=musl" \
   "ronin_core=installed-from-in-tree-signed-apk" \
+  "firstboot_console=local-interactive-user-provisioning" \
+  "privilege_tool=doas" "admin_group=wheel" "doas_requires_password=yes" \
+  "root_account=locked" \
   "ronin_core_version=$(cat "$OUT_DIR/ronin-core-version.txt")" \
   "package_count=$(wc -l < "$OUT_DIR/packages.txt" | tr -d ' ')" \
   > "$OUT_DIR/rootfs-manifest.txt"
