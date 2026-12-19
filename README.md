@@ -158,7 +158,7 @@ Ya está decidido:
 - Comparación empírica continua contra Alpine equivalente.
 
 En preparación:
-- Harness inicial para medir una imagen Alpine fijada por digest.
+- Harness container-level ya ejecutado; la primera latencia se descartó por una consulta DNS no deseada del probe y se está repitiendo con inventario offline.
 - Smoke test UEFI/OVMF en QEMU sobre la ISO oficial Alpine virt, con consola serie y artefactos.
 - Workflows de GitHub Actions para conservar resultados y logs.
 - Roadmap de C0 a 1.0 con criterios de aceptación.
