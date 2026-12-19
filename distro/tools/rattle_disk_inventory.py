@@ -69,7 +69,6 @@ def parse_swaps(path: Path) -> set[str]:
         fields = line.split()
         if fields:
             result.add(fields[0])
-            result.add(Path(fields[0]).name)
     return result
 
 
@@ -166,16 +165,55 @@ def build_inventory(
             part["partition_number"] = read_int(child / "partition")
             part["start_sector"] = read_int(child / "start")
             part["mountpoints"] = mountpoints_by_dev.get(part["major_minor"] or "", [])
-            part["active_swap"] = part["path"] in swaps or part["name"] in swaps
+            part["active_swap"] = part["major_minor"] in swap_devs or part["path"] in swaps or Path(part["path"]).resolve().name in swaps
             partitions.append(part)
             if part["major_minor"]:
                 dev_to_path[part["major_minor"]] = child
         disk["mountpoints"] = mountpoints_by_dev.get(disk["major_minor"] or "", [])
-        disk["active_swap"] = disk["path"] in swaps or disk["name"] in swaps
+        disk["active_swap"] = disk["major_minor"] in swap_devs or disk["path"] in swaps or disk["name"] in swaps
         disk["partitions"] = partitions
         if disk["major_minor"]:
             dev_to_path[disk["major_minor"]] = node
         disks.append(disk)
+
+    name_to_dev: dict[str, str] = {}
+    for disk in disks:
+        if disk["major_minor"]:
+            name_to_dev[disk["name"]] = disk["major_minor"]
+        for part in disk["partitions"]:
+            if part["major_minor"]:
+                name_to_dev[part["name"]] = part["major_minor"]
+
+    swap_devs: set[str] = set()
+    swap_resolved = True
+    for swap_path in swaps:
+        if swap_path.startswith("/dev/"):
+            swap_name = Path(swap_path).resolve().name
+            swap_dev = name_to_dev.get(swap_name)
+            if swap_dev:
+                swap_devs.add(swap_dev)
+            elif not swap_name.startswith("zram"):
+                swap_resolved = False
+        else:
+            candidates = [
+                mount for mount in mounts
+                if swap_path == mount["mountpoint"]
+                or swap_path.startswith(mount["mountpoint"].rstrip("/") + "/")
+            ]
+            if not candidates:
+                swap_resolved = False
+                continue
+            mount = max(candidates, key=lambda item: len(item["mountpoint"]))
+            swap_devs.add(mount["major_minor"])
+
+    swap_backing_disks: set[str] = set()
+    for dev in swap_devs:
+        node = dev_to_path.get(dev)
+        backing = resolve_backing_disks(node) if node else None
+        if backing is None:
+            swap_resolved = False
+        else:
+            swap_backing_disks.update(backing)
 
     root_disk_names: set[str] = set()
     boot_disk_names: set[str] = set()
@@ -202,7 +240,11 @@ def build_inventory(
         disk["backs_root"] = disk["name"] in root_disk_names
         disk["backs_boot"] = disk["name"] in boot_disk_names
         disk["mounted"] = bool(disk["mountpoints"]) or any(p["mountpoints"] for p in disk["partitions"])
-        disk["has_active_swap"] = disk["active_swap"] or any(p["active_swap"] for p in disk["partitions"])
+        disk["has_active_swap"] = (
+            disk["active_swap"]
+            or disk["name"] in swap_backing_disks
+            or any(p["active_swap"] for p in disk["partitions"])
+        )
 
     return {
         "schema": "rattle-ronin-readonly-disk-inventory-v1",
@@ -210,6 +252,7 @@ def build_inventory(
         "destructive_operations_performed": False,
         "root_backing_resolved": root_backing_resolved,
         "boot_backing_resolved": boot_backing_resolved,
+        "swap_backing_resolved": swap_resolved,
         "root_mounts": [m for m in mounts if m["mountpoint"] == "/"],
         "boot_mounts": [m for m in mounts if m["mountpoint"] in {"/boot", "/boot/efi", "/efi"}],
         "devices": disks,
