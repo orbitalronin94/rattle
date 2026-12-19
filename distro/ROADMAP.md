@@ -222,7 +222,7 @@ Este plan prepara el trabajo posterior a C1 sin adelantar implementaciones que d
 | Orden | Checkpoint | Dependencia principal | Estrategia |
 |---|---|---|---|
 | 1 | C2 — usuario y sistema mínimo / user and minimal system | C1 cerrado | **PASS 20/20 en PR #30**; revisión/merge pendientes. |
-| 2 | C5 — seguridad base / baseline security | C2 diseño; continúa en paralelo | Threat model, SBOM, claves, permisos y política de vulnerabilidades desde el principio. |
+| 2 | C5 — seguridad base / baseline security | Trabajo transversal en curso; acompaña C3/C4 | Threat model, SBOM, claves, permisos y política de vulnerabilidades desde el principio. |
 | 3 | C3 — instalación y recuperación / installer and recovery | **C2 validado** | Siguiente gate: diseñar instalación sobre particiones explícitas y recuperación verificable. |
 | 4 | C4 — actualización y rollback / updates and rollback | C3 particionado/estado estable; C5 firmas | Añadir transacciones y rollback antes de beta. |
 | 5 | C6 — Rattle + AnTT | toolchain fijado | Integración incremental, aislada del camino crítico de arranque. |
@@ -232,16 +232,16 @@ Este plan prepara el trabajo posterior a C1 sin adelantar implementaciones que d
 | 9 | C10 — beta pública | C3/C4/C5/C7/C9 gates | Canal testing, releases firmadas y soporte de incidencias. |
 | 10 | C11 — 1.0 | Todos los gates anteriores | Declaración de mantenimiento y política de releases. |
 
-C5 comienza como trabajo transversal desde ahora: no se pospone hasta el final. C6 y C7 pueden avanzar en ramas separadas siempre que no introduzcan dependencias críticas ni retrasen C2. Android v1 permanece como línea opcional posterior a la estabilización ARM64; no forma parte del gate x86-64 de 1.0 salvo que se decida expresamente. / C5 starts as cross-cutting work now; it is not deferred until the end. C6 and C7 may progress on separate branches as long as they introduce no critical dependencies and do not delay C2. Android v1 remains an optional track after ARM64 stabilisation; it is not part of the x86-64 1.0 gate unless explicitly decided.
+C5 continúa como trabajo transversal: no se pospone hasta el final. C6 y C7 pueden avanzar en ramas separadas siempre que no introduzcan dependencias críticas ni retrasen C3. Android v1 permanece como línea opcional posterior a la estabilización ARM64; no forma parte del gate x86-64 de 1.0 salvo que se decida expresamente. / C5 continues as cross-cutting work; it is not deferred until the end. C6 and C7 may progress on separate branches as long as they introduce no critical dependencies and do not delay C3. Android v1 remains an optional track after ARM64 stabilisation; it is not part of the x86-64 1.0 gate unless explicitly decided.
 
 ### C2 — implementación por incrementos / implementation increments
 
 1. **C2-A: identidad y primer arranque / identity and first boot.** Crear usuario interactivo; contraseña sin eco; no registrar secretos; bloquear login root; marker de estado atómico y root-owned. / Create an interactive user; disable password echo; never log secrets; keep root login locked; use an atomic, root-owned state marker.
-2. **C2-B: privilegios / privileges.** Elegir explícitamente wheel/doas o alternativa mínima tras revisar paquetes y configuración Alpine. No otorgar sudo genérico ni permisos amplios por comodidad. / Explicitly choose wheel/doas or a minimal alternative after reviewing Alpine packages and configuration. Do not grant broad sudo-like privileges for convenience.
+2. **C2-B: privilegios / privileges.** Implementado: OpenDoas con `permit :wheel as root`, sin `nopass` ni `persist`, configuración root:root 0400 y sin drop-ins. / Implemented: OpenDoas with `permit :wheel as root`, without `nopass` or `persist`, root:root mode 0400, and no drop-ins.
 3. **C2-C: recuperación / recovery.** Reanudar o reiniciar de forma segura tras corte de energía, marker ausente/corrupto o contraseña no establecida. / Safely resume or restart after power loss, missing/corrupt marker, or incomplete password setup.
 4. **C2-D: integración / integration.** Primer login no-root, shell, red, almacenamiento persistente, reinicio y permisos. / Non-root first login, shell, networking, persistent storage, reboot, and permissions.
 
-**Gate C2:** tests automatizados de usuario no-root, autenticación administrativa, secretos ausentes de logs/artefactos, repetición idempotente, interrupción y recuperación; root permanece bloqueado. / **C2 gate:** automated tests for non-root user, authenticated administration, no secrets in logs/artifacts, idempotent reruns, interruption, and recovery; root remains locked.
+**Gate C2: PASS en run 50486092003 (20/20).** Los tests unitarios y QEMU cubren usuario no-root, autenticación administrativa, secretos ausentes de logs, repetición idempotente, interrupción/recuperación y root bloqueado. / **C2 gate: PASS in run 50486092003 (20/20).** Unit and QEMU tests cover non-root user, authenticated administration, no secrets in logs, idempotent reruns, interruption/recovery, and locked root.
 
 ### C3–C5 — base instalable, recuperable y actualizable / installable, recoverable, updatable foundation
 
@@ -318,8 +318,8 @@ C5 comienza como trabajo transversal desde ahora: no se pospone hasta el final. 
 | Rootfs Alpine 3.25 / Alpine rootfs | Build CI pasa / CI build passes |
 | Disco GPT/UEFI / GPT/UEFI disk | Build CI pasa; guest boot previously demonstrated / CI build passes; guest boot previously demonstrated |
 | C1 20 ciclos ACPI / C1 20 ACPI cycles | 20/20 completos; CI SUCCESS / 20/20 complete; CI SUCCESS |
-| C2 primer usuario / First user | Diseño en PR #26; implementación desbloqueada tras integrar C1 / Design in PR #26; implementation unblocked after C1 integration |
+| C2 primer usuario / First user | 20/20 PASS en PR #30; revisión/merge pendientes / 20/20 PASS in PR #30; review/merge pending |
 | Android v1 | Objetivo opcional; Termux/proot vs rooted chroot sin decidir / Optional target; Termux/proot vs rooted chroot undecided |
 | C0/C8 benchmarks | Container baseline only; feature-equivalent and UEFI pair tests still needed / Solo baseline de contenedor; faltan comparación equivalente y boot UEFI pareado |
 
-**Siguiente acción ejecutable / Next executable action:** C1 ha superado su gate y PR #24 está integrada. Revisar la especificación C2 y comenzar su implementación en una rama aislada. / C1 has passed its gate and PR #24 is merged. Review the C2 specification and begin implementation on an isolated branch.
+**Siguiente acción ejecutable / Next executable action:** revisar y fusionar PR #30 tras revisión final; abrir C3 para especificar instalador, particionado seguro y recuperación. En paralelo, iniciar C5 con threat model, SBOM, procedencia y política de claves/CVE. / Review and merge PR #30 after final review; open C3 to specify the installer, safe partitioning, and recovery. In parallel, start C5 with a threat model, SBOM, provenance, and key/CVE policy.
