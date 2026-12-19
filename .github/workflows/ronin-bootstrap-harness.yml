@@ -4,12 +4,15 @@ on:
   pull_request:
     paths:
       - "rattle/tools/benchmark_bootstrap.py"
+      - "rattle/tools/benchmark_pair.py"
+      - "rattle/tools/test_benchmark_pair.py"
       - "rattle/bootstrap.sh"
       - "rattle/bootstrap/steps.sh"
       - ".github/workflows/ronin-bootstrap-harness.yml"
   push:
     branches:
       - "ronin/fast-cheap-toolchain"
+      - "ronin/upstream-paired-benchmark-v2"
     paths:
       - "rattle/tools/benchmark_bootstrap.py"
       - "rattle/bootstrap.sh"
@@ -28,7 +31,9 @@ jobs:
         with:
           python-version: "3.11"
       - name: Check benchmark script syntax
-        run: python -m py_compile rattle/tools/benchmark_bootstrap.py
+        run: python -m py_compile rattle/tools/benchmark_bootstrap.py rattle/tools/benchmark_pair.py rattle/tools/test_benchmark_pair.py
+      - name: Test paired benchmark runner
+        run: python -m unittest discover -s rattle/tools -p 'test_benchmark_pair.py' -v
       - name: Check bootstrap shell syntax
         run: |
           bash -n rattle/bootstrap.sh
