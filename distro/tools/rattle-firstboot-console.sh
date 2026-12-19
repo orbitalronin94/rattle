@@ -2,11 +2,14 @@
 # Rattle Ronin C2: secure first-boot account provisioning on the local console.
 set -eu
 
-PATH=/usr/sbin:/usr/bin:/sbin:/bin
+ROOT="${RATTLE_FIRSTBOOT_TEST_ROOT:-}"
+if [ -n "$ROOT" ]; then
+  PATH="${RATTLE_FIRSTBOOT_TEST_PATH:-}:$PATH"
+fi
+PATH="$PATH:/usr/sbin:/usr/bin:/sbin:/bin"
 export PATH
 umask 077
 
-ROOT="${RATTLE_FIRSTBOOT_TEST_ROOT:-}"
 GETTY_BIN="${RATTLE_GETTY_BIN:-/sbin/getty}"
 root_path() {
   printf '%s%s' "$ROOT" "$1"
