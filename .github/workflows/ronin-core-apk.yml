@@ -37,7 +37,7 @@ jobs:
           test -n "$pubkey"
           install -Dm644 "$pubkey" "/etc/apk/keys/$(basename "$pubkey")"
           abuild -F -r
-          apk_file="$(find "$HOME/packages" -name 'ronin-core-*.apk' -type f | head -n 1)"
+          apk_file="$(find . "$HOME" -type f -name 'ronin-core-*.apk' -print -quit)"
           test -n "$apk_file"
           apk info --contents -p "$apk_file" | grep -q 'usr/bin/ronin-core'
           mkdir -p "$GITHUB_WORKSPACE/artifacts"
