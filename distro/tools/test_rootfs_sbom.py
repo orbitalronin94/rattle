@@ -36,6 +36,12 @@ class RootfsSbomTests(unittest.TestCase):
         self.assertEqual(packages[1]["V"], "0.1.0-r0")
         self.assertEqual(packages[0]["L"], "GPL-2.0-only")
 
+    def test_repeated_apk_file_ownership_fields_are_ignored(self):
+        text = "P:sample\\nV:1.0-r0\\nA:x86_64\\nF:etc\\nR:sample.conf\\nF:usr\\nR:bin/sample\\n"
+        packages = parse_apk_installed(text)
+        self.assertEqual(len(packages), 1)
+        self.assertEqual(packages[0]["P"], "sample")
+
     def test_missing_required_metadata_is_rejected(self):
         with self.assertRaises(SbomError):
             parse_apk_installed("P:broken-package\nA:x86_64\n")
@@ -47,7 +53,7 @@ class RootfsSbomTests(unittest.TestCase):
 
     def test_spdx_document_contains_package_purls_and_describes_relationships(self):
         packages = parse_apk_installed(APK_DB)
-        doc = create_spdx_document(packages, "3.25.1", "abc123", 1760000000)
+        doc = create_spdx_document(packages, "3.25.1", "abc123", 1760000000, "a" * 64)
         self.assertEqual(doc["spdxVersion"], "SPDX-2.3")
         self.assertEqual(len(doc["packages"]), 2)
         self.assertEqual(len(doc["relationships"]), 2)
@@ -58,15 +64,15 @@ class RootfsSbomTests(unittest.TestCase):
 
     def test_spdx_output_is_deterministic_for_fixed_inputs(self):
         packages = parse_apk_installed(APK_DB)
-        first = create_spdx_document(packages, "3.25.1", "abc123", 1760000000)
-        second = create_spdx_document(packages, "3.25.1", "abc123", 1760000000)
+        first = create_spdx_document(packages, "3.25.1", "abc123", 1760000000, "a" * 64)
+        second = create_spdx_document(packages, "3.25.1", "abc123", 1760000000, "a" * 64)
         self.assertEqual(
             json.dumps(first, sort_keys=True),
             json.dumps(second, sort_keys=True),
         )
         self.assertNotEqual(
             first["documentNamespace"],
-            create_spdx_document(packages, "3.25.1", "def456", 1760000000)["documentNamespace"],
+            create_spdx_document(packages, "3.25.1", "def456", 1760000000, "a" * 64)["documentNamespace"],
         )
 
     def test_read_installed_database_from_rootfs_tar(self):
@@ -90,9 +96,9 @@ class RootfsSbomTests(unittest.TestCase):
     def test_invalid_metadata_is_not_silently_emitted(self):
         packages = parse_apk_installed(APK_DB)
         with self.assertRaises(SbomError):
-            create_spdx_document(packages, "3.25.1", "", 1760000000)
+            create_spdx_document(packages, "3.25.1", "", 1760000000, "a" * 64)
         with self.assertRaises(SbomError):
-            create_spdx_document(packages, "3.25.1", "abc123", -1)
+            create_spdx_document(packages, "3.25.1", "abc123", -1, "a" * 64)
 
 
 if __name__ == "__main__":
