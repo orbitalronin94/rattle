@@ -412,7 +412,7 @@ def main() -> int:
         )
 
     result = {
-        "schema": "rattle-ronin-c2-firstboot-reliability-v3",
+        "schema": "rattle-ronin-c2-firstboot-reliability-v4",
         "scope": "rattle-ronin-lab-disk-not-release",
         "disk_image": image.name,
         "disk_sha256": digest,
