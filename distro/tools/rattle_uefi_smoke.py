@@ -106,10 +106,15 @@ def main() -> int:
                     raise RuntimeError("QEMU serial socket did not become available")
 
                 with client:
-                    serial_data = wait_serial(client, serial_log, rb"rattle-ronin login:\s*$", 240)
+                    serial_data = wait_serial(client, serial_log, rb"rattle-ronin login:\\s*$", 240)
                     if b"lease of " not in serial_data and b"Obtaining IP via DHCP" not in serial_data:
                         # Keep DHCP as an explicit acceptance check; the initramfs uses ip=dhcp.
                         raise RuntimeError(f"initramfs did not report DHCP; serial tail={serial_data[-4000:]!r}")
+                    if b"RONIN_CORE_SMOKE_OK" not in serial_data:
+                        guest_data = wait_serial(client, serial_log, rb"RONIN_CORE_SMOKE_OK", 60)
+                        serial_data += guest_data
+                    if b"RONIN_CORE_SMOKE_FAIL" in serial_data or not re.search(rb"RONIN [0-9]", serial_data):
+                        raise RuntimeError(f"RONIN Core guest-side CLI smoke failed; serial tail={serial_data[-4000:]!r}")
 
                 # Quit QEMU through its monitor after the guest reaches the login prompt.
                 deadline = time.monotonic() + 10
@@ -164,6 +169,7 @@ def main() -> int:
             "rootfs_login_prompt": True,
             "guest_hostname": True,
             "initramfs_dhcp": True,
+            "ronin_core_guest_runtime": True,
         },
         "serial_log": str(serial_log_path),
     }
