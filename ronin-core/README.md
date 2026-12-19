@@ -9,6 +9,10 @@
 ```sh
 cargo test --manifest-path ronin-core/rust/Cargo.toml
 cargo build --release --manifest-path ronin-core/rust/Cargo.toml
+
+# Alpine / musl cross-build (install musl-tools and the Rust target first)
+rustup target add x86_64-unknown-linux-musl
+cargo build --release --target x86_64-unknown-linux-musl --manifest-path ronin-core/rust/Cargo.toml
 ```
 
 The crate is self-contained and declares no third-party dependencies. / El crate es autocontenido y no declara dependencias de terceros.
