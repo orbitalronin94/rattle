@@ -43,7 +43,7 @@ printf '%s\n' \
 
 apk --root "$ROOTFS_DIR" --initdb --arch "$ARCH" \
   --keys-dir /etc/apk/keys --repositories-file "$OUT_DIR/repositories" \
-  add alpine-base openrc linux-virt
+  add alpine-base openrc linux-virt evtest
 
 # Build the in-tree RONIN Core APK with an ephemeral CI signing key, trust its
 # public half inside the target rootfs, and install the signed local package.
@@ -112,6 +112,13 @@ for device in /sys/bus/acpi/devices/*; do
   case "$(basename "$device")" in PNP0C0C*|PNP0C0E*) echo "$device"; cat "$device/status" 2>/dev/null || true;; esac
 done
 echo "RONIN_ACPID_DIAGNOSTICS"
+POWER_EVENT="$(for event in /sys/class/input/event*; do [ -e "$event" ] || continue; [ "$(cat "$event/device/name" 2>/dev/null)" = "Power Button" ] && basename "$event"; done)"
+if [ -n "$POWER_EVENT" ]; then
+  echo "RONIN_EVTEST_DEVICE=/dev/input/$POWER_EVENT"
+  evtest "/dev/input/$POWER_EVENT" >/dev/ttyS0 2>&1 &
+else
+  echo "RONIN_EVTEST_DEVICE_MISSING"
+fi
 ACPID_PID="$(pidof acpid 2>/dev/null || true)"
 echo "ACPID_PID=$ACPID_PID"
 if [ -n "$ACPID_PID" ]; then
