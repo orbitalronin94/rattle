@@ -1,0 +1,92 @@
+name: Rattle Ronin — build and boot UEFI disk
+
+on:
+  pull_request:
+    paths:
+      - "distro/tools/build_alpine_rootfs.sh"
+      - "distro/tools/build_uefi_disk.sh"
+      - "distro/tools/rattle_uefi_smoke.py"
+      - ".github/workflows/ronin-uefi-image.yml"
+  push:
+    branches: [main]
+    paths:
+      - "distro/tools/build_alpine_rootfs.sh"
+      - "distro/tools/build_uefi_disk.sh"
+      - "distro/tools/rattle_uefi_smoke.py"
+      - ".github/workflows/ronin-uefi-image.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-disk:
+    name: Build GPT/UEFI disk on Alpine 3.25
+    runs-on: ubuntu-latest
+    container:
+      image: alpine:3.25
+    steps:
+      - name: Install disk image tools
+        run: apk add --no-cache coreutils tar gzip grub-efi mtools dosfstools e2fsprogs gptfdisk
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Build rootfs
+        run: |
+          ROOTFS_DIR="$GITHUB_WORKSPACE/out/rootfs" \
+          OUT_DIR="$GITHUB_WORKSPACE/out" \
+          sh distro/tools/build_alpine_rootfs.sh
+      - name: Build GPT disk image
+        run: |
+          ROOTFS_DIR="$GITHUB_WORKSPACE/out/rootfs" \
+          OUT_DIR="$GITHUB_WORKSPACE/out" \
+          sh distro/tools/build_uefi_disk.sh
+      - name: Verify disk layout and checksums
+        run: |
+          (cd out && sha256sum -c SHA256SUMS)
+          sgdisk --verify out/rattle-ronin-uefi.img
+          sgdisk --print out/rattle-ronin-uefi.img
+      - name: Upload UEFI disk
+        uses: actions/upload-artifact@v4
+        with:
+          name: rattle-ronin-uefi-disk
+          path: |
+            out/rattle-ronin-uefi.img
+            out/partition-table.txt
+            out/image-manifest.txt
+            out/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
+
+  boot-test:
+    name: Boot Rattle Ronin under OVMF/QEMU
+    runs-on: ubuntu-24.04
+    needs: build-disk
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Download UEFI disk artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: rattle-ronin-uefi-disk
+          path: image
+      - name: Install QEMU and OVMF
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf
+      - name: Boot image and verify serial login
+        env:
+          RONIN_DISK_IMAGE: image/rattle-ronin-uefi.img
+          SERIAL_LOG: artifacts/ronin-uefi-serial.log
+          QEMU_LOG: artifacts/ronin-uefi-qemu.log
+        run: python3 distro/tools/rattle_uefi_smoke.py
+      - name: Upload boot evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rattle-ronin-uefi-boot-evidence
+          path: |
+            ronin-uefi-smoke.json
+            artifacts/ronin-uefi-serial.log
+            artifacts/ronin-uefi-qemu.log
+          if-no-files-found: warn
+          retention-days: 30
