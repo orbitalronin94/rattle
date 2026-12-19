@@ -97,6 +97,38 @@ def _device_record(node: Path, parent_name: str | None = None) -> dict[str, Any]
     }
 
 
+def resolve_backing_disks(node: Path, seen: set[str] | None = None) -> set[str] | None:
+    resolved = node.resolve()
+    seen = set() if seen is None else seen
+    identity = str(resolved)
+    if identity in seen:
+        return None
+    seen.add(identity)
+
+    if (resolved / "partition").exists():
+        return {resolved.parent.name}
+
+    name = resolved.name
+    if name.startswith(("loop", "ram", "zram")):
+        return None
+
+    slaves = resolved / "slaves"
+    if slaves.is_dir():
+        entries = list(slaves.iterdir())
+        if entries:
+            backing: set[str] = set()
+            for entry in entries:
+                child = resolve_backing_disks(entry, seen.copy())
+                if child is None:
+                    return None
+                backing.update(child)
+            return backing
+        if name.startswith(("dm-", "md")):
+            return None
+
+    return {name}
+
+
 def build_inventory(
     sys_block: Path,
     mountinfo_path: Path,
@@ -118,7 +150,7 @@ def build_inventory(
 
     disks: list[dict[str, Any]] = []
     dev_to_disk: dict[str, str] = {}
-    partition_to_disk: dict[str, str] = {}
+    dev_to_path: dict[str, Path] = {}
 
     if sys_block.exists():
         nodes = sorted(p for p in sys_block.iterdir() if p.is_dir())
@@ -139,18 +171,35 @@ def build_inventory(
             partitions.append(part)
             if part["major_minor"]:
                 dev_to_disk[part["major_minor"]] = node.name
-            partition_to_disk[part["name"]] = node.name
+            dev_to_path[part["major_minor"]] = child if part["major_minor"] else child
         disk["mountpoints"] = mountpoints_by_dev.get(disk["major_minor"] or "", [])
         disk["active_swap"] = disk["path"] in swaps or disk["name"] in swaps
         disk["partitions"] = partitions
         if disk["major_minor"]:
             dev_to_disk[disk["major_minor"]] = node.name
+            dev_to_path[disk["major_minor"]] = node
         disks.append(disk)
 
-    root_disk_names = {dev_to_disk[d] for d in root_devs if d in dev_to_disk}
-    boot_disk_names = {dev_to_disk[d] for d in boot_devs if d in dev_to_disk}
-    root_backing_resolved = bool(root_devs) and root_devs.issubset(dev_to_disk.keys())
-    boot_backing_resolved = not boot_devs or boot_devs.issubset(dev_to_disk.keys())
+    root_disk_names: set[str] = set()
+    boot_disk_names: set[str] = set()
+    root_resolved = bool(root_devs)
+    boot_resolved = True
+    for dev in root_devs:
+        node = dev_to_path.get(dev)
+        backing = resolve_backing_disks(node) if node else None
+        if backing is None:
+            root_resolved = False
+        else:
+            root_disk_names.update(backing)
+    for dev in boot_devs:
+        node = dev_to_path.get(dev)
+        backing = resolve_backing_disks(node) if node else None
+        if backing is None:
+            boot_resolved = False
+        else:
+            boot_disk_names.update(backing)
+    root_backing_resolved = root_resolved
+    boot_backing_resolved = boot_resolved
 
     for disk in disks:
         disk["backs_root"] = disk["name"] in root_disk_names
