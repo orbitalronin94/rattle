@@ -133,7 +133,7 @@ PWRF power-button
 EOF
 cat > "$ROOTFS_DIR/etc/acpi/power-button" <<'EOF'
 #!/bin/sh
-printf '%s\\n' 'RONIN_ACPI_POWER_EVENT' > /dev/ttyS0
+printf '%s\n' 'RONIN_ACPI_POWER_EVENT' > /dev/ttyS0
 sync
 exec /sbin/poweroff
 EOF
