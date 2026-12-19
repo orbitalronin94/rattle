@@ -101,7 +101,7 @@ def main() -> int:
             "alpine": stats(times["alpine"]),
             "rattle_ronin": stats(times["rattle_ronin"]),
             "median_speedup_alpine_over_rattle": round(alpine_median / ronin_median, 4),
-            "interpretation": "value > 1 means Rattle Ronin took longer; < 1 means Rattle Ronin was faster",
+            "interpretation": "value > 1 means Rattle Ronin was faster; < 1 means Rattle Ronin took longer",
         },
         "probe_outputs": {"alpine": outputs["alpine"][0], "rattle_ronin": outputs["rattle_ronin"][0]},
         "limitations": [
