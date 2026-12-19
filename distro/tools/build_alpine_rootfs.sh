@@ -102,10 +102,18 @@ cat > "$ROOTFS_DIR/etc/motd" <<'EOF'
 Rattle Ronin bootstrap
 Laboratory image — not a production distribution.
 EOF
-cat > "$ROOTFS_DIR/etc/acpi/events/power-button" <<'EOF'
-event=button/power.*
-action=/sbin/poweroff
+# Alpine's acpid applet is BusyBox acpid, not acpid2: it uses the
+# /etc/acpid.conf key-to-handler map and executes /etc/acpi/<handler>.
+# The event key can be PWRB (QEMU) or PWRF (firmware-dependent).
+cat > "$ROOTFS_DIR/etc/acpid.conf" <<'EOF'
+PWRB power-button
+PWRF power-button
 EOF
+cat > "$ROOTFS_DIR/etc/acpi/power-button" <<'EOF'
+#!/bin/sh
+exec /sbin/poweroff
+EOF
+chmod 0755 "$ROOTFS_DIR/etc/acpi/power-button"
 
 # Enable only standard OpenRC services that are part of the installed package set.
 for service in devfs dmesg mdev; do
@@ -117,6 +125,10 @@ done
 for service in bootmisc syslog crond acpid; do
   [ -x "$ROOTFS_DIR/etc/init.d/$service" ] && ln -sf "/etc/init.d/$service" "$ROOTFS_DIR/etc/runlevels/default/$service"
 done
+test -x "$ROOTFS_DIR/etc/init.d/acpid"
+test -x "$ROOTFS_DIR/etc/acpi/power-button"
+grep -qx 'PWRB power-button' "$ROOTFS_DIR/etc/acpid.conf"
+grep -qx 'PWRF power-button' "$ROOTFS_DIR/etc/acpid.conf"
 
 # Capture package versions and the exact base repository configuration.
 apk --root "$ROOTFS_DIR" info -v | LC_ALL=C sort > "$OUT_DIR/packages.txt"
