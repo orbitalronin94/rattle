@@ -103,12 +103,14 @@ sh "$REPO_ROOT/distro/tools/build_firstboot_launcher.sh" \
   "$REPO_ROOT/distro/tools/rattle-firstboot-console.sh" \
   "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console"
 PAYLOAD_OFFSET="$(sed -n 's/^PAYLOAD_OFFSET=//p' "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console" | head -n 1)"
-case "$PAYLOAD_OFFSET" in
-  *[!0-9]*|"") echo "invalid C2 launcher payload offset" >&2; exit 2 ;;
+PAYLOAD_LENGTH="$(sed -n 's/^PAYLOAD_LENGTH=//p' "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console" | head -n 1)"
+case "$PAYLOAD_OFFSET:$PAYLOAD_LENGTH" in
+  *[!0-9:]*|:*|*:) echo "invalid C2 launcher payload range" >&2; exit 2 ;;
 esac
-tail -c "+$PAYLOAD_OFFSET" "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console" | gzip -t
-tail -c "+$PAYLOAD_OFFSET" "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console" | gzip -dc | sh -n
-chroot "$ROOTFS_DIR" sh -c "command -v tail >/dev/null && command -v gzip >/dev/null"
+sh -n "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console"
+tail -c "+$PAYLOAD_OFFSET" "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console" | head -c "$PAYLOAD_LENGTH" | gzip -t
+tail -c "+$PAYLOAD_OFFSET" "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console" | head -c "$PAYLOAD_LENGTH" | gzip -dc | sh -n
+chroot "$ROOTFS_DIR" sh -c "command -v tail >/dev/null && command -v head >/dev/null && command -v gzip >/dev/null"
 printf '%s\n' 'ttyS0::respawn:/usr/sbin/rattle-firstboot-console' >> "$ROOTFS_DIR/etc/inittab"
 grep -q 'rattle-firstboot-console' "$ROOTFS_DIR/etc/inittab"
 test -x "$ROOTFS_DIR/usr/bin/doas"
