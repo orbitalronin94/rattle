@@ -24,6 +24,7 @@ The build requires the in-tree `ronin-core/rust/Cargo.toml` and `distro/packages
 - `packages.txt` — exact installed package versions, including `ronin-core`.
 - `rootfs-manifest.txt` — versioned build scope and RONIN Core version.
 - `ronin-core-version.txt` — CLI version output from inside chroot.
+- `/etc/local.d/ronin-core-smoke.start` — guest-side CLI smoke, executed by OpenRC.
 - `repositories` — Alpine repository inputs.
 - `SHA256SUMS` — artifact checksums.
 
@@ -38,4 +39,4 @@ The build requires the in-tree `ronin-core/rust/Cargo.toml` and `distro/packages
 
 ## Next gate / Siguiente etapa
 
-Boot the rootfs as a GPT/UEFI disk under OVMF/QEMU, then add a secure first-boot non-root user, repeated boot/shutdown tests, persistence and recovery. Keep the upstream Alpine baseline separate from the Rattle Ronin image at every stage.
+Boot the rootfs as a GPT/UEFI disk under OVMF/QEMU and require the guest-side CLI marker. The next CI gate repeats 20 boots; clean guest shutdown, secure first-boot non-root user, persistence and recovery remain separate gates. Keep the upstream Alpine baseline separate from the Rattle Ronin image at every stage.
