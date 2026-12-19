@@ -247,7 +247,7 @@ Nunca se mezclarán resultados de A y B. / Results from A and B must never be mi
 | Rootfs Alpine 3.25 / Alpine rootfs | Build CI pasa / CI build passes |
 | Disco GPT/UEFI / GPT/UEFI disk | Build CI pasa; guest boot previously demonstrated / CI build passes; guest boot previously demonstrated |
 | C1 20 ciclos ACPI / C1 20 ACPI cycles | 20/20 completos; CI SUCCESS / 20/20 complete; CI SUCCESS |
-| C2 primer usuario / First user | Diseño en PR #26; bloqueado por C1 / Design in PR #26; gated on C1 |
+| C2 primer usuario / First user | Diseño en PR #26; implementación desbloqueada tras integrar C1 / Design in PR #26; implementation unblocked after C1 integration |
 | Android v1 | Objetivo opcional; Termux/proot vs rooted chroot sin decidir / Optional target; Termux/proot vs rooted chroot undecided |
 | C0/C8 benchmarks | Container baseline only; feature-equivalent and UEFI pair tests still needed / Solo baseline de contenedor; faltan comparación equivalente y boot UEFI pareado |
 
