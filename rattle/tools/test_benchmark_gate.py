@@ -14,14 +14,16 @@ def sample_report(wins=10, ties=0, losses=0, valid=10):
     pairs = []
     for index in range(1, valid + 1):
         speedup = 1.10 if index <= wins else (1.0 if index <= wins + ties else 0.90)
-        samples.extend([
-            {"pair_index": index, "sample_index": 1, "label": "upstream",
-             "git_commit": "a" * 40, "exit_code": 0, "timed_out": False},
-            {"pair_index": index, "sample_index": 2, "label": "ronin",
-             "git_commit": "b" * 40, "exit_code": 0, "timed_out": False},
-        ])
         baseline_time = 11.0 if speedup > 1.0 else (10.0 if speedup == 1.0 else 9.0)
         candidate_time = 10.0
+        samples.extend([
+            {"pair_index": index, "sample_index": 1, "label": "upstream",
+             "git_commit": "a" * 40, "exit_code": 0, "timed_out": False,
+             "wall_seconds": baseline_time, "peak_sampled_rss_bytes": 1050},
+            {"pair_index": index, "sample_index": 2, "label": "ronin",
+             "git_commit": "b" * 40, "exit_code": 0, "timed_out": False,
+             "wall_seconds": candidate_time, "peak_sampled_rss_bytes": 1000},
+        ])
         pairs.append({
             "pair_index": index,
             "baseline_wall_seconds": baseline_time,
@@ -109,6 +111,13 @@ class BenchmarkGateTests(unittest.TestCase):
         passed, errors, _ = MODULE.evaluate(report)
         self.assertFalse(passed)
         self.assertTrue(any("failed or timed out" in item for item in errors))
+
+    def test_raw_sample_metrics_must_match_paired_row(self):
+        report = sample_report()
+        report["samples"][1]["wall_seconds"] = 0.1
+        passed, errors, _ = MODULE.evaluate(report)
+        self.assertFalse(passed)
+        self.assertTrue(any("raw wall time does not match" in item for item in errors))
 
 
 if __name__ == "__main__":
