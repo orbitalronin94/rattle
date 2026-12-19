@@ -2,28 +2,41 @@
 
 ## Scope / Alcance
 
-**ES:** Este checkpoint construye una imagen de laboratorio GPT/UEFI a partir del rootfs Alpine 3.25. No es un instalador ni una release. La prueba QEMU debe demostrar que OVMF encuentra GRUB, que GRUB carga kernel e initramfs, que el initramfs monta el rootfs ext4 y que aparece el prompt de login por consola serie. También se exige evidencia DHCP del initramfs.
+**ES:** Este checkpoint construye una imagen de laboratorio GPT/UEFI desde el rootfs Alpine 3.25. No es un instalador ni una release. La prueba OVMF/QEMU valida que el firmware encuentra GRUB, GRUB carga kernel e initramfs, el initramfs monta ext4 por UUID y aparece el login por consola serie. También exige DHCP y ejecución de RONIN Core dentro del guest.
 
-**EN:** This checkpoint builds a GPT/UEFI laboratory disk from the Alpine 3.25 rootfs. It is not an installer or release. The QEMU test proves that OVMF finds GRUB, GRUB loads the kernel and initramfs, initramfs mounts the ext4 rootfs, and the serial login prompt appears. DHCP evidence is required. OpenRC must also execute `ronin-core --version` inside the guest and emit `RONIN_CORE_SMOKE_OK`. The reliability gate then sends an ACPI power-button event and requires the guest kernel's `Power down` marker and a clean QEMU exit.
+**EN:** This checkpoint builds a GPT/UEFI laboratory image from the Alpine 3.25 rootfs. It is not an installer or release. The OVMF/QEMU test checks that firmware finds GRUB, GRUB loads the kernel and initramfs, initramfs mounts ext4 by UUID, and the serial login prompt appears. DHCP and guest-side RONIN Core execution are also required.
 
-## Layout
+## Layout / Diseño
 
-- GPT partition 1: 64 MiB FAT32 EFI System Partition.
-- `EFI/BOOT/BOOTX64.EFI`: standalone GRUB x86_64-efi loader.
-- ESP root: Alpine `vmlinuz-virt` and `initramfs-virt`.
-- GPT partition 2: 800 MiB ext4 root filesystem with fixed lab UUID.
-- Kernel command line: ext4 root UUID, `rootwait`, serial console and `ip=dhcp`.
+- GPT partition 1: 64 MiB FAT32 EFI System Partition (ESP). / Partición GPT 1: ESP FAT32 de 64 MiB.
+- EFI/BOOT/BOOTX64.EFI: standalone GRUB x86_64-efi loader. / Cargador GRUB x86_64-efi independiente.
+- ESP root: Alpine vmlinuz-virt and initramfs-virt. / Raíz de ESP: kernel e initramfs Alpine.
+- GPT partition 2: 800 MiB ext4 root filesystem with fixed lab UUID. / Partición GPT 2: root ext4 de 800 MiB con UUID fijo de laboratorio.
+- Kernel command line: ext4 root UUID, rootwait, serial console and ip=dhcp. / Línea de kernel: UUID ext4, rootwait, consola serie e ip=dhcp.
 
-The image builder uses mtools and filesystem image creation; it does not require loop devices or mount privileges.
+The image builder uses mtools and filesystem image creation; it does not require loop devices or mount privileges. / El builder usa mtools y creación de imágenes de sistema de archivos; no requiere loop devices ni privilegios de montaje.
 
-## Build and test
+## Build and test / Construcción y pruebas
 
-The workflow rebuilds the rootfs, builds and installs the in-tree RONIN Core APK, executes `ronin-core --version` inside chroot, assembles the sparse GPT image, and verifies its partition table and checksums. The reliability stage runs five parallel groups of four boots (20 total). Each boot must reach the exact serial login prompt, show initramfs DHCP evidence, execute RONIN Core inside the guest, receive an ACPI power-button request, and exit after the guest kernel reports `Power down`. Each group publishes separate JSON and logs.
+**ES:** El workflow reconstruye el rootfs, compila e instala el APK local de RONIN Core, ejecuta el CLI en chroot, crea la imagen GPT dispersa y verifica tabla de particiones y checksums. La matriz de fiabilidad divide 20 arranques en cinco grupos de cuatro. Cada ciclo debe llegar al login exacto, mostrar DHCP, ejecutar RONIN Core y apagarse mediante evento ACPI, marcador del handler, mensaje Power down del kernel y salida limpia de QEMU.
 
-## Security / Seguridad
+**EN:** The workflow rebuilds the rootfs, builds and installs the local RONIN Core APK, executes the CLI in a chroot, creates the sparse GPT image, and verifies the partition table and checksums. The reliability matrix splits 20 boots into five groups of four. Each cycle must reach the exact login prompt, show DHCP, execute RONIN Core, and shut down through the ACPI event, handler marker, kernel Power down message, and clean QEMU exit.
 
-- Root remains locked; no password or private signing key is embedded. The RONIN Core APK signing key is ephemeral in CI; only the public key is included in the rootfs.
-- The QEMU reliability test requests ACPI poweroff through upstream Alpine `acpid` using `/etc/acpi/events/anything` and a handler that accepts `PWRB`, `PWRF`, and `PBTN`; a QEMU monitor `quit` is not counted as a clean guest shutdown.
-- The image is a development artifact and must not be exposed as a production service.
-- No installer, first-boot user creation, persistent upgrade/rollback or recovery path is claimed.
-- The root filesystem uses a pinned Alpine branch but not a vendored repository snapshot; bit-for-bit reproducibility is not yet claimed.
+## ACPI implementation / Implementación ACPI
+
+**ES:** El guest utiliza BusyBox acpid, no acpid2. El builder carga los módulos button y evdev y configura la acción BusyBox en /etc/acpi/PWRF/00000080. La prueba solicita el apagado mediante system_powerdown en el monitor HMP de QEMU; no utiliza monitor quit como sustituto del apagado del guest. El harness registra el saludo y la respuesta HMP y consulta info status si vence el timeout. Una ejecución anterior demostró un ciclo completo de botón → handler → Power down; todavía no demuestra 20/20.
+
+**EN:** The guest uses BusyBox acpid, not acpid2. The builder loads the button and evdev modules and configures the BusyBox action at /etc/acpi/PWRF/00000080. The test requests shutdown through system_powerdown on QEMU's HMP monitor; monitor quit is not accepted as a substitute for guest shutdown. The harness records the HMP greeting and reply and queries info status on timeout. An earlier execution demonstrated one complete button → handler → Power down cycle; it has not yet demonstrated 20/20.
+
+## Current evidence / Evidencia actual
+
+**ES:** El build GPT/UEFI pasó en el run [50482613276](https://github.com/orbitalronin94/rattle/actions/runs/50482613276). En la última consulta, los cinco grupos seguían ejecutando sus cuatro ciclos. El run anterior [50482017709](https://github.com/orbitalronin94/rattle/actions/runs/50482017709) no completó la matriz: los guests llegaban al login, pero no se observaba la secuencia serie de apagado. C1 sigue pendiente; no se declara 20/20.
+
+**EN:** GPT/UEFI build passed in run [50482613276](https://github.com/orbitalronin94/rattle/actions/runs/50482613276). At the latest check, all five groups were still running their four cycles. Previous run [50482017709](https://github.com/orbitalronin94/rattle/actions/runs/50482017709) did not complete the matrix: guests reached login, but the serial shutdown sequence was not observed. C1 remains open; 20/20 is not claimed.
+
+## Security and scope / Seguridad y alcance
+
+- **ES:** Root permanece bloqueado; no se incrustan contraseñas ni claves privadas. La clave de firma APK es efímera en CI y solo se copia la clave pública al rootfs. **EN:** Root remains locked; no passwords or private keys are embedded. The APK signing key is ephemeral in CI and only the public key is copied into the rootfs.
+- **ES:** La imagen es un artefacto de desarrollo; no debe exponerse como servicio de producción. **EN:** The image is a development artifact and must not be exposed as a production service.
+- **ES:** No se afirma que exista instalador, creación de usuario en primer arranque, actualización/rollback persistente ni recuperación. **EN:** No installer, first-boot user creation, persistent update/rollback, or recovery path is claimed.
+- **ES:** Se fija la rama Alpine, pero no se conserva un snapshot completo del repositorio; no se afirma reproducibilidad bit a bit. **EN:** The Alpine branch is pinned, but a complete repository snapshot is not vendored; bit-for-bit reproducibility is not claimed.
