@@ -98,6 +98,7 @@ class BenchmarkGateTests(unittest.TestCase):
     def test_memory_guard_can_be_enabled(self):
         report = sample_report()
         report["paired_comparison"]["pairs"][0]["candidate_memory_ratio"] = 0.95
+        report["paired_comparison"]["pairs"][0]["candidate_peak_sampled_rss_bytes"] = 1100
         passed, errors, _ = MODULE.evaluate(report, require_memory_nonregression=True)
         self.assertFalse(passed)
         self.assertTrue(any("memory must not regress" in item for item in errors))
