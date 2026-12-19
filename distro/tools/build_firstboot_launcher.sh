@@ -3,23 +3,22 @@ set -eu
 [ "$#" -eq 2 ] || { echo "usage: $0 SOURCE OUTPUT" >&2; exit 2; }
 SOURCE=$1
 OUTPUT=$2
-ARCHIVE="${OUTPUT}.gz"
 [ -f "$SOURCE" ] || { echo "missing source: $SOURCE" >&2; exit 2; }
 mkdir -p "$(dirname "$OUTPUT")"
-TMP_WRAPPER="${OUTPUT}.tmp.$$"
-TMP_ARCHIVE="${ARCHIVE}.tmp.$$"
-trap 'rm -f "$TMP_WRAPPER" "$TMP_ARCHIVE"' EXIT HUP INT TERM
+TMP_PAYLOAD="${OUTPUT}.payload.tmp.$$"
+TMP_HEADER="${OUTPUT}.header.tmp.$$"
+TMP_FINAL="${OUTPUT}.tmp.$$"
+trap 'rm -f "$TMP_PAYLOAD" "$TMP_HEADER" "$TMP_FINAL"' EXIT HUP INT TERM
 
-gzip -9 -n -c "$SOURCE" > "$TMP_ARCHIVE"
-chmod 0644 "$TMP_ARCHIVE"
-cat > "$TMP_WRAPPER" <<'LAUNCHER'
+gzip -9 -n -c "$SOURCE" > "$TMP_PAYLOAD"
+cat > "$TMP_HEADER" <<'LAUNCHER'
 #!/bin/sh
-# Execute the audited C2 state machine from its compact gzip payload.
-# Command substitution keeps stdin attached to ttyS0 for interactive prompts.
+# The audited C2 state machine is gzip-compressed after this shell header.
+# tail extracts the payload without awk/base64 or a temporary runtime file.
 set -eu
 umask 077
-ARCHIVE="${RATTLE_FIRSTBOOT_ARCHIVE:-/usr/lib/rattle/firstboot-console.sh.gz}"
-if ! SCRIPT_CONTENT="$(gzip -dc "$ARCHIVE")"; then
+PAYLOAD_OFFSET=0000000000
+if ! SCRIPT_CONTENT="$(tail -c "+$PAYLOAD_OFFSET" "$0" | gzip -dc)"; then
   echo "RATTLE_FIRSTBOOT_LAUNCHER_ERROR: cannot decompress C2 payload" >&2
   exit 1
 fi
@@ -29,10 +28,22 @@ fi
 }
 exec /bin/sh -c "$SCRIPT_CONTENT"
 LAUNCHER
-chmod 0755 "$TMP_WRAPPER"
-sh -n "$TMP_WRAPPER"
-gzip -t "$TMP_ARCHIVE"
-gzip -dc "$TMP_ARCHIVE" | sh -n
-mv "$TMP_ARCHIVE" "$ARCHIVE"
-mv "$TMP_WRAPPER" "$OUTPUT"
+sh -n "$TMP_HEADER"
+HEADER_BYTES="$(wc -c < "$TMP_HEADER" | tr -d ' ')"
+PAYLOAD_OFFSET=$((HEADER_BYTES + 1))
+OFFSET_PADDED="$(printf '%010d' "$PAYLOAD_OFFSET")"
+sed "s/^PAYLOAD_OFFSET=0000000000$/PAYLOAD_OFFSET=$OFFSET_PADDED/" \
+  "$TMP_HEADER" > "$TMP_FINAL"
+[ "$(wc -c < "$TMP_FINAL" | tr -d ' ')" = "$HEADER_BYTES" ] || {
+  echo "launcher header size changed while writing payload offset" >&2
+  exit 1
+}
+gzip -t "$TMP_PAYLOAD"
+gzip -dc "$TMP_PAYLOAD" | sh -n
+cat "$TMP_FINAL" "$TMP_PAYLOAD" > "$OUTPUT.tmp.$$"
+chmod 0755 "$OUTPUT.tmp.$$"
+tail -c "+$PAYLOAD_OFFSET" "$OUTPUT.tmp.$$" | gzip -t
+tail -c "+$PAYLOAD_OFFSET" "$OUTPUT.tmp.$$" | gzip -dc | sh -n
+mv "$OUTPUT.tmp.$$" "$OUTPUT"
 trap - EXIT HUP INT TERM
+rm -f "$TMP_PAYLOAD" "$TMP_HEADER" "$TMP_FINAL"
