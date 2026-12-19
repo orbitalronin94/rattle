@@ -55,7 +55,7 @@ def main() -> int:
         "printf 'musl='; apk info -e musl || true; "
         "printf 'busybox='; apk info -e busybox || true; "
         "printf 'openrc='; apk info -e openrc || true; "
-        "printf 'rootfs_bytes='; du -sx -B1 / 2>/dev/null | cut -f1"
+        "printf 'rootfs_kib='; du -sk / 2>/dev/null | cut -f1"
     )
     samples_ms = []
     probe_outputs = []
