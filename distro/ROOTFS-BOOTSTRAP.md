@@ -16,7 +16,7 @@ ROOTFS_DIR="$PWD/out/rootfs" OUT_DIR="$PWD/out" \
   sh distro/tools/build_alpine_rootfs.sh
 ```
 
-The script pins the v3.25 main/community repositories, installs `alpine-base`, `openrc`, and `linux-virt`, writes a minimal hostname/network/fstab configuration, enables standard OpenRC services when present, and emits:
+The script pins the v3.25 main/community repositories, installs `alpine-base`, `openrc`, and `linux-virt`, locks the inherited empty-password root account, enables a serial `ttyS0` getty for boot diagnostics, writes a minimal hostname/network/fstab configuration, enables standard OpenRC services when present, and emits:
 
 - `rattle-ronin-rootfs.tar.gz`
 - `packages.txt` — exact installed package versions
