@@ -1,0 +1,314 @@
+#!/usr/bin/env python3
+"""Run serial, paired measurements of one command in two Rattle worktrees.
+
+Example:
+  python3 rattle/tools/benchmark_pair.py \
+    --baseline-dir /tmp/rattle-upstream \
+    --candidate-dir /workspace/rattle \
+    --output artifacts/rattle-upstream-ab.json \
+    --repeats 10 --cache-state cold -- \
+    bash ./bootstrap.sh
+
+The caller is responsible for preparing two pinned worktrees with equivalent
+dependencies and for resetting caches when measuring cold runs. This harness
+never deletes build outputs or changes either worktree.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+from pathlib import Path
+import platform
+import shutil
+import signal
+import statistics
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+from typing import Any
+
+
+def read_text(path: Path) -> str:
+    try:
+        return path.read_text(errors="replace")
+    except OSError:
+        return ""
+
+
+def memory_available_bytes() -> int | None:
+    for line in read_text(Path("/proc/meminfo")).splitlines():
+        if line.startswith("MemAvailable:"):
+            try:
+                return int(line.split()[1]) * 1024
+            except (IndexError, ValueError):
+                return None
+    return None
+
+
+def process_tree_rss_bytes(root_pid: int) -> int:
+    """Best-effort sampled sum of RSS for visible descendants."""
+    pending = [root_pid]
+    seen: set[int] = set()
+    pages = 0
+    page_size = os.sysconf("SC_PAGE_SIZE")
+    while pending:
+        pid = pending.pop()
+        if pid in seen:
+            continue
+        seen.add(pid)
+        statm = read_text(Path(f"/proc/{pid}/statm")).split()
+        if len(statm) >= 2:
+            try:
+                pages += int(statm[1])
+            except ValueError:
+                pass
+        children = read_text(Path(f"/proc/{pid}/task/{pid}/children")).split()
+        for child in children:
+            try:
+                pending.append(int(child))
+            except ValueError:
+                continue
+    return pages * page_size
+
+
+def git_value(directory: Path, *args: str) -> str | None:
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(directory), *args],
+            capture_output=True, text=True, timeout=10, check=False,
+        )
+        if result.returncode == 0:
+            return result.stdout.strip() or None
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return None
+
+
+def cpu_model() -> str | None:
+    for line in read_text(Path("/proc/cpuinfo")).splitlines():
+        if line.startswith("model name"):
+            return line.split(":", 1)[-1].strip()
+    return platform.processor() or None
+
+
+def percentile(values: list[float], percentile_value: float) -> float | None:
+    """Nearest-rank percentile, retaining cold-start outliers."""
+    if not values:
+        return None
+    ordered = sorted(values)
+    rank = max(1, math.ceil((percentile_value / 100.0) * len(ordered)))
+    return ordered[rank - 1]
+
+
+def summarize(samples: list[dict[str, Any]]) -> dict[str, Any]:
+    successful = [s for s in samples if s["exit_code"] == 0 and not s["timed_out"]]
+    durations = [float(s["wall_seconds"]) for s in successful]
+    rss = [int(s["peak_sampled_rss_bytes"]) for s in successful]
+    return {
+        "attempts": len(samples),
+        "successes": len(successful),
+        "failures": len(samples) - len(successful),
+        "wall_seconds": {
+            "median": statistics.median(durations) if durations else None,
+            "p95_nearest_rank": percentile(durations, 95),
+            "min": min(durations) if durations else None,
+            "max": max(durations) if durations else None,
+            "mean": statistics.mean(durations) if durations else None,
+            "stdev": statistics.stdev(durations) if len(durations) > 1 else 0.0 if durations else None,
+        },
+        "peak_sampled_rss_bytes": {
+            "median": statistics.median(rss) if rss else None,
+            "p95_nearest_rank": percentile([float(v) for v in rss], 95),
+            "max": max(rss) if rss else None,
+        },
+    }
+
+
+def stop_process_group(process: subprocess.Popen[Any]) -> None:
+    if process.poll() is not None:
+        return
+    try:
+        os.killpg(process.pid, signal.SIGTERM)
+        process.wait(timeout=10)
+    except (ProcessLookupError, subprocess.TimeoutExpired):
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        process.wait()
+
+
+def run_sample(
+    label: str,
+    directory: Path,
+    command: list[str],
+    pair_index: int,
+    sample_index: int,
+    output_dir: Path,
+    timeout_seconds: int,
+    sample_ms: int,
+) -> dict[str, Any]:
+    disk_before = shutil.disk_usage(directory)
+    mem_before = memory_available_bytes()
+    log_path = output_dir / f"{label}-pair-{pair_index:02d}-sample-{sample_index:02d}.log"
+    start = time.monotonic()
+    peak_rss = 0
+    timed_out = False
+    process: subprocess.Popen[Any] | None = None
+
+    with log_path.open("w", encoding="utf-8") as log:
+        process = subprocess.Popen(
+            command,
+            cwd=directory,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+            text=True,
+        )
+        while process.poll() is None:
+            peak_rss = max(peak_rss, process_tree_rss_bytes(process.pid))
+            if time.monotonic() - start > timeout_seconds:
+                timed_out = True
+                stop_process_group(process)
+                break
+            time.sleep(max(sample_ms, 50) / 1000.0)
+        exit_code = process.wait()
+
+    finished = time.monotonic()
+    disk_after = shutil.disk_usage(directory)
+    return {
+        "label": label,
+        "pair_index": pair_index,
+        "sample_index": sample_index,
+        "directory": str(directory),
+        "git_commit": git_value(directory, "rev-parse", "HEAD"),
+        "git_branch": git_value(directory, "branch", "--show-current"),
+        "command": command,
+        "wall_seconds": finished - start,
+        "exit_code": exit_code,
+        "timed_out": timed_out,
+        "peak_sampled_rss_bytes": peak_rss,
+        "rss_sample_interval_ms": max(sample_ms, 50),
+        "memory_available_before_bytes": mem_before,
+        "memory_available_after_bytes": memory_available_bytes(),
+        "disk_free_before_bytes": disk_before.free,
+        "disk_free_after_bytes": disk_after.free,
+        "disk_free_delta_bytes": disk_after.free - disk_before.free,
+        "log_path": str(log_path),
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--baseline-dir", required=True, type=Path)
+    parser.add_argument("--candidate-dir", required=True, type=Path)
+    parser.add_argument("--baseline-label", default="upstream")
+    parser.add_argument("--candidate-label", default="ronin")
+    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--repeats", type=int, default=10)
+    parser.add_argument("--timeout-seconds", type=int, default=21600)
+    parser.add_argument("--sample-ms", type=int, default=250)
+    parser.add_argument("--cache-state", choices=("cold", "warm", "unspecified"), default="unspecified")
+    parser.add_argument("command", nargs=argparse.REMAINDER)
+    args = parser.parse_args()
+
+    baseline = args.baseline_dir.expanduser().resolve()
+    candidate = args.candidate_dir.expanduser().resolve()
+    if not baseline.is_dir() or not candidate.is_dir():
+        parser.error("both worktree directories must already exist")
+    if baseline == candidate:
+        parser.error("baseline and candidate must be different directories")
+    if args.repeats < 1 or args.timeout_seconds < 1 or args.sample_ms < 50:
+        parser.error("repeats/timeout must be positive and sample-ms must be at least 50")
+    command = args.command[1:] if args.command[:1] == ["--"] else args.command
+    if not command:
+        parser.error("provide the identical workload command after --")
+
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    output_path = args.output.expanduser().resolve()
+    output_dir = output_path.parent / f"{output_path.stem}-logs-{stamp}"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+
+    metadata = {
+        "schema": "rattle-ronin-paired-benchmark-v1",
+        "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+        "host": {
+            "platform": platform.platform(),
+            "machine": platform.machine(),
+            "cpu_model": cpu_model(),
+            "logical_cpus": os.cpu_count(),
+            "memory_total_bytes": None,
+        },
+        "cache_state_label": args.cache_state,
+        "repeats": args.repeats,
+        "timeout_seconds": args.timeout_seconds,
+        "command": command,
+        "baseline": {
+            "label": args.baseline_label,
+            "directory": str(baseline),
+            "git_commit": git_value(baseline, "rev-parse", "HEAD"),
+            "git_branch": git_value(baseline, "branch", "--show-current"),
+        },
+        "candidate": {
+            "label": args.candidate_label,
+            "directory": str(candidate),
+            "git_commit": git_value(candidate, "rev-parse", "HEAD"),
+            "git_branch": git_value(candidate, "branch", "--show-current"),
+        },
+        "samples": [],
+        "limitations": [
+            "RSS is sampled and may miss short-lived peaks.",
+            "Summed process RSS may count shared pages more than once.",
+            "Disk free delta is not peak temporary disk usage.",
+            "The harness does not prepare worktrees or clear caches; the operator must pin and prepare both variants.",
+            "Samples run serially; host contention and thermal state must still be monitored.",
+        ],
+    }
+    for line in read_text(Path("/proc/meminfo")).splitlines():
+        if line.startswith("MemTotal:"):
+            try:
+                metadata["host"]["memory_total_bytes"] = int(line.split()[1]) * 1024
+            except (IndexError, ValueError):
+                pass
+            break
+
+    labels = [
+        (args.baseline_label, baseline),
+        (args.candidate_label, candidate),
+    ]
+    for pair_index in range(1, args.repeats + 1):
+        order = labels if pair_index % 2 else list(reversed(labels))
+        for sample_index, (label, directory) in enumerate(order, start=1):
+            sample = run_sample(
+                label, directory, command, pair_index, sample_index,
+                output_dir, args.timeout_seconds, args.sample_ms,
+            )
+            metadata["samples"].append(sample)
+            print(
+                f"pair={pair_index} variant={label} "
+                f"seconds={sample['wall_seconds']:.2f} "
+                f"exit={sample['exit_code']} timeout={sample['timed_out']}",
+                flush=True,
+            )
+
+    metadata["summary"] = {
+        args.baseline_label: summarize(
+            [s for s in metadata["samples"] if s["label"] == args.baseline_label]
+        ),
+        args.candidate_label: summarize(
+            [s for s in metadata["samples"] if s["label"] == args.candidate_label]
+        ),
+    }
+    output_path.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+    print(f"JSON report: {output_path}")
+    print(f"Logs: {output_dir}")
+    failures = sum(1 for s in metadata["samples"] if s["exit_code"] != 0 or s["timed_out"])
+    return 0 if failures == 0 else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
