@@ -96,7 +96,8 @@ jobs:
           grep -qx './usr/sbin/rattle-firstboot-console' out/rootfs-files.txt
           grep -qx './bin/gzip' out/rootfs-files.txt
           grep -qx './usr/lib/rattle/firstboot-console.sh.gz' out/rootfs-files.txt
-          ! grep -qx './etc/network/interfaces' out/rootfs-files.txt
+          grep -qx './etc/network/interfaces' out/rootfs-files.txt
+          tar -tvzf out/rattle-ronin-rootfs.tar.gz | grep 'etc/network/interfaces -> /dev/null' >/dev/null
           tar -xOf out/rattle-ronin-rootfs.tar.gz ./usr/lib/rattle/firstboot-console.sh.gz | gzip -t
           tar -xOf out/rattle-ronin-rootfs.tar.gz ./usr/lib/rattle/firstboot-console.sh.gz | gzip -dc | sh -n
           tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/inittab | grep 'rattle-firstboot-console' >/dev/null
