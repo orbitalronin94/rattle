@@ -89,6 +89,9 @@ validate_account() {
 root_is_locked || fail "root account is not locked; refusing first-boot setup"
 
 if [ -e "$MARKER" ] || [ -L "$MARKER" ]; then
+  [ -d "$STATE_DIR" ] && [ ! -L "$STATE_DIR" ] || fail "first-boot state directory is invalid"
+  [ "$(stat -c '%u' "$STATE_DIR")" = "0" ] || fail "first-boot state directory is not root-owned"
+  [ "$(stat -c '%a' "$STATE_DIR")" = "755" ] || fail "first-boot state directory permissions are not 0755"
   [ -f "$MARKER" ] && [ ! -L "$MARKER" ] || fail "first-boot marker is not a regular file"
   [ "$(stat -c '%u' "$MARKER")" = "0" ] || fail "first-boot marker is not root-owned"
   [ "$(stat -c '%a' "$MARKER")" = "600" ] || fail "first-boot marker permissions are not 0600"
