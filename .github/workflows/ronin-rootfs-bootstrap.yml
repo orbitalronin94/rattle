@@ -63,7 +63,7 @@ jobs:
             --alpine-release "$(cat /etc/alpine-release)" \
             --source-commit "$SOURCE_COMMIT" \
             --source-epoch "$SOURCE_EPOCH"
-          printf '%s\\n' 'sbom_format=SPDX-2.3' >> out/rootfs-manifest.txt
+          printf '%s\n' 'sbom_format=SPDX-2.3' >> out/rootfs-manifest.txt
           python3 -c 'import json,pathlib; d=json.loads(pathlib.Path("out/sbom.spdx.json").read_text()); n=len(pathlib.Path("out/packages.txt").read_text().splitlines()); assert d["spdxVersion"]=="SPDX-2.3"; assert len(d["packages"])==n; assert len(d["relationships"])==n; print("SPDX_SBOM_VALID packages="+str(n))'
           (cd out && sha256sum rattle-ronin-rootfs.tar.gz packages.txt rootfs-manifest.txt ronin-core-version.txt sbom.spdx.json > SHA256SUMS && sha256sum -c SHA256SUMS)
       - name: Inspect rootfs payload and runtime
