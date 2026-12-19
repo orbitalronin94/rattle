@@ -139,6 +139,10 @@ Run [50517438052](https://github.com/orbitalronin94/rattle/actions/runs/50517438
 
 La PR #44 probó un launcher gzip autoextraíble que ejecuta el payload desde un fichero privado en tmpfs. La primera matriz [50522803288](https://github.com/orbitalronin94/rattle/actions/runs/50522803288) ganó 10/10 ciclos (ratios medianos pareados: boot 1,0078; apagado 1,1057; ciclo 1,0182), pero la repetición reforzada [50534566997](https://github.com/orbitalronin94/rattle/actions/runs/50534566997) solo ganó 8/10 ciclos, perdió 2, ganó 7/10 arranques y 10/10 apagados; ratios medianos: boot 1,0039; apagado 1,1000; ciclo 1,0153. Gate estricto FAIL; PR #44 se cerró sin fusionar. La siguiente hipótesis es eliminar el launcher por completo e instalar el script C2 auditado directamente, igual que hace la referencia Alpine: PR #45, todavía en CI. Ninguna de estas pruebas QEMU/TCG demuestra rendimiento en hardware físico.
 
+### Comparación de ciclo de vida de contenedores
+
+Run [50535611339](https://github.com/orbitalronin94/rattle/actions/runs/50535611339), diez parejas Docker sin red, 2 CPU/1 GiB, 44 paquetes idénticos y mismo hash del script C2. Rattle ganó 5/10 parejas y perdió 5/10; ratio mediano pareado 1,0023, pero mediana absoluta Alpine 362,332 ms vs Rattle 363,778 ms. La imagen Docker de Rattle fue 355 bytes mayor y el rootfs quedó igual (81.904 KiB). Gate estricto de contenedor: **FAIL**. Esta prueba mide create/start/probe/stop de contenedor, no arranque UEFI ni kernel.
+
 ## 6. Android como objetivo de despliegue v1
 
 La idea para v1 es ofrecer, si las pruebas lo permiten, un **entorno Linux de usuario ARM64 utilizable desde Android**. No se pretende sustituir Android, instalar una ROM ni arrancar directamente en el teléfono la imagen x86-64/UEFI de escritorio.
@@ -334,6 +338,10 @@ Run [50517438052](https://github.com/orbitalronin94/rattle/actions/runs/50517438
 - Gate: **FAIL**. Do not claim a boot or v1 win. Evidence is limited to QEMU TCG on GitHub Actions, not physical hardware.
 
 PR #44 tested a gzip self-extracting launcher that executes its payload from a private tmpfs file. The first matrix [50522803288](https://github.com/orbitalronin94/rattle/actions/runs/50522803288) won 10/10 cycles (median paired ratios: boot 1.0078; shutdown 1.1057; cycle 1.0182), but the hardened repeat [50534566997](https://github.com/orbitalronin94/rattle/actions/runs/50534566997) won only 8/10 cycles, lost 2, won 7/10 boots and 10/10 shutdowns; median ratios: boot 1.0039; shutdown 1.1000; cycle 1.0153. Strict gate FAIL; PR #44 was closed without merging. The next hypothesis removes the launcher entirely and installs the audited C2 script directly, as the Alpine reference does: PR #45, currently in CI. None of these QEMU/TCG tests proves physical-hardware performance.
+
+### Container lifecycle comparison
+
+Run [50535611339](https://github.com/orbitalronin94/rattle/actions/runs/50535611339), ten offline Docker pairs, 2 CPUs/1 GiB, identical 44 packages, and the same C2 script hash. Rattle won 5/10 pairs and lost 5/10; median paired ratio 1.0023, but absolute medians were Alpine 362.332 ms vs Rattle 363.778 ms. Rattle's Docker image was 355 bytes larger and the rootfs was unchanged (81,904 KiB). Strict container gate: **FAIL**. This measures container create/start/probe/stop, not UEFI or kernel boot.
 
 ## 6. Android as a v1 deployment target
 
