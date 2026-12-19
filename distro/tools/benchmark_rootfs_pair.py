@@ -34,7 +34,8 @@ if [ -x /usr/sbin/rattle-firstboot-console ] && grep -q 'rattle-firstboot-consol
   printf 'c2_source_sha256='
   if grep -q '^PAYLOAD_OFFSET=' /usr/sbin/rattle-firstboot-console; then
     payload_offset="$(sed -n 's/^PAYLOAD_OFFSET=//p' /usr/sbin/rattle-firstboot-console | head -n 1)"
-    tail -c "+$payload_offset" /usr/sbin/rattle-firstboot-console | gzip -dc | sha256sum | cut -d ' ' -f1
+    payload_length="$(sed -n 's/^PAYLOAD_LENGTH=//p' /usr/sbin/rattle-firstboot-console | head -n 1)"
+    tail -c "+$payload_offset" /usr/sbin/rattle-firstboot-console | head -c "$payload_length" | gzip -dc | sha256sum | cut -d ' ' -f1
   elif [ -f /usr/lib/rattle/firstboot-console.sh.gz ]; then
     gzip -dc /usr/lib/rattle/firstboot-console.sh.gz | sha256sum | cut -d ' ' -f1
   elif grep -q '^# BEGIN_RATTLE_FIRSTBOOT_PAYLOAD$' /usr/sbin/rattle-firstboot-console; then
