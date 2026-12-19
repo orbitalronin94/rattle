@@ -65,10 +65,6 @@ valid_username() {
   case "$candidate" in
     root|bin|daemon|adm|lp|sync|shutdown|halt|mail|news|uucp|operator|nobody|www-data|sshd|cron) return 1 ;;
   esac
-  if awk -F: -v name="$candidate" '$1 == name { found=1 } END { exit !found }' /etc/passwd 2>/dev/null; then
-    # The test root may be a fixture, so consult its passwd file below instead.
-    :
-  fi
   return 0
 }
 
@@ -108,6 +104,8 @@ if [ -e "$MARKER" ] || [ -L "$MARKER" ]; then
   printf '%s\n' "RATTLE_FIRSTBOOT_MARKER_INVALID: entering safe repair flow"
 fi
 
+[ ! -L "$STATE_DIR" ] || fail "first-boot state directory must not be a symlink"
+[ ! -e "$STATE_DIR" ] || [ -d "$STATE_DIR" ] || fail "first-boot state path is not a directory"
 mkdir -p "$STATE_DIR"
 chown root:root "$STATE_DIR"
 chmod 0755 "$STATE_DIR"
@@ -166,7 +164,8 @@ if [ -e "$DOAS_FILE" ] || [ -L "$DOAS_FILE" ]; then
   [ "$(stat -c '%a' "$DOAS_FILE")" = "400" ] || fail "doas configuration permissions are not 0400"
   grep -qx 'permit :wheel as root' "$DOAS_FILE" || fail "unexpected doas policy; refusing to overwrite it"
 else
-  doas_tmp="$DOAS_FILE.tmp.$$"
+  [ ! -e "$DOAS_FILE.tmp.$" ] && [ ! -L "$DOAS_FILE.tmp.$" ] || fail "temporary doas configuration path already exists"
+  doas_tmp="$DOAS_FILE.tmp.$"
   printf '%s\n' 'permit :wheel as root' > "$doas_tmp"
   chown root:root "$doas_tmp"
   chmod 0400 "$doas_tmp"
@@ -178,7 +177,8 @@ doas -C "$DOAS_FILE" >/dev/null 2>&1 || fail "doas policy validation failed"
 
 validate_account "$username" || fail "account invariants failed after provisioning"
 
-marker_tmp="$MARKER.tmp.$$"
+[ ! -e "$MARKER.tmp.$" ] && [ ! -L "$MARKER.tmp.$" ] || fail "temporary marker path already exists"
+marker_tmp="$MARKER.tmp.$"
 {
   printf '%s\n' 'schema=1'
   printf 'username=%s\n' "$username"
