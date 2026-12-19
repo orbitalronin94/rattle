@@ -16,6 +16,7 @@ on:
       - "distro/tools/build_alpine_rootfs.sh"
       - "distro/tools/build_uefi_disk.sh"
       - "distro/tools/rattle_uefi_smoke.py"
+      - "distro/tools/rattle_uefi_repeated_smoke.py"
       - "distro/packages/ronin-core/**"
       - "ronin-core/rust/**"
       - ".github/workflows/ronin-uefi-image.yml"
