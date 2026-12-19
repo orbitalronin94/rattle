@@ -6,7 +6,6 @@ contain the same package versions, OpenRC, linux-virt, and RONIN Core.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import platform
@@ -51,6 +50,14 @@ def parse_probe(output: str) -> dict[str, str]:
             key, value = line.split("=", 1)
             fields[key.strip()] = value.strip()
     return fields
+
+
+def feature_mismatches(left: dict[str, str], right: dict[str, str]) -> dict[str, dict[str, str | None]]:
+    return {
+        key: {"alpine_reference": left.get(key), "rattle_ronin": right.get(key)}
+        for key in REQUIRED_EQUIVALENCE_FIELDS
+        if left.get(key) != right.get(key)
+    }
 
 
 def image_info(ref: str) -> dict:
@@ -101,11 +108,7 @@ def main() -> int:
         "--cpus=2", "--memory=1g", RONIN, "sh", "-ec", PROBE,
     ], timeout=60)
     alpine_fields, ronin_fields = parse_probe(alpine_probe), parse_probe(ronin_probe)
-    mismatches = {
-        key: {"alpine": alpine_fields.get(key), "rattle_ronin": ronin_fields.get(key)}
-        for key in REQUIRED_EQUIVALENCE_FIELDS
-        if alpine_fields.get(key) != ronin_fields.get(key)
-    }
+    mismatches = feature_mismatches(alpine_fields, ronin_fields)
     if mismatches:
         raise SystemExit("NOT_COMPARABLE: package/feature fingerprints differ: "
                          + json.dumps(mismatches, sort_keys=True))
