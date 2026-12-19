@@ -182,12 +182,12 @@ C2_TEST_PASSWORD = b"Rattle-C2-Test-Only-2026!"
 def provision_firstboot_user(serial: socket.socket, serial_log) -> bytes:
     """Drive the local first-boot wizard using a disposable CI-only credential."""
     data = bytearray()
-    data.extend(wait_serial(serial, serial_log, rb"RATTLE_FIRSTBOOT_USERNAME:\\s*$", 180))
-    serial.sendall((C2_TEST_USERNAME + "\\n").encode())
-    data.extend(wait_serial(serial, serial_log, rb"New password:\\s*$", 45))
-    serial.sendall(C2_TEST_PASSWORD + b"\\n")
-    data.extend(wait_serial(serial, serial_log, rb"Retype (?:new )?password:\\s*$", 45))
-    serial.sendall(C2_TEST_PASSWORD + b"\\n")
+    data.extend(wait_serial(serial, serial_log, rb"RATTLE_FIRSTBOOT_USERNAME:\s*$", 180))
+    serial.sendall((C2_TEST_USERNAME + "\n").encode())
+    data.extend(wait_serial(serial, serial_log, rb"New password:\s*$", 45))
+    serial.sendall(C2_TEST_PASSWORD + b"\n")
+    data.extend(wait_serial(serial, serial_log, rb"Retype (?:new )?password:\s*$", 45))
+    serial.sendall(C2_TEST_PASSWORD + b"\n")
     data.extend(wait_serial(serial, serial_log, rb"RATTLE_FIRSTBOOT_COMPLETE", 90))
     return bytes(data)
 
@@ -195,20 +195,20 @@ def provision_firstboot_user(serial: socket.socket, serial_log) -> bytes:
 def verify_non_root_and_doas(serial: socket.socket, serial_log) -> bytes:
     """Log in as the provisioned user and prove authenticated doas elevation."""
     data = bytearray()
-    serial.sendall((C2_TEST_USERNAME + "\\n").encode())
-    data.extend(wait_serial(serial, serial_log, rb"[Pp]assword:\\s*$", 45))
-    serial.sendall(C2_TEST_PASSWORD + b"\\n")
+    serial.sendall((C2_TEST_USERNAME + "\n").encode())
+    data.extend(wait_serial(serial, serial_log, rb"[Pp]assword:\s*$", 45))
+    serial.sendall(C2_TEST_PASSWORD + b"\n")
     data.extend(wait_serial(serial, serial_log, rb"[$#] ?$", 45))
     serial.sendall(
         b"printf 'RONIN_C2_UID='; id -u; "
-        b"doas sh -c 'id -u; echo RONIN_C2_DOAS_OK'\\n"
+        b"doas sh -c 'id -u; echo RONIN_C2_DOAS_OK'\n"
     )
-    data.extend(wait_serial(serial, serial_log, rb"[Pp]assword:\\s*$", 45))
-    serial.sendall(C2_TEST_PASSWORD + b"\\n")
+    data.extend(wait_serial(serial, serial_log, rb"[Pp]assword:\s*$", 45))
+    serial.sendall(C2_TEST_PASSWORD + b"\n")
     data.extend(wait_serial(serial, serial_log, rb"RONIN_C2_DOAS_OK", 45))
     if not re.search(rb"RONIN_C2_UID=[1-9][0-9]*", bytes(data)):
         raise RuntimeError(f"first-boot account is not a non-root user: {bytes(data[-2000:])!r}")
-    if not re.search(rb"\\n0\\r?\\nRONIN_C2_DOAS_OK", bytes(data)):
+    if not re.search(rb"\n0\r?\nRONIN_C2_DOAS_OK", bytes(data)):
         raise RuntimeError(f"authenticated doas did not execute as root: {bytes(data[-2000:])!r}")
     if C2_TEST_PASSWORD in bytes(data):
         raise RuntimeError("test password was echoed to the serial console")
@@ -254,7 +254,7 @@ def run_one_boot(
                     else:
                         serial_data = bytearray()
                     serial_data.extend(
-                        wait_serial(serial, serial_log, rb"rattle-ronin login:\\s*$", 240)
+                        wait_serial(serial, serial_log, rb"rattle-ronin login:\s*$", 240)
                     )
                     if b"RATTLE_FIRSTBOOT_USERNAME" in serial_data:
                         raise RuntimeError("first-boot wizard unexpectedly repeated after completion")
