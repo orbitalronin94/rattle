@@ -28,7 +28,7 @@ mkdir -p "$OUT_DIR"
 OUT_DIR="$(cd "$OUT_DIR" && pwd -P)"
 case "$DISK_IMG" in
   /*) ;;
-  *) DISK_IMG="$OUT_DIR/$DISK_IMG" ;;
+  *) DISK_IMG="$OUT_DIR/$(basename "$DISK_IMG")" ;;
 esac
 mkdir -p "$(dirname "$DISK_IMG")"
 DISK_PARENT="$(cd "$(dirname "$DISK_IMG")" && pwd -P)"
