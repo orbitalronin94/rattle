@@ -99,13 +99,15 @@ fi
 grep -q '^root:!:' "$ROOTFS_DIR/etc/shadow"
 # The first-boot wrapper owns ttyS0, then execs getty after provisioning.
 sed -i '/^ttyS0:/d' "$ROOTFS_DIR/etc/inittab"
+mkdir -p "$ROOTFS_DIR/usr/lib/rattle"
 sh "$REPO_ROOT/distro/tools/build_firstboot_launcher.sh" \
   "$REPO_ROOT/distro/tools/rattle-firstboot-console.sh" \
   "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console"
+mv "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console.gz" \
+  "$ROOTFS_DIR/usr/lib/rattle/firstboot-console.sh.gz"
 sh -n "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console"
-for applet in awk base64 gzip; do
-  chroot "$ROOTFS_DIR" sh -c "command -v $applet >/dev/null"
-done
+gzip -t "$ROOTFS_DIR/usr/lib/rattle/firstboot-console.sh.gz"
+chroot "$ROOTFS_DIR" sh -c "command -v gzip >/dev/null"
 printf '%s\n' 'ttyS0::respawn:/usr/sbin/rattle-firstboot-console' >> "$ROOTFS_DIR/etc/inittab"
 grep -q 'rattle-firstboot-console' "$ROOTFS_DIR/etc/inittab"
 test -x "$ROOTFS_DIR/usr/bin/doas"
