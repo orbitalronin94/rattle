@@ -195,7 +195,8 @@ def main() -> int:
 
     finished = time.monotonic()
     for stage, stage_start in stage_started.items():
-        stage_durations[stage] = finished - stage_start
+        if stage not in stage_durations:
+            stage_durations[stage] = finished - stage_start
 
     disk_after = shutil.disk_usage(repo_root)
     report = {
