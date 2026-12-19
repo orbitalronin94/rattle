@@ -60,7 +60,14 @@ APK_FILE="$(find "$REPO_ROOT" "$HOME" -type f -name 'ronin-core-*.apk' -print -q
 [ -n "$APK_FILE" ] && [ -f "$APK_FILE" ] || { echo "RONIN Core APK was not produced" >&2; exit 2; }
 apk --root "$ROOTFS_DIR" --repositories-file "$OUT_DIR/repositories" \
   --keys-dir "$ROOTFS_DIR/etc/apk/keys" add "$APK_FILE"
-chroot "$ROOTFS_DIR" /usr/bin/ronin-core --version > "$OUT_DIR/ronin-core-version.txt"
+if ! chroot "$ROOTFS_DIR" /usr/bin/ronin-core --version > "$OUT_DIR/ronin-core-version.txt"; then
+  echo "RONIN Core chroot version probe failed; inspecting loader and binary" >&2
+  ls -l "$ROOTFS_DIR/usr/bin/ronin-core" "$ROOTFS_DIR/lib/ld-musl-$ARCH.so.1" >&2 || true
+  ldd "$ROOTFS_DIR/usr/bin/ronin-core" >&2 || true
+  chroot "$ROOTFS_DIR" /bin/sh -c 'ldd /usr/bin/ronin-core; /usr/bin/ronin-core --version' >&2 || true
+  exit 1
+fi
+cat "$OUT_DIR/ronin-core-version.txt"
 grep -q '^RONIN ' "$OUT_DIR/ronin-core-version.txt"
 
 mkdir -p "$ROOTFS_DIR/etc/runlevels/sysinit" "$ROOTFS_DIR/etc/runlevels/boot" \
