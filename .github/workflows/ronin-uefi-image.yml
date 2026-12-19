@@ -26,7 +26,7 @@ jobs:
       image: alpine:3.25
     steps:
       - name: Install disk image tools
-        run: apk add --no-cache coreutils tar gzip python3 grub-efi mtools dosfstools e2fsprogs gptfdisk
+        run: apk add --no-cache coreutils tar gzip python3 git grub-efi mtools dosfstools e2fsprogs gptfdisk
       - name: Checkout
         uses: actions/checkout@v4
       - name: Static validation
