@@ -45,6 +45,12 @@ cat "$TMP_FINAL" "$TMP_PAYLOAD" > "$TMP_FINAL_OUTPUT"
 chmod 0755 "$TMP_FINAL_OUTPUT"
 tail -c "+$PAYLOAD_OFFSET" "$TMP_FINAL_OUTPUT" | gzip -t
 tail -c "+$PAYLOAD_OFFSET" "$TMP_FINAL_OUTPUT" | gzip -dc | sh -n
+SOURCE_SHA="$(sha256sum "$SOURCE" | cut -d ' ' -f1)"
+PAYLOAD_SHA="$(tail -c "+$PAYLOAD_OFFSET" "$TMP_FINAL_OUTPUT" | gzip -dc | sha256sum | cut -d ' ' -f1)"
+[ "$SOURCE_SHA" = "$PAYLOAD_SHA" ] || {
+  echo "C2 launcher payload does not match the source script" >&2
+  exit 1
+}
 mv "$TMP_FINAL_OUTPUT" "$OUTPUT"
 trap - EXIT HUP INT TERM
 rm -f "$TMP_PAYLOAD" "$TMP_HEADER" "$TMP_FINAL"
