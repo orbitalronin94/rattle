@@ -117,7 +117,8 @@ def main() -> int:
         serial_path = work / "serial.sock"
         serial_log_path = Path(os.environ.get("SERIAL_LOG", "alpine-uefi-serial.log")).resolve()
         serial_log_path.parent.mkdir(parents=True, exist_ok=True)
-        qemu_log_path = work / "qemu.log"
+        qemu_log_path = Path(os.environ.get("QEMU_LOG", "alpine-uefi-qemu.log")).resolve()
+        qemu_log_path.parent.mkdir(parents=True, exist_ok=True)
         cmd = [
             qemu, "-machine", "pc,accel=tcg", "-m", "1024", "-smp", "2",
             "-drive", f"if=pflash,format=raw,readonly=on,file={code}",
