@@ -67,7 +67,9 @@ Una mejora de rendimiento no compensa un fallo de arranque, una actualización i
 
 **Referencia inicial fijada:** Alpine 3.25.1 x86-64, publicado el 15-12-2026; el tag se resolverá y registrará como digest antes de cada medición. La selección se basa en la rama estable actual y su ciclo de soporte publicado por Alpine. (Fuentes: https://alpinelinux.org/posts/alpine-3.25.1-released/ y https://alpinelinux.org/releases/.)
 
-**Instrumentos creados:** `distro/tools/alpine_baseline.py` mide únicamente arranque/huella de contenedor Docker; no equivale a arranque de kernel/VM. `distro/tools/alpine_uefi_smoke.py` prueba la ISO oficial Alpine virt 3.25.1 a través de OVMF/QEMU, consola serie, detección de virtio-net y apagado. Este último es una prueba de referencia upstream, no una imagen Ronin. Ambos workflows conservan JSON/logs como artefactos; sus ejecuciones siguen pendientes de resultado.
+**Instrumentos creados:** `distro/tools/alpine_baseline.py` mide únicamente arranque/huella de contenedor Docker; no equivale a arranque de kernel/VM. `distro/tools/alpine_uefi_smoke.py` prueba la ISO oficial Alpine virt 3.25.1 a través de OVMF/QEMU, consola serie, detección de virtio-net y apagado. Este último es una prueba de referencia upstream, no una imagen Ronin.
+
+**Primera ejecución container-level (run 50460773962):** CI y artefacto completados con éxito; imagen `alpine@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e`, tamaño Docker no comprimido 8,464,433 bytes. La medición de latencia no se acepta: `apk info` intentó refrescar índices por red dentro de cada repetición y añadió esperas DNS. Se ha corregido el probe para contar paquetes desde `/lib/apk/db/installed`; hay que repetir antes de usar tiempos. La prueba UEFI/QEMU está en ejecución. Ambos workflows conservan JSON/logs como artefactos.
 
 Trabajo:
 - fijar versión estable exacta de Alpine y snapshot de repositorios;
@@ -278,7 +280,7 @@ La 1.0 no requiere ganar en absolutamente cada métrica. Sí exige demostrar ven
 |---|---|
 | Arquitectura Alpine + musl + Linux upstream | decidido |
 | PR de definición de distro | abierto; pendiente de merge |
-| C0 baseline de Alpine | en preparación: Alpine 3.25.1 fijado; harness container-level y smoke UEFI/OVMF añadidos; resultados empíricos pendientes |
+| C0 baseline de Alpine | parcial: artefacto container-level obtenido; latencias descartadas por contaminación DNS y probe corregido pendiente de repetición; UEFI/QEMU en ejecución |
 | C1 D0 imagen arrancable | pendiente |
 | C2 sistema utilizable | pendiente |
 | C3 instalador y recovery | pendiente |
