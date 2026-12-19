@@ -144,7 +144,7 @@ El desarrollo está organizado en checkpoints con criterios de aceptación. No s
 | **C10** | Beta pública | Pendiente |
 | **C11** | Rattle Ronin 1.0 mantenible | Pendiente |
 
-El roadmap detallado, las pruebas y las puertas de salida están en [PR #3 — Roadmap empírico](https://github.com/orbitalronin94/rattle/pull/3). La definición de arquitectura de la distro está en [PR #2](https://github.com/orbitalronin94/rattle/pull/2).
+El roadmap detallado, las pruebas y las puertas de salida están en [Roadmap empírico](distro/ROADMAP.md). La definición de arquitectura de la distro está en [Arquitectura de la distribución](distro/README.md).
 
 ## ◉ Estado del proyecto
 

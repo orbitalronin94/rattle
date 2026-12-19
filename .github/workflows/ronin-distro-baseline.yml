@@ -1,0 +1,50 @@
+name: Rattle Ronin — Alpine baseline (container smoke)
+
+on:
+  workflow_dispatch:
+    inputs:
+      repeats:
+        description: "Container start repetitions (minimum 10)"
+        required: false
+        default: "10"
+  push:
+    paths:
+      - "distro/tools/alpine_baseline.py"
+      - ".github/workflows/ronin-distro-baseline.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ronin-distro-baseline-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  alpine-container-baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      ALPINE_IMAGE: alpine:3.25.1
+      REPEATS: ${{ github.event.inputs.repeats || '10' }}
+      OUT: artifacts/alpine-baseline.json
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Record host and Docker versions
+        run: |
+          uname -a
+          lscpu
+          free -h
+          docker version
+      - name: Static Python validation
+        run: python3 -m py_compile distro/tools/alpine_baseline.py
+      - name: Capture Alpine baseline
+        run: |
+          mkdir -p artifacts
+          python3 distro/tools/alpine_baseline.py
+      - name: Upload raw baseline
+        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.2
+        with:
+          name: alpine-3.25.1-container-baseline-${{ github.run_id }}
+          path: artifacts/alpine-baseline.json
+          if-no-files-found: error
+          retention-days: 90
