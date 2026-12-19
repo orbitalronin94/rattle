@@ -52,6 +52,14 @@ def parse_apk_installed(text: str) -> list[dict[str, str]]:
     return packages
 
 
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def read_installed_database(rootfs_tar: Path) -> str:
     try:
         with tarfile.open(rootfs_tar, "r:gz") as archive:
@@ -177,7 +185,7 @@ def main() -> int:
     try:
         installed = read_installed_database(args.rootfs_tar)
         packages = parse_apk_installed(installed)
-        rootfs_digest = hashlib.sha256(args.rootfs_tar.read_bytes()).hexdigest()
+        rootfs_digest = sha256_file(args.rootfs_tar)
         document = create_spdx_document(
             packages,
             args.alpine_release,
