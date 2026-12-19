@@ -23,7 +23,7 @@ The workflow rebuilds the rootfs, builds and installs the in-tree RONIN Core APK
 ## Security / Seguridad
 
 - Root remains locked; no password or private signing key is embedded. The RONIN Core APK signing key is ephemeral in CI; only the public key is included in the rootfs.
-- The QEMU reliability test requests ACPI poweroff through BusyBox `acpid` using `/etc/acpid.conf` mappings for `PWRB` and `PWRF`; a QEMU monitor `quit` is not counted as a clean guest shutdown.
+- The QEMU reliability test requests ACPI poweroff through upstream Alpine `acpid` using `/etc/acpi/events/anything` and a handler that accepts `PWRB`, `PWRF`, and `PBTN`; a QEMU monitor `quit` is not counted as a clean guest shutdown.
 - The image is a development artifact and must not be exposed as a production service.
 - No installer, first-boot user creation, persistent upgrade/rollback or recovery path is claimed.
 - The root filesystem uses a pinned Alpine branch but not a vendored repository snapshot; bit-for-bit reproducibility is not yet claimed.
