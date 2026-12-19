@@ -147,9 +147,9 @@ La decisión está aplazada. Antes de anunciar soporte se probarán dispositivos
 | C0 | Baseline reproducible de Alpine | Parcial |
 | C1 | Imagen D0, arranque y apagado fiables | Superado e integrado: 20/20 en run 50483272297 |
 | C2 | Sistema mínimo utilizable y usuario no-root | 20/20 ciclos QEMU superados en PR #30; merge y revisión pendientes |
-| C3 | Instalador y recuperación | Pendiente |
+| C3 | Instalador y recuperación | Diseño en PR #31; implementación pendiente |
 | C4 | Actualizaciones seguras y rollback | Pendiente |
-| C5 | Seguridad y cadena de suministro | Pendiente |
+| C5 | Seguridad y cadena de suministro | Threat model inicial en PR #31; controles pendientes |
 | C6 | Integración Rattle + AnTT | Pendiente |
 | C7 | RONIN Core como herramienta de la distro | Runtime, APK y smoke guest; suite funcional ampliada pendiente |
 | C8 | Torneo de rendimiento | Pendiente |
@@ -158,7 +158,7 @@ La decisión está aplazada. Antes de anunciar soporte se probarán dispositivos
 | C11 | Rattle Ronin 1.0 mantenible | Pendiente |
 | Android v1 | Entorno de usuario ARM64 sobre Android | Objetivo opcional; vía sin decidir |
 
-El plan detallado, los gates y los criterios de aceptación están en [distro/ROADMAP.md](distro/ROADMAP.md).
+Los diseños C3 y C5 están en PR #31: [instalador/recuperación](distro/C3-INSTALLER-RECOVERY.md) y [modelo de amenazas](distro/C5-SECURITY-THREAT-MODEL.md). Son documentos de diseño; no hay instalador ni controles C5 completos implementados. El plan detallado está en [distro/ROADMAP.md](distro/ROADMAP.md).
 
 ## Plan de ejecución posterior a C2
 
@@ -334,9 +334,9 @@ The decision is deferred. Before announcing support, real ARM64 devices will be 
 | C0 | Reproducible Alpine baseline | Partial |
 | C1 | D0 image, reliable boot and shutdown | Passed and merged: 20/20 in run 50483272297 |
 | C2 | Usable minimal system and non-root user | 20/20 QEMU cycles passed in PR #30; merge and review pending |
-| C3 | Installer and recovery | Pending |
+| C3 | Installer and recovery | Design in PR #31; implementation pending |
 | C4 | Safe updates and rollback | Pending |
-| C5 | Security and supply chain | Pending |
+| C5 | Security and supply chain | Initial threat model in PR #31; controls pending |
 | C6 | Rattle + AnTT integration | Pending |
 | C7 | RONIN Core as a distribution tool | Runtime, APK, and guest smoke test; expanded functional suite pending |
 | C8 | Performance tournament | Pending |
@@ -345,7 +345,7 @@ The decision is deferred. Before announcing support, real ARM64 devices will be 
 | C11 | Maintainable Rattle Ronin 1.0 | Pending |
 | Android v1 | ARM64 user-space environment on Android | Optional target; route undecided |
 
-The detailed plan, gates, and acceptance criteria are in [distro/ROADMAP.md](distro/ROADMAP.md).
+The C3 and C5 designs are in PR #31: [installer/recovery](distro/C3-INSTALLER-RECOVERY.md) and [threat model](distro/C5-SECURITY-THREAT-MODEL.md). These are design documents; no installer or complete C5 control set is implemented. The detailed plan is in [distro/ROADMAP.md](distro/ROADMAP.md).
 
 ## Post-C2 execution plan
 
