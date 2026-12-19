@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import platform
 import statistics
 import subprocess
 import sys
@@ -125,6 +126,13 @@ def main() -> int:
         "scope": "first-boot-to-authenticated-user-and-clean-acpi-shutdown",
         "comparison": "same Alpine 3.25 package set, same RONIN Core APK, same C2 source, same kernel/initramfs, same GPT geometry, same QEMU/OVMF host",
         "host_runner": os.environ.get("RUNNER_NAME", "unknown"),
+        "host": {
+            "system": platform.system(),
+            "release": platform.release(),
+            "machine": platform.machine(),
+            "processor": platform.processor(),
+            "cpu_count": os.cpu_count(),
+        },
         "pair_group": PAIR_GROUP,
         "pairs": samples,
         "strict_v1_boot_gate": gate,
