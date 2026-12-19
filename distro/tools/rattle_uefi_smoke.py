@@ -256,7 +256,7 @@ def run_one_boot(
                     serial_data.extend(
                         wait_serial(serial, serial_log, rb"rattle-ronin login:\s*$", 240)
                     )
-                    if b"RATTLE_FIRSTBOOT_USERNAME" in serial_data:
+                    if boot_index > 1 and b"RATTLE_FIRSTBOOT_USERNAME" in serial_data:
                         raise RuntimeError("first-boot wizard unexpectedly repeated after completion")
                     if b"lease of " not in serial_data and b"Obtaining IP via DHCP" not in serial_data:
                         raise RuntimeError(
