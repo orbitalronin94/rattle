@@ -149,7 +149,6 @@ def build_inventory(
             boot_devs.add(dev)
 
     disks: list[dict[str, Any]] = []
-    dev_to_disk: dict[str, str] = {}
     dev_to_path: dict[str, Path] = {}
 
     if sys_block.exists():
@@ -170,13 +169,11 @@ def build_inventory(
             part["active_swap"] = part["path"] in swaps or part["name"] in swaps
             partitions.append(part)
             if part["major_minor"]:
-                dev_to_disk[part["major_minor"]] = node.name
-            dev_to_path[part["major_minor"]] = child if part["major_minor"] else child
+                dev_to_path[part["major_minor"]] = child
         disk["mountpoints"] = mountpoints_by_dev.get(disk["major_minor"] or "", [])
         disk["active_swap"] = disk["path"] in swaps or disk["name"] in swaps
         disk["partitions"] = partitions
         if disk["major_minor"]:
-            dev_to_disk[disk["major_minor"]] = node.name
             dev_to_path[disk["major_minor"]] = node
         disks.append(disk)
 
