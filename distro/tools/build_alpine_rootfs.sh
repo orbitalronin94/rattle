@@ -97,6 +97,20 @@ exec >/dev/ttyS0 2>&1
 echo "RONIN_ACPI_MODULE_DIAGNOSTICS"
 grep -E '^(button|evdev) ' /proc/modules || true
 ls -l /dev/input/event* 2>/dev/null || echo "RONIN_ACPI_INPUT_MISSING"
+echo "RONIN_INPUT_DEVICES_BEGIN"
+cat /proc/bus/input/devices 2>&1 || true
+echo "RONIN_INPUT_SYSFS_BEGIN"
+for event in /sys/class/input/event*; do
+  [ -e "$event" ] || continue
+  printf 'INPUT_EVENT=%s NAME=' "$event"
+  cat "$event/device/name" 2>/dev/null || true
+  readlink -f "$event/device" 2>/dev/null || true
+done
+echo "RONIN_ACPI_DEVICES_BEGIN"
+for device in /sys/bus/acpi/devices/*; do
+  [ -e "$device" ] || continue
+  case "$(basename "$device")" in PNP0C0C*|PNP0C0E*) echo "$device"; cat "$device/status" 2>/dev/null || true;; esac
+done
 echo "RONIN_ACPID_DIAGNOSTICS"
 ACPID_PID="$(pidof acpid 2>/dev/null || true)"
 echo "ACPID_PID=$ACPID_PID"
