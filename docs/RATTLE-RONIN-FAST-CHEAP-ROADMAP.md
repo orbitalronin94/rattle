@@ -42,6 +42,18 @@ These are repository-reported baselines, not independently benchmarked measureme
 6. **Reproducible evidence.** Compare clean and warm builds, verify cache invalidation, and preserve byte-for-byte bootstrap checks where applicable.
 7. **No silent semantic drift.** RONIN's Rust/Python parity fixtures and mathematical reference cases remain regression oracles; any discrepancy must be resolved, not normalized away.
 
+## First cache experiment (opt-in)
+
+The bootstrap currently deletes `build/stage1` through `build/stage5` before rebuilding, while `ANTT_CACHE_DIR` lives inside `build/stage1`. That makes the AnTT cache cold on every bootstrap even though AnTT's documented cache is declaration-grained and content-addressed with recorded reads/unfolds. The repository has an `antt:incremental_oracle` test that compares warm-cache results with fresh-cache results across randomized edits.
+
+This branch adds an experimental opt-in:
+
+```sh
+RATTLE_PERSIST_ANTT_CACHE=1 ./bootstrap.sh
+```
+
+It stores the cache under `build/antt-cache`; the default remains unchanged. This is intentionally opt-in until a serial warm/cold bootstrap comparison and the full `antt:incremental_oracle` gate pass. AnTT explicitly treats cache contents as trusted: never share this cache with untrusted builds or concurrent bootstraps, and use a fresh cache for ground-truth verification. No proof is skipped by this experiment; it changes only cache lifetime.
+
 ## Workstreams and order
 
 ### A. Measurement harness — first
