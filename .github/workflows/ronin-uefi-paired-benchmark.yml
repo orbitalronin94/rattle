@@ -89,7 +89,7 @@ jobs:
               test -d "$directory"
               (
                 for link in "$directory"/*; do
-                  [ -L "$link" ] && printf '%s\\n' "${link##*/}"
+                  [ -L "$link" ] && printf '%s\n' "${link##*/}"
                 done
               ) | LC_ALL=C sort > "out/$side/$level-services.txt"
             done
