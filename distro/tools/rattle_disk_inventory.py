@@ -189,6 +189,8 @@ def build_inventory(
     for swap_path in swaps:
         if swap_path.startswith("/dev/"):
             swap_name = Path(swap_path).resolve().name
+            if swap_name.startswith("zram"):
+                continue
             swap_dev = name_to_dev.get(swap_name)
             if swap_dev:
                 swap_devs.add(swap_dev)
@@ -265,6 +267,7 @@ def render_text(inventory: dict[str, Any]) -> str:
         "No target selected. No disk writes or partition operations performed.",
         f"Root backing resolved: {inventory['root_backing_resolved']}",
         f"Boot backing resolved: {inventory['boot_backing_resolved']}",
+        f"Swap backing resolved: {inventory['swap_backing_resolved']}",
     ]
     for disk in inventory["devices"]:
         size_gib = disk["size_bytes"] / (1024 ** 3)
