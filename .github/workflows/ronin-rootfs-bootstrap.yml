@@ -105,7 +105,7 @@ jobs:
             out/SHA256SUMS
             out/rootfs-files.txt
             out/ronin-core.apk
-            out/ronin-core.rsa.pub
+            out/*.rsa.pub
             out/alpine-reference-rootfs.tar.gz
             out/alpine-reference-packages.txt
             out/alpine-reference-manifest.txt
