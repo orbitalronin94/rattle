@@ -24,8 +24,14 @@ rm -rf build/stage{1..5}
 [ "$given" ] || rm -f build/rattle
 mkdir -p build/stage{1..5}
 
-# antt trusts its cache, and two builds that share one overwrite each other's modules.
-export ANTT_CACHE_DIR=$PWD/build/stage1/antt-cache
+# AnTT trusts its cache. The default stays isolated to this bootstrap's stage tree.
+# Opt in to reuse across serial bootstrap runs with RATTLE_PERSIST_ANTT_CACHE=1.
+# Never share this directory with untrusted builds or concurrent bootstraps.
+if [ "${RATTLE_PERSIST_ANTT_CACHE:-0}" = 1 ]; then
+  export ANTT_CACHE_DIR=$PWD/build/antt-cache
+else
+  export ANTT_CACHE_DIR=$PWD/build/stage1/antt-cache
+fi
 
 echo "Stage 0"
 # With a compiler given, antt has little to do, so it isn't worth optimizing fully.
