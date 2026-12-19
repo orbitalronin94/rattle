@@ -87,6 +87,26 @@ def git_value(directory: Path, *args: str) -> str | None:
     return None
 
 
+def git_status_porcelain(directory: Path) -> str | None:
+    """Return full tracked/untracked status, or None if Git inspection fails."""
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(directory), "status", "--porcelain", "--untracked-files=all"],
+            capture_output=True, text=True, timeout=10, check=False,
+        )
+        return result.stdout if result.returncode == 0 else None
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def cgroup_limit(name: str) -> str | None:
+    for path in (Path("/sys/fs/cgroup") / name, Path("/sys/fs/cgroup") / "memory" / name):
+        value = read_text(path).strip()
+        if value:
+            return value
+    return None
+
+
 def cpu_model() -> str | None:
     for line in read_text(Path("/proc/cpuinfo")).splitlines():
         if line.startswith("model name"):
@@ -286,6 +306,15 @@ def main() -> int:
         parser.error("both worktree directories must already exist")
     if baseline == candidate:
         parser.error("baseline and candidate must be different directories")
+    baseline_status_before = git_status_porcelain(baseline)
+    candidate_status_before = git_status_porcelain(candidate)
+    if baseline_status_before is None or candidate_status_before is None:
+        parser.error("could not inspect Git status for both worktrees")
+    if baseline_status_before or candidate_status_before:
+        parser.error(
+            "benchmark worktrees must be clean before measurement; "
+            "commit or remove tracked/untracked changes first"
+        )
     if args.repeats < 1 or args.timeout_seconds < 1 or args.sample_ms < 50:
         parser.error("repeats/timeout must be positive and sample-ms must be at least 50")
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
@@ -307,7 +336,20 @@ def main() -> int:
             "cpu_model": cpu_model(),
             "logical_cpus": os.cpu_count(),
             "memory_total_bytes": None,
+            "cgroup_cpu_max": cgroup_limit("cpu.max"),
+            "cgroup_memory_max": cgroup_limit("memory.max"),
         },
+        "runner": {
+            "label": os.environ.get("RONIN_BENCHMARK_RUNNER_LABEL")
+                or os.environ.get("RUNNER_NAME")
+                or platform.node(),
+            "github_actions": os.environ.get("GITHUB_ACTIONS"),
+            "runner_os": os.environ.get("RUNNER_OS"),
+            "runner_arch": os.environ.get("RUNNER_ARCH"),
+            "image_os": os.environ.get("ImageOS"),
+            "image_version": os.environ.get("ImageVersion"),
+        },
+        "worktrees_clean_at_start": True,
         "cache_state_label": args.cache_state,
         "repeats": args.repeats,
         "timeout_seconds": args.timeout_seconds,
@@ -317,12 +359,16 @@ def main() -> int:
             "directory": str(baseline),
             "git_commit": git_value(baseline, "rev-parse", "HEAD"),
             "git_branch": git_value(baseline, "branch", "--show-current"),
+            "git_status_porcelain_before": baseline_status_before,
+            "git_clean_before": not baseline_status_before,
         },
         "candidate": {
             "label": args.candidate_label,
             "directory": str(candidate),
             "git_commit": git_value(candidate, "rev-parse", "HEAD"),
             "git_branch": git_value(candidate, "branch", "--show-current"),
+            "git_status_porcelain_before": candidate_status_before,
+            "git_clean_before": not candidate_status_before,
         },
         "samples": [],
         "limitations": [
@@ -368,6 +414,15 @@ def main() -> int:
             [s for s in metadata["samples"] if s["label"] == args.candidate_label]
         ),
     }
+    baseline_status_after = git_status_porcelain(baseline)
+    candidate_status_after = git_status_porcelain(candidate)
+    metadata["baseline"]["git_status_porcelain_after"] = baseline_status_after
+    metadata["baseline"]["git_clean_after"] = baseline_status_after == ""
+    metadata["candidate"]["git_status_porcelain_after"] = candidate_status_after
+    metadata["candidate"]["git_clean_after"] = candidate_status_after == ""
+    metadata["worktrees_clean_after"] = (
+        baseline_status_after == "" and candidate_status_after == ""
+    )
     metadata["paired_comparison"] = paired_comparison(
         metadata["samples"], args.baseline_label, args.candidate_label
     )
