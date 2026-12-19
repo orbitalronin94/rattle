@@ -151,6 +151,14 @@ def run_one_boot(
                         raise RuntimeError(
                             f"initramfs did not report DHCP; serial tail={serial_data[-4000:]!r}"
                         )
+                    if b"RONIN_CORE_SMOKE_OK" not in serial_data:
+                        serial_data += wait_serial(
+                            serial, serial_log, rb"RONIN_CORE_SMOKE_OK", 60
+                        )
+                    if b"RONIN_CORE_SMOKE_FAIL" in serial_data or not re.search(rb"RONIN [0-9]", serial_data):
+                        raise RuntimeError(
+                            f"RONIN Core guest-side CLI smoke failed; serial tail={serial_data[-4000:]!r}"
+                        )
                     boot_seconds = time.monotonic() - boot_started
                     shutdown_data, shutdown_seconds = request_clean_poweroff(
                         proc, serial, serial_log, monitor_path
@@ -237,6 +245,7 @@ def main() -> int:
             "gpt_disk_boot": True,
             "rootfs_login_prompt": all(item["hostname"] for item in runs),
             "guest_hostname": all(item["hostname"] for item in runs),
+            "ronin_core_guest_runtime": all(item["ronin_core_guest_runtime"] for item in runs),
             "initramfs_dhcp": all(item["dhcp"] for item in runs),
             "clean_guest_shutdown": all(item["clean_shutdown"] for item in runs),
             "kernel_powerdown": all(item["kernel_powerdown"] for item in runs),
