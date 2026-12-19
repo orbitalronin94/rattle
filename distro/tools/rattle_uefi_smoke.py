@@ -69,7 +69,14 @@ def request_clean_poweroff(
             monitor_reply = monitor.recv(4096)
         except TimeoutError:
             monitor_reply = b""
-        if b"powerdown" not in monitor_reply.lower() and b"power down" not in monitor_reply.lower():
+        # HMP acknowledges a successful command by returning to its prompt;
+        # system_powerdown itself is silent. Unknown commands also return a
+        # prompt, so reject explicit HMP errors rather than requiring the
+        # command name in the response.
+        if b"(qemu)" not in monitor_reply.lower() or any(
+            marker in monitor_reply.lower()
+            for marker in (b"unknown command", b"error:", b"could not")
+        ):
             raise RuntimeError(
                 "QEMU monitor did not acknowledge system_powerdown; "
                 f"reply={monitor_reply[-1000:]!r}"
