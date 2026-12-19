@@ -34,15 +34,35 @@ LAUNCHER
 sed "s/__RATTLE_C2_PAYLOAD_END_TOKEN__/$DELIMITER/g" "$TMP_HEADER" > "$TMP_HEADER_FINAL"
 
 cat > "$TMP_FOOTER" <<'FOOTER'
-if ! SCRIPT_CONTENT="$(tail -c "+$PAYLOAD_OFFSET" "$0" | head -c "$PAYLOAD_LENGTH" | gzip -dc)"; then
+RUNTIME_DIR="${RATTLE_FIRSTBOOT_RUNTIME_DIR:-/run}"
+[ -d "$RUNTIME_DIR" ] && [ ! -L "$RUNTIME_DIR" ] || {
+  echo "RATTLE_FIRSTBOOT_LAUNCHER_ERROR: runtime directory is missing or unsafe" >&2
+  exit 1
+}
+[ "$(stat -c '%u' "$RUNTIME_DIR")" = "0" ] || {
+  echo "RATTLE_FIRSTBOOT_LAUNCHER_ERROR: runtime directory is not root-owned" >&2
+  exit 1
+}
+SCRIPT_PATH="$(mktemp "$RUNTIME_DIR/rattle-firstboot.XXXXXX")"
+cleanup() {
+  [ -n "${SCRIPT_PATH:-}" ] && rm -f -- "$SCRIPT_PATH"
+}
+trap cleanup EXIT HUP INT TERM
+if ! tail -c "+$PAYLOAD_OFFSET" "$0" | head -c "$PAYLOAD_LENGTH" | gzip -dc > "$SCRIPT_PATH"; then
   echo "RATTLE_FIRSTBOOT_LAUNCHER_ERROR: cannot decompress C2 payload" >&2
   exit 1
 fi
-[ -n "$SCRIPT_CONTENT" ] || {
+[ -s "$SCRIPT_PATH" ] || {
   echo "RATTLE_FIRSTBOOT_LAUNCHER_ERROR: empty C2 payload" >&2
   exit 1
 }
-exec /bin/sh -c "$SCRIPT_CONTENT"
+chmod 0600 "$SCRIPT_PATH"
+[ "$(stat -c '%u' "$SCRIPT_PATH")" = "0" ] && [ "$(stat -c '%a' "$SCRIPT_PATH")" = "600" ] || {
+  echo "RATTLE_FIRSTBOOT_LAUNCHER_ERROR: unsafe runtime payload permissions" >&2
+  exit 1
+}
+export RATTLE_FIRSTBOOT_TEMP_SCRIPT="$SCRIPT_PATH"
+exec /bin/sh "$SCRIPT_PATH"
 FOOTER
 
 HEADER_BYTES="$(wc -c < "$TMP_HEADER_FINAL" | tr -d ' ')"
