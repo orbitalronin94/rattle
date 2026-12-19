@@ -6,6 +6,8 @@
 
 Este README está organizado en dos ediciones completas: primero español y después inglés. Ambas describen el mismo alcance, estado, hitos, limitaciones y hoja de ruta. / This README is organized into two complete editions: Spanish first, then English. Both describe the same scope, status, milestones, limitations, and roadmap.
 
+**Registro completo de la jornada / Full workday record:** [docs/WORKLOG-2026-12-19.md](docs/WORKLOG-2026-12-19.md). Incluye la cronología desde el fork, PRs, pruebas, comparaciones y gates de v1. / Covers the fork timeline, PRs, tests, comparisons, and v1 gates.
+
 ---
 
 # Edición en español
@@ -123,6 +125,24 @@ El benchmark más reciente es el run [50483272269](https://github.com/orbitalron
 
 Las dos vistas de la misma muestra no dan una señal concluyente: la mediana no pareada favorece levemente a Rattle, mientras que la mediana pareada y el recuento de victorias favorecen a Alpine. Debe tratarse como resultado mixto, no como victoria de ninguno. Este test solo mide el ciclo de vida de un contenedor Docker. No mide boot UEFI, tiempo de arranque del kernel, memoria pico, throughput, seguridad ni rendimiento global.
 
+
+
+### Comparación UEFI C2 pareada contra Alpine funcionalmente equivalente
+
+Run [50517438052](https://github.com/orbitalronin94/rattle/actions/runs/50517438052), commit `78afa558b0a423e314f64ec69664e1bc8584cca2`: diez parejas alternadas en cinco grupos QEMU/TCG, imágenes GPT/UEFI con el mismo layout y hashes fijados, mismo perfil C2, RONIN Core guest smoke y 14 comprobaciones funcionales completas en ambos lados. Los cinco grupos y sus diez ciclos finalizaron; el fallo fue exclusivamente el gate estricto de rendimiento.
+
+- Rattle ganó **6/10** ciclos completos; perdió 4/10; empates 0. Por tanto, el gate que exige ganar las diez parejas falla.
+- Mediana de ciclo: Alpine **41,072 s**; Rattle **40,963 s** (ventaja aproximada del 0,27 % para Rattle).
+- Mediana de apagado: Alpine **4,463 s**; Rattle **4,059 s** (Rattle más rápido).
+- Mediana de arranque absoluta: Alpine **36,640 s**; Rattle **36,912 s** (Rattle 0,272 s más lento). La mediana de ratios pareados de arranque fue 1,0007, pero no elimina esta diferencia de medianas absolutas ni las cuatro derrotas de ciclo.
+- Gate: **FAIL**. No declarar victoria de arranque ni de v1. Evidencia limitada a QEMU TCG en GitHub Actions, no hardware físico.
+
+La PR #44 probó un launcher gzip autoextraíble que ejecuta el payload desde un fichero privado en tmpfs. La primera matriz [50522803288](https://github.com/orbitalronin94/rattle/actions/runs/50522803288) ganó 10/10 ciclos (ratios medianos pareados: boot 1,0078; apagado 1,1057; ciclo 1,0182), pero la repetición reforzada [50534566997](https://github.com/orbitalronin94/rattle/actions/runs/50534566997) solo ganó 8/10 ciclos, perdió 2, ganó 7/10 arranques y 10/10 apagados; ratios medianos: boot 1,0039; apagado 1,1000; ciclo 1,0153. Gate estricto FAIL; PR #44 se cerró sin fusionar. PR #45 instaló el script C2 directamente, igual que Alpine. Su matriz [50535611336](https://github.com/orbitalronin94/rattle/actions/runs/50535611336) ganó 7/10 ciclos, perdió 3; boot 6/10 y apagado 10/10. Ratios medianos pareados: boot 1,0053, apagado 1,0958 y ciclo 1,0181; medianas absolutas boot Alpine 37,980 s vs Rattle 38,093 s. Gate UEFI FAIL; PR #45 se cerró sin fusionar. La fiabilidad sí pasó 20/20 ciclos en [50535611375](https://github.com/orbitalronin94/rattle/actions/runs/50535611375). PR #46 añade tiempos por fase para localizar el cuello de botella antes de cambiar servicios OpenRC o kernel. Corrección retrospectiva: Rattle no tenía habilitados `killprocs`, `savecache` y `mount-ro` en el nivel OpenRC `shutdown`, aunque Alpine sí. Por ello, las victorias de apagado/ciclo de las matrices anteriores no son comparaciones funcionalmente equivalentes y quedan invalidadas como evidencia de rendimiento. PR #46 añade esos servicios y verifica los cuatro niveles OpenRC antes de medir. Ninguna prueba QEMU/TCG demuestra rendimiento en hardware físico.
+
+### Comparación de ciclo de vida de contenedores
+
+Run [50535611339](https://github.com/orbitalronin94/rattle/actions/runs/50535611339): 5/10 victorias, imagen +355 B; ratio mediano 1,0023. Repetición [50536582535](https://github.com/orbitalronin94/rattle/actions/runs/50536582535): 6/10 victorias, 4 derrotas; ratio mediano 1,0068; medianas absolutas Alpine 381,384 ms vs Rattle 378,476 ms, pero un outlier Rattle llegó a 697,302 ms. La imagen fue 941 B menor en esta repetición, pero el rootfs siguió idéntico (81.904 KiB); el tamaño de imagen varió entre ejecuciones. Gate estricto de contenedor: **FAIL** por pérdidas pareadas y rootfs no menor. Mide create/start/probe/stop de contenedor, no arranque UEFI ni kernel.
+
 ## 6. Android como objetivo de despliegue v1
 
 La idea para v1 es ofrecer, si las pruebas lo permiten, un **entorno Linux de usuario ARM64 utilizable desde Android**. No se pretende sustituir Android, instalar una ROM ni arrancar directamente en el teléfono la imagen x86-64/UEFI de escritorio.
@@ -140,13 +160,13 @@ La decisión está aplazada. Antes de anunciar soporte se probarán dispositivos
 |---|---|---|
 | C0 | Baseline reproducible de Alpine | Parcial |
 | C1 | Imagen D0, arranque y apagado fiables | Superado e integrado: 20/20 en run 50483272297 |
-| C2 | Sistema mínimo utilizable y usuario no-root | Diseño en PR #26; implementación desbloqueada |
-| C3 | Instalador y recuperación | Pendiente |
+| C2 | Sistema mínimo utilizable y usuario no-root | Implementado en PR #30; validación C2 20/20; integración en main pendiente |
+| C3 | Instalador y recuperación | Parcial: inventario 7/7, preflight 13/13, imagen file-backed 4/4 boots; sin escritura física ni rescate |
 | C4 | Actualizaciones seguras y rollback | Pendiente |
-| C5 | Seguridad y cadena de suministro | Pendiente |
+| C5 | Seguridad y cadena de suministro | Parcial: SBOM 10/10 y escaneo 11/11; firma de releases y política CVE pendientes |
 | C6 | Integración Rattle + AnTT | Pendiente |
 | C7 | RONIN Core como herramienta de la distro | Runtime, APK y smoke guest; suite funcional ampliada pendiente |
-| C8 | Torneo de rendimiento | Pendiente |
+| C8 | Torneo de rendimiento | PR #44/#45 no comparables: faltaban servicios OpenRC de apagado; PR #46 corrige equivalencia y mide fases |
 | C9 | Pruebas en hardware real | Pendiente |
 | C10 | Beta pública | Pendiente |
 | C11 | Rattle Ronin 1.0 mantenible | Pendiente |
@@ -156,13 +176,13 @@ El plan detallado, los gates y los criterios de aceptación están en [distro/RO
 
 ## Plan de ejecución posterior a C1
 
-Después de cerrar C1, el orden propuesto es: C2 primer usuario y sistema mínimo; C5 seguridad y cadena de suministro como trabajo transversal; C3 instalación y recuperación; C4 actualizaciones firmadas y rollback; C6 integración Rattle/AnTT; C7 ampliación funcional de RONIN Core; C8 benchmarks de perfiles equivalentes; C9 hardware real; C10 beta pública; C11 mantenimiento 1.0. Los diseños y auditorías pueden prepararse en paralelo, pero la implementación del rootfs C2 espera a C1, el instalador espera a C2 y las actualizaciones esperan a que instalación/estado y firma estén definidos. Android ARM64 sigue siendo una línea opcional separada. Los gates y entregables detallados están en [distro/ROADMAP.md](distro/ROADMAP.md).
+El trabajo ha avanzado más allá de C1: C2 ya está implementado y validado 20/20 en la PR #30, aunque aún no está integrado en main. C3 dispone de inventario read-only, preflight dry-run e imagen file-backed probada; falta completar el instalador seguro, recuperación y pruebas antes de habilitar cualquier escritura física. C5 avanza en paralelo con SBOM y escaneo del rootfs. Después: C4 actualizaciones firmadas/rollback; C6 integración Rattle/AnTT; C7 ampliación funcional de RONIN Core; C8 torneo A/B con perfiles equivalentes; C9 hardware real; C10 beta; C11 mantenimiento 1.0. Android ARM64 sigue separado y sin decidir entre Termux/proot y chroot con root. Los gates y entregables detallados están en [distro/ROADMAP.md](distro/ROADMAP.md).
 
 ## 8. Lo que todavía no existe
 
 - No hay ISO de producción ni instalador.
-- No hay flujo de primer usuario ni login no-root implementado.
-- No hay sistema de actualización, rollback o recuperación validado.
+- El flujo C2 está implementado y validado 20/20 en PR #30, pero aún no está integrado en main.
+- No hay actualización/rollback validado ni modo de escritura en discos físicos o rescate completo.
 - No hay soporte Android v1 implementado.
 - No hay compatibilidad universal con hardware.
 - No se ha demostrado una ventaja global de rendimiento frente a Alpine.
@@ -305,6 +325,24 @@ The latest benchmark is run [50483272269](https://github.com/orbitalronin94/ratt
 
 The two views of the same sample are not conclusive: the unpaired median slightly favours Rattle, while the paired median and win count favour Alpine. Treat this as a mixed result, not a win for either system. This test measures only Docker container lifecycle. It does not measure UEFI boot, kernel boot time, peak memory, throughput, security, or overall performance.
 
+
+
+### Paired C2 UEFI comparison against functionally equivalent Alpine
+
+Run [50517438052](https://github.com/orbitalronin94/rattle/actions/runs/50517438052), commit `78afa558b0a423e314f64ec69664e1bc8584cca2`: ten alternating pairs across five QEMU/TCG groups, GPT/UEFI images with identical layout and pinned hashes, the same C2 profile, guest-side RONIN Core smoke, and all 14 functional checks passing on both sides. All five groups and ten cycles completed; only the strict performance gate failed.
+
+- Rattle won **6/10** full cycles; lost 4/10; ties 0. The gate requiring ten wins therefore fails.
+- Median full cycle: Alpine **41.072 s**; Rattle **40.963 s** (about a 0.27% Rattle advantage).
+- Median shutdown: Alpine **4.463 s**; Rattle **4.059 s** (Rattle faster).
+- Absolute median boot: Alpine **36.640 s**; Rattle **36.912 s** (Rattle 0.272 s slower). The median paired boot ratio was 1.0007, but that does not erase the slower absolute median or four full-cycle losses.
+- Gate: **FAIL**. Do not claim a boot or v1 win. Evidence is limited to QEMU TCG on GitHub Actions, not physical hardware.
+
+PR #44 tested a gzip self-extracting launcher that executes its payload from a private tmpfs file. The first matrix [50522803288](https://github.com/orbitalronin94/rattle/actions/runs/50522803288) won 10/10 cycles (median paired ratios: boot 1.0078; shutdown 1.1057; cycle 1.0182), but the hardened repeat [50534566997](https://github.com/orbitalronin94/rattle/actions/runs/50534566997) won only 8/10 cycles, lost 2, won 7/10 boots and 10/10 shutdowns; median ratios: boot 1.0039; shutdown 1.1000; cycle 1.0153. Strict gate FAIL; PR #44 was closed without merging. PR #45 installed the C2 script directly, matching Alpine. Its matrix [50535611336](https://github.com/orbitalronin94/rattle/actions/runs/50535611336) won 7/10 cycles and lost 3; boot won 6/10 and shutdown 10/10. Median paired ratios: boot 1.0053, shutdown 1.0958, cycle 1.0181; absolute median boot Alpine 37.980 s vs Rattle 38.093 s. UEFI gate FAIL; PR #45 was closed without merging. Reliability did pass 20/20 cycles in [50535611375](https://github.com/orbitalronin94/rattle/actions/runs/50535611375). PR #46 adds per-stage timings to locate the bottleneck before changing OpenRC services or kernel settings. Retrospective correction: Rattle had not enabled `killprocs`, `savecache`, and `mount-ro` in the OpenRC `shutdown` runlevel, while Alpine had. Therefore earlier shutdown/full-cycle wins were not functionally equivalent comparisons and are invalid as performance evidence. PR #46 adds those services and verifies all four OpenRC runlevels before measuring. None of these QEMU/TCG tests proves physical-hardware performance.
+
+### Container lifecycle comparison
+
+Run [50535611339](https://github.com/orbitalronin94/rattle/actions/runs/50535611339): 5/10 wins, image +355 B; median ratio 1.0023. Repeat [50536582535](https://github.com/orbitalronin94/rattle/actions/runs/50536582535): 6/10 wins, 4 losses; median ratio 1.0068; absolute medians Alpine 381.384 ms vs Rattle 378.476 ms, but one Rattle outlier reached 697.302 ms. The image was 941 B smaller in this repeat, but rootfs remained identical (81,904 KiB); image size varied between runs. Strict container gate: **FAIL** due paired losses and no smaller rootfs. This measures container create/start/probe/stop, not UEFI or kernel boot.
+
 ## 6. Android as a v1 deployment target
 
 The v1 idea is to provide, if testing supports it, a **usable ARM64 Linux user-space environment from Android**. The project does not aim to replace Android, install an Android ROM, or directly boot the desktop x86-64/UEFI image on a phone.
@@ -322,13 +360,13 @@ The decision is deferred. Before announcing support, real ARM64 devices will be 
 |---|---|---|
 | C0 | Reproducible Alpine baseline | Partial |
 | C1 | D0 image, reliable boot and shutdown | Passed and merged: 20/20 in run 50483272297 |
-| C2 | Usable minimal system and non-root user | Design in PR #26; implementation unblocked |
-| C3 | Installer and recovery | Pending |
+| C2 | Usable minimal system and non-root user | Implemented in PR #30; C2 validation 20/20; main integration pending |
+| C3 | Installer and recovery | Partial: inventory 7/7, preflight 13/13, file-backed image 4/4 boots; no physical writes or rescue yet |
 | C4 | Safe updates and rollback | Pending |
-| C5 | Security and supply chain | Pending |
+| C5 | Security and supply chain | Partial: SBOM 10/10 and secret scan 11/11; release signing and CVE policy pending |
 | C6 | Rattle + AnTT integration | Pending |
 | C7 | RONIN Core as a distribution tool | Runtime, APK, and guest smoke test; expanded functional suite pending |
-| C8 | Performance tournament | Pending |
+| C8 | Performance tournament | PR #44/#45 not comparable: Alpine shutdown services were missing in Rattle; PR #46 fixes equivalence and measures boot stages |
 | C9 | Real hardware testing | Pending |
 | C10 | Public beta | Pending |
 | C11 | Maintainable Rattle Ronin 1.0 | Pending |
@@ -338,19 +376,19 @@ The detailed plan, gates, and acceptance criteria are in [distro/ROADMAP.md](dis
 
 ## Plan de ejecución posterior a C1 / Post-C1 execution plan
 
-**ES —** Después de cerrar C1, el orden propuesto es: C2 primer usuario y sistema mínimo; C5 seguridad y cadena de suministro como trabajo transversal; C3 instalación y recuperación; C4 actualizaciones firmadas y rollback; C6 integración Rattle/AnTT; C7 ampliación funcional de RONIN Core; C8 benchmarks de perfiles equivalentes; C9 hardware real; C10 beta pública; C11 mantenimiento 1.0. Los diseños y auditorías pueden prepararse en paralelo, pero la implementación del rootfs C2 espera a C1, el instalador espera a C2 y las actualizaciones esperan a que instalación/estado y firma estén definidos. Android ARM64 sigue siendo una línea opcional separada. Los gates y entregables detallados están en [distro/ROADMAP.md](distro/ROADMAP.md).
+**ES —** El trabajo ha avanzado más allá de C1: C2 ya está implementado y validado 20/20 en la PR #30, aunque aún no está integrado en main. C3 dispone de inventario read-only, preflight dry-run e imagen file-backed probada; falta completar el instalador seguro, recuperación y pruebas antes de habilitar cualquier escritura física. C5 avanza en paralelo con SBOM y escaneo del rootfs. Después: C4 actualizaciones firmadas/rollback; C6 integración Rattle/AnTT; C7 ampliación funcional de RONIN Core; C8 torneo A/B con perfiles equivalentes; C9 hardware real; C10 beta; C11 mantenimiento 1.0. Android ARM64 sigue separado y sin decidir entre Termux/proot y chroot con root. Los gates y entregables detallados están en [distro/ROADMAP.md](distro/ROADMAP.md).
 
-**EN —** After C1 closes, the proposed order is: C2 first user and minimal system; C5 security and supply chain as cross-cutting work; C3 installation and recovery; C4 signed updates and rollback; C6 Rattle/AnTT integration; C7 expanded RONIN Core functionality; C8 benchmarks on equivalent profiles; C9 real hardware; C10 public beta; C11 1.0 maintenance. Designs and audits can be prepared in parallel, but C2 rootfs implementation waits for C1, the installer waits for C2, and updates wait until installation/state and signing are defined. Android ARM64 remains a separate optional track. Detailed gates and deliverables are in [distro/ROADMAP.md](distro/ROADMAP.md).
+**EN —** Work has advanced beyond C1: C2 is implemented and validated 20/20 in PR #30, although it is not yet integrated into main. C3 has read-only inventory, a dry-run preflight, and a tested file-backed image; the safe installer, recovery, and validation must be completed before enabling any physical-disk writes. C5 proceeds in parallel with the SBOM and rootfs secret scan. Next: C4 signed updates/rollback; C6 Rattle/AnTT integration; C7 expanded RONIN Core functionality; C8 paired A/B tournament on equivalent profiles; C9 real hardware; C10 beta; C11 1.0 maintenance. Android ARM64 remains separate, with Termux/proot versus rooted chroot undecided. Detailed gates and deliverables are in [distro/ROADMAP.md](distro/ROADMAP.md).
 
 ## Post-C1 execution plan
 
-After C1 closes, the proposed order is: C2 first user and minimal system; C5 security and supply chain as cross-cutting work; C3 installation and recovery; C4 signed updates and rollback; C6 Rattle/AnTT integration; C7 expanded RONIN Core functionality; C8 benchmarks on equivalent profiles; C9 real hardware; C10 public beta; C11 1.0 maintenance. Designs and audits can be prepared in parallel, but C2 rootfs implementation waits for C1, the installer waits for C2, and updates wait until installation/state and signing are defined. Android ARM64 remains a separate optional track. Detailed gates and deliverables are in [distro/ROADMAP.md](distro/ROADMAP.md).
+Work has advanced beyond C1: C2 is implemented and validated 20/20 in PR #30, although it is not yet integrated into main. C3 has read-only inventory, a dry-run preflight, and a tested file-backed image; the safe installer, recovery, and validation must be completed before enabling any physical-disk writes. C5 proceeds in parallel with the SBOM and rootfs secret scan. Next: C4 signed updates/rollback; C6 Rattle/AnTT integration; C7 expanded RONIN Core functionality; C8 paired A/B tournament on equivalent profiles; C9 real hardware; C10 beta; C11 1.0 maintenance. Android ARM64 remains separate, with Termux/proot versus rooted chroot undecided. Detailed gates and deliverables are in [distro/ROADMAP.md](distro/ROADMAP.md).
 
 ## 8. What does not exist yet
 
 - No production ISO or installer.
-- No implemented first-user flow or non-root login.
-- No validated update, rollback, or recovery system.
+- C2 first-user and non-root login flow is implemented and validated 20/20 in PR #30, but is not yet merged into main.
+- No validated update/rollback, physical-disk write mode, or complete rescue system.
 - No implemented Android v1 support.
 - No universal hardware compatibility.
 - No demonstrated overall performance advantage over Alpine.

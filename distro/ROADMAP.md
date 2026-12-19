@@ -91,7 +91,7 @@ Nunca se mezclarán resultados de A y B. / Results from A and B must never be mi
 
 **Aceptación / Acceptance:** login no-root, elevación autenticada, reinicio persistente y pruebas de interrupción/manipulación del marcador. / Non-root login, authenticated elevation, persistence across reboot, and interrupted-setup/marker-tampering tests.
 
-**Estado / Status: PENDIENTE / PENDING.** El diseño de primer arranque está documentado en PR #26; no se implementa hasta cerrar C1. / First-boot design is documented in PR #26; implementation waits for C1.
+**Estado / Status: IMPLEMENTADO EN PR #30; VALIDADO 20/20 / IMPLEMENTED IN PR #30; VALIDATED 20/20.** El run [50486092003](https://github.com/orbitalronin94/rattle/actions/runs/50486092003) completó 20/20 ciclos: cinco primeros arranques crearon usuarios y los 15 siguientes verificaron persistencia y que el asistente no reapareciera; todos comprobaron login no-root, doas autenticado, contraseña no registrada, DHCP, RONIN Core y apagado limpio. La integración sigue en una PR abierta, no debe describirse como ya fusionada en main. / Run [50486092003](https://github.com/orbitalronin94/rattle/actions/runs/50486092003) completed 20/20 cycles: five first boots created users and the next 15 verified persistence and that the wizard did not reappear; every cycle checked non-root login, authenticated doas, no password logging, DHCP, RONIN Core, and clean shutdown. Integration remains in an open PR and must not be described as merged into main.
 
 ### C3 — Instalador y recuperación / Installer and recovery
 
@@ -101,7 +101,7 @@ Nunca se mezclarán resultados de A y B. / Results from A and B must never be mi
 
 **Aceptación / Acceptance:** instalación limpia y recuperación demostradas en VM y hardware de prueba; sin tocar discos no seleccionados. / Clean installation and recovery demonstrated in a VM and test hardware; no unselected disk may be modified.
 
-**Estado / Status: PENDIENTE / PENDING.**
+**Estado / Status: PARCIAL / PARTIAL.** PR #31 define el diseño de instalación/recuperación; PR #32 aporta inventario read-only (7/7 tests); PR #33 añade preflight dry-run (13/13 tests) que rechaza discos de root/boot, montados o sin identidad estable; PR #36 genera una imagen raw file-backed de 4 GiB y valida 4/4 arranques OVMF/QEMU con C2. No hay modo apply que escriba discos físicos, instalador interactivo completo, rescate independiente ni backup/restore. / PR #31 defines installer/recovery design; PR #32 adds read-only inventory (7/7 tests); PR #33 adds a dry-run preflight (13/13 tests) rejecting root/boot, mounted, or unstable-identity disks; PR #36 builds a 4 GiB file-backed raw image and validates 4/4 OVMF/QEMU boots with C2. There is no apply mode writing physical disks, complete interactive installer, independent rescue, or backup/restore.
 
 ### C4 — Actualizaciones seguras y rollback / Safe updates and rollback
 
@@ -121,7 +121,7 @@ Nunca se mezclarán resultados de A y B. / Results from A and B must never be mi
 
 **Aceptación / Acceptance:** artefactos verificables, secretos fuera del rootfs, política de actualización de seguridad y excepciones documentadas. / Verifiable artifacts, secrets excluded from rootfs, security-update policy, and documented exceptions.
 
-**Estado / Status: PENDIENTE / PENDING.** Existen checksums y firma efímera del APK en CI; todavía no equivalen a una cadena de suministro de release. / CI produces checksums and an ephemeral APK signature; this is not yet a release-grade supply chain.
+**Estado / Status: PARCIAL / PARTIAL.** PR #34 genera SBOM SPDX 2.3 desde los paquetes instalados (10/10 tests; 44 paquetes y relaciones verificadas). PR #35 escanea el tar real del rootfs (11/11 tests; 1.307 ficheros regulares, cero coincidencias con los patrones configurados, root bloqueado). Siguen pendientes firma de releases, procedencia verificable de builds, política CVE y hardening integral. / PR #34 generates an SPDX 2.3 SBOM from installed packages (10/10 tests; 44 packages and verified relationships). PR #35 scans the actual rootfs tar (11/11 tests; 1,307 regular files, zero matches for configured patterns, root locked). Release signing, verifiable build provenance, CVE policy, and comprehensive hardening remain pending.
 
 ### C6 — Integración Rattle + AnTT / Rattle + AnTT integration
 
@@ -151,7 +151,8 @@ Nunca se mezclarán resultados de A y B. / Results from A and B must never be mi
 
 **Aceptación / Acceptance:** mejoras repetibles en al menos tres workloads de alto valor, sin regresiones en puertas de calidad; publicar también pérdidas. / Repeatable improvements on at least three high-value workloads, with no quality-gate regressions; publish losses too.
 
-**Estado / Status: PENDIENTE / PENDING.** El benchmark Docker más reciente es diagnóstico limitado, no una victoria de rendimiento. Run [50483272269](https://github.com/orbitalronin94/rattle/actions/runs/50483272269): diez parejas; mediana independiente Alpine 164,615 ms y Rattle 162,715 ms, pero razón pareada mediana 0,9558; Rattle ganó 4 parejas y Alpine 6. La mediana simple favorece levemente a Rattle, mientras que la comparación pareada favorece a Alpine: resultado mixto, sin ganador concluyente. Imágenes no equivalentes (16 vs 43 paquetes; 8.888 vs 81.864 KiB de rootfs). / The latest Docker benchmark is limited diagnostic evidence, not a performance win. Run [50483272269](https://github.com/orbitalronin94/rattle/actions/runs/50483272269): ten pairs; independent Alpine median 164.615 ms and Rattle 162.715 ms, but paired median ratio 0.9558; Rattle won 4 pairs and Alpine 6. The simple median slightly favours Rattle, while the paired comparison favours Alpine: mixed result, with no conclusive winner. Images are not equivalent (16 vs 43 packages; 8,888 vs 81,864 KiB rootfs).
+**Estado / Status: EN CURSO; EQUIVALENCIA CORREGIDA EN PR #46 / IN PROGRESS; EQUIVALENCE FIX IN PR #46.** Auditoría: Rattle omitía `killprocs`, `savecache` y `mount-ro` en OpenRC shutdown mientras Alpine sí los ejecutaba. Las antiguas victorias de apagado/ciclo de PR #44/#45 no son comparables y quedan invalidadas como evidencia de rendimiento. PR #46 habilita los tres servicios en Rattle, los registra en manifiestos, exige igualdad exacta de enlaces sysinit/boot/default/shutdown en UEFI y añade los mismos campos al probe/tests de rootfs. También registra tiempos por fase. Nueva matriz pendiente con ambos perfiles realmente equivalentes. / Audit: Rattle omitted `killprocs`, `savecache`, and `mount-ro` from OpenRC shutdown while Alpine ran them. Earlier PR #44/#45 shutdown/cycle wins are not comparable and are invalid as performance evidence. PR #46 enables all three in Rattle, records them in manifests, requires exact sysinit/boot/default/shutdown symlink equality in UEFI, adds the same fields to rootfs probe/tests, and records per-stage timings. New matrix pending with genuinely equivalent profiles.
+
 
 ### C9 — Compatibilidad y hardware real / Real hardware and compatibility
 
@@ -315,8 +316,8 @@ C5 comienza como trabajo transversal desde ahora: no se pospone hasta el final. 
 | Rootfs Alpine 3.25 / Alpine rootfs | Build CI pasa / CI build passes |
 | Disco GPT/UEFI / GPT/UEFI disk | Build CI pasa; guest boot previously demonstrated / CI build passes; guest boot previously demonstrated |
 | C1 20 ciclos ACPI / C1 20 ACPI cycles | 20/20 completos; CI SUCCESS / 20/20 complete; CI SUCCESS |
-| C2 primer usuario / First user | Diseño en PR #26; implementación desbloqueada tras integrar C1 / Design in PR #26; implementation unblocked after C1 integration |
+| C2 primer usuario / First user | Implementado y validado 20/20 en PR #30; integración en main pendiente / Implemented and validated 20/20 in PR #30; main integration pending |
 | Android v1 | Objetivo opcional; Termux/proot vs rooted chroot sin decidir / Optional target; Termux/proot vs rooted chroot undecided |
 | C0/C8 benchmarks | Container baseline only; feature-equivalent and UEFI pair tests still needed / Solo baseline de contenedor; faltan comparación equivalente y boot UEFI pareado |
 
-**Siguiente acción ejecutable / Next executable action:** C1 ha superado su gate y PR #24 está integrada. Revisar la especificación C2 y comenzar su implementación en una rama aislada. / C1 has passed its gate and PR #24 is merged. Review the C2 specification and begin implementation on an isolated branch.
+**Siguiente acción ejecutable / Next executable action:** validar PR #46: confirmar igualdad de los cuatro niveles OpenRC, pasar los tests de equivalencia rootfs y completar diez parejas UEFI con tiempos por fase. Después optimizar solo la fase que realmente pierda, manteniendo el gate estricto. / Validate PR #46: confirm all four OpenRC runlevels match, pass rootfs equivalence tests, and complete ten paired UEFI samples with phase timings. Then optimize only the phase that actually loses, keeping the strict gate.
