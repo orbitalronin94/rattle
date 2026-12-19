@@ -185,8 +185,10 @@ def provision_firstboot_user(serial: socket.socket, serial_log) -> bytes:
     data.extend(wait_serial(serial, serial_log, rb"RATTLE_FIRSTBOOT_USERNAME:\s*$", 180))
     serial.sendall((C2_TEST_USERNAME + "\n").encode())
     data.extend(wait_serial(serial, serial_log, rb"New password:\s*$", 45))
+    time.sleep(1.0)
     serial.sendall(C2_TEST_PASSWORD + b"\n")
     data.extend(wait_serial(serial, serial_log, rb"Retype (?:new )?password:\s*$", 45))
+    time.sleep(1.0)
     serial.sendall(C2_TEST_PASSWORD + b"\n")
     data.extend(wait_serial(serial, serial_log, rb"RATTLE_FIRSTBOOT_COMPLETE", 90))
     return bytes(data)
@@ -198,7 +200,7 @@ def verify_non_root_and_doas(serial: socket.socket, serial_log) -> bytes:
     serial.sendall((C2_TEST_USERNAME + "\n").encode())
     data.extend(wait_serial(serial, serial_log, rb"[Pp]assword:\s*$", 45))
     # Let BusyBox login finish switching the tty to no-echo mode after its prompt.
-    time.sleep(0.5)
+    time.sleep(1.0)
     serial.sendall(C2_TEST_PASSWORD + b"\n")
     data.extend(wait_serial(serial, serial_log, rb"[$#] ?\r?$", 45))
     serial.sendall(
@@ -206,6 +208,7 @@ def verify_non_root_and_doas(serial: socket.socket, serial_log) -> bytes:
         b"doas sh -c 'id -u; echo RONIN_C2_DOAS_OK'\n"
     )
     data.extend(wait_serial(serial, serial_log, rb"[Pp]assword:\s*$", 45))
+    time.sleep(0.5)
     serial.sendall(C2_TEST_PASSWORD + b"\n")
     data.extend(wait_serial(serial, serial_log, rb"RONIN_C2_DOAS_OK", 45))
     if not re.search(rb"RONIN_C2_UID=[1-9][0-9]*", bytes(data)):
