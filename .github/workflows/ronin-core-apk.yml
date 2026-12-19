@@ -32,6 +32,8 @@ jobs:
         working-directory: distro/packages/ronin-core
         run: |
           abuild-keygen -a -n
+          # Trust the ephemeral signing key while building the local APK index.
+          install -Dm644 "$HOME"/.config/abuild/*.rsa.pub /etc/apk/keys/ronin-core-ci.rsa.pub
           abuild -F -r
           apk_file="$(find "$HOME/packages" -name 'ronin-core-*.apk' -type f | head -n 1)"
           test -n "$apk_file"
