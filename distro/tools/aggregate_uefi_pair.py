@@ -59,6 +59,29 @@ def summarize(group_reports: list[dict]) -> dict:
         raise ValueError("Rattle disk image changed between pairs")
 
     gate = strict_boot_gate(samples)
+    phase_keys = set(samples[0].get("alpine_phase_timings") or {})
+    if not phase_keys:
+        raise ValueError("paired samples are missing phase timings")
+    for sample in samples:
+        alpine_phases = sample.get("alpine_phase_timings") or {}
+        rattle_phases = sample.get("rattle_phase_timings") or {}
+        ratios = sample.get("phase_speedups") or {}
+        if set(alpine_phases) != phase_keys or set(rattle_phases) != phase_keys or set(ratios) != phase_keys:
+            raise ValueError(f"pair {sample['pair']} has incomplete phase timing keys")
+        if any(float(alpine_phases[key]) <= 0 or float(rattle_phases[key]) <= 0 for key in phase_keys):
+            raise ValueError(f"pair {sample['pair']} has non-positive phase timing")
+    phase_summary = {}
+    for key in sorted(phase_keys):
+        alpine_values = [float(sample["alpine_phase_timings"][key]) for sample in samples]
+        rattle_values = [float(sample["rattle_phase_timings"][key]) for sample in samples]
+        ratios = [float(sample["phase_speedups"][key]) for sample in samples]
+        phase_summary[key] = {
+            "alpine_median": round(statistics.median(alpine_values), 3),
+            "rattle_median": round(statistics.median(rattle_values), 3),
+            "rattle_speedup_median": round(statistics.median(ratios), 4),
+            "rattle_wins": sum(value > 1.0 for value in ratios),
+            "rattle_losses": sum(value < 1.0 for value in ratios),
+        }
     alpine_boot = [float(item["alpine_boot_seconds"]) for item in samples]
     rattle_boot = [float(item["rattle_boot_seconds"]) for item in samples]
     alpine_shutdown = [float(item["alpine_shutdown_seconds"]) for item in samples]
@@ -79,6 +102,7 @@ def summarize(group_reports: list[dict]) -> dict:
             str(group_id): groups[group_id].get("host_runner", "unknown")
             for group_id in sorted(groups)
         },
+        "phase_timings_seconds": phase_summary,
         "timings_seconds": {
             "alpine_boot_median": round(statistics.median(alpine_boot), 3),
             "rattle_boot_median": round(statistics.median(rattle_boot), 3),
