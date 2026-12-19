@@ -198,7 +198,7 @@ def verify_non_root_and_doas(serial: socket.socket, serial_log) -> bytes:
     serial.sendall((C2_TEST_USERNAME + "\n").encode())
     data.extend(wait_serial(serial, serial_log, rb"[Pp]assword:\s*$", 45))
     serial.sendall(C2_TEST_PASSWORD + b"\n")
-    data.extend(wait_serial(serial, serial_log, rb"[$#] ?\\r?$", 45))
+    data.extend(wait_serial(serial, serial_log, rb"[$#] ?\r?$", 45))
     serial.sendall(
         b"printf 'RONIN_C2_UID='; id -u; "
         b"doas sh -c 'id -u; echo RONIN_C2_DOAS_OK'\n"
