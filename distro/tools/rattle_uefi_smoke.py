@@ -55,38 +55,46 @@ def request_clean_poweroff(
     serial: socket.socket,
     serial_log,
     monitor_path: Path,
+    qemu_log,
     timeout: int = 60,
 ) -> tuple[bytes, float]:
     monitor = connect_unix(monitor_path, proc, timeout=10)
     with monitor:
-        monitor.settimeout(2)
-        try:
-            monitor.recv(4096)
-        except TimeoutError:
-            pass
-        monitor.sendall(b"system_powerdown\n")
-        monitor_reply = bytearray()
-        monitor_deadline = time.monotonic() + 2
-        # Read through the HMP response until its prompt arrives. A single
-        # recv() is not guaranteed to return the complete prompt.
-        while b"(qemu)" not in monitor_reply.lower() and time.monotonic() < monitor_deadline:
+        monitor.settimeout(1)
+        greeting = bytearray()
+        # Drain the initial HMP greeting/prompt before issuing the command.
+        while True:
             try:
                 chunk = monitor.recv(4096)
             except TimeoutError:
                 break
             if not chunk:
                 break
+            greeting.extend(chunk)
+        qemu_log.write(b"\n[RONIN_HMP_GREETING] " + bytes(greeting) + b"\n")
+        qemu_log.flush()
+        monitor.sendall(b"system_powerdown\n")
+        monitor_reply = bytearray()
+        monitor_deadline = time.monotonic() + 3
+        # Read through the HMP response until its prompt arrives. A single
+        # recv() is not guaranteed to return the complete prompt.
+        while b"(qemu)" not in monitor_reply.lower() and time.monotonic() < monitor_deadline:
+            try:
+                chunk = monitor.recv(4096)
+            except TimeoutError:
+                continue
+            if not chunk:
+                break
             monitor_reply.extend(chunk)
-        # HMP acknowledges a successful command by returning to its prompt;
-        # system_powerdown itself is silent. Unknown commands also return a
-        # prompt, so reject explicit HMP errors rather than requiring the
-        # command name in the response.
+        qemu_log.write(b"[RONIN_HMP_SYSTEM_POWERDOWN_REPLY] " + bytes(monitor_reply) + b"\n")
+        qemu_log.flush()
         if b"(qemu)" not in monitor_reply.lower() or any(
             marker in monitor_reply.lower()
             for marker in (b"unknown command", b"error:", b"could not")
         ):
             raise RuntimeError(
                 "QEMU monitor did not acknowledge system_powerdown; "
+                f"greeting={bytes(greeting)[-1000:]!r}; "
                 f"reply={monitor_reply[-1000:]!r}"
             )
 
