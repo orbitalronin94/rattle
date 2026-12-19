@@ -42,7 +42,7 @@ printf '%s\n' \
 
 apk --root "$ROOTFS_DIR" --initdb --arch "$ARCH" \
   --keys-dir /etc/apk/keys --repositories-file "$OUT_DIR/repositories" \
-  add alpine-base openrc linux-virt acpid
+  add alpine-base openrc linux-virt acpid acpid-openrc
 
 # Build the in-tree RONIN Core APK with an ephemeral CI signing key, trust its
 # public half inside the target rootfs, and install the signed local package.
@@ -165,6 +165,7 @@ for service in bootmisc syslog crond acpid; do
 done
 test -x "$ROOTFS_DIR/etc/init.d/modules"
 test -x "$ROOTFS_DIR/etc/init.d/acpid"
+apk --root "$ROOTFS_DIR" info -e acpid-openrc >/dev/null
 grep -qx 'button' "$ROOTFS_DIR/etc/modules"
 grep -qx 'evdev' "$ROOTFS_DIR/etc/modules"
 # Alpine 3.25 ships acpid2: event regex rules live in /etc/acpi/events,
