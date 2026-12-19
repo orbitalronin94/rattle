@@ -34,7 +34,12 @@ if [ -x /usr/sbin/rattle-firstboot-console ] && grep -q 'rattle-firstboot-consol
   printf 'c2_source_sha256='
   if [ -f /usr/lib/rattle/firstboot-console.sh.gz ]; then
     gzip -dc /usr/lib/rattle/firstboot-console.sh.gz | sha256sum | cut -d ' ' -f1
-  elif grep -q '^# BEGIN_RATTLE_FIRSTBOOT_PAYLOADelse
+  elif grep -q '^# BEGIN_RATTLE_FIRSTBOOT_PAYLOAD$' /usr/sbin/rattle-firstboot-console; then
+    awk '/^# BEGIN_RATTLE_FIRSTBOOT_PAYLOAD$/ { payload=1; next } /^# END_RATTLE_FIRSTBOOT_PAYLOAD$/ { payload=0; next } payload { print }' /usr/sbin/rattle-firstboot-console | base64 -d | gzip -dc | sha256sum | cut -d ' ' -f1
+  else
+    sha256sum /usr/sbin/rattle-firstboot-console | cut -d ' ' -f1
+  fi
+else
   echo c2_firstboot=absent
   echo c2_source_sha256=absent
 fi
