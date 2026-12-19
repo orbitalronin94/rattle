@@ -47,7 +47,7 @@ apk --root "$ROOTFS_DIR" --initdb --arch "$ARCH" \
 # Build the in-tree RONIN Core APK with an ephemeral CI signing key, trust its
 # public half inside the target rootfs, and install the signed local package.
 abuild-keygen -a -n
-PUBKEY="$(find "$HOME/.abuild" -maxdepth 1 -name '*.rsa.pub' -type f -print -quit)"
+PUBKEY="$(find "$HOME/.config/abuild" -maxdepth 1 -name '*.rsa.pub' -type f -print -quit)"
 [ -n "$PUBKEY" ] && [ -f "$PUBKEY" ] || { echo "abuild did not create a public key" >&2; exit 2; }
 mkdir -p "$ROOTFS_DIR/etc/apk/keys"
 install -m 0644 "$PUBKEY" "$ROOTFS_DIR/etc/apk/keys/$(basename "$PUBKEY")"
