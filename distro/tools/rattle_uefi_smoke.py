@@ -29,7 +29,14 @@ def wait_serial(sock: socket.socket, log, pattern: bytes, timeout: int) -> bytes
         log.write(chunk)
         log.flush()
         data.extend(chunk)
+        # A raw QEMU serial console has no terminal emulator. BusyBox ash may
+        # issue a VT100 cursor-position query after drawing its prompt; answer
+        # Device Status Report so readline can proceed instead of hanging.
+        if b"\\x1b[6n" in data and not getattr(wait_serial, "_dsr_answered", False):
+            sock.sendall(b"\\x1b[1;1R")
+            wait_serial._dsr_answered = True
         if re.search(pattern, bytes(data), re.MULTILINE):
+            wait_serial._dsr_answered = False
             return bytes(data)
     raise TimeoutError(
         f"serial pattern not seen within {timeout}s: {pattern!r}; "
