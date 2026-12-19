@@ -18,7 +18,11 @@ def main() -> int:
     smoke = Path(__file__).with_name("rattle_uefi_smoke.py").resolve()
     if not image.is_file():
         raise SystemExit(f"disk image not found: {image}")
-    digest = hashlib.sha256(image.read_bytes()).hexdigest()
+    hasher = hashlib.sha256()
+    with image.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(8 * 1024 * 1024), b""):
+            hasher.update(chunk)
+    digest = hasher.hexdigest()
     output_dir = Path(os.environ.get("RONIN_EVIDENCE_DIR", "artifacts/ronin-repeated-boots"))
     output_dir.mkdir(parents=True, exist_ok=True)
 
