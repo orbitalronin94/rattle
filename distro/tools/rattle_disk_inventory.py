@@ -1,0 +1,227 @@
+#!/usr/bin/env python3
+"""Read-only block-device inventory for the future installer preflight.
+
+This tool only reads sysfs/procfs. It never opens a block device for writing,
+partitions, formats, mounts, unmounts, or chooses an installation target.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+from typing import Any
+
+
+def read_text(path: Path, default: str = "") -> str:
+    try:
+        return path.read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return default
+
+
+def read_int(path: Path, default: int = 0) -> int:
+    value = read_text(path, "")
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def unescape_mount_field(value: str) -> str:
+    return (
+        value.replace(r"\040", " ")
+        .replace(r"\011", "\t")
+        .replace(r"\012", "\n")
+        .replace(r"\134", "\\")
+    )
+
+
+def parse_mountinfo(path: Path) -> list[dict[str, str]]:
+    mounts: list[dict[str, str]] = []
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return mounts
+    for line in lines:
+        left, separator, right = line.partition(" - ")
+        fields = left.split()
+        right_fields = right.split()
+        if not separator or len(fields) < 6 or len(right_fields) < 2:
+            continue
+        mounts.append(
+            {
+                "major_minor": fields[2],
+                "mountpoint": unescape_mount_field(fields[4]),
+                "filesystem": right_fields[0],
+                "source": unescape_mount_field(right_fields[1]),
+            }
+        )
+    return mounts
+
+
+def parse_swaps(path: Path) -> set[str]:
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return set()
+    result: set[str] = set()
+    for line in lines[1:]:
+        fields = line.split()
+        if fields:
+            result.add(fields[0])
+            result.add(Path(fields[0]).name)
+    return result
+
+
+def _device_record(node: Path, parent_name: str | None = None) -> dict[str, Any]:
+    dev = read_text(node / "dev")
+    device_dir = node / "device"
+    sectors = read_int(node / "size")
+    name = node.name
+    return {
+        "name": name,
+        "path": f"/dev/{name}",
+        "major_minor": dev or None,
+        "parent": parent_name,
+        "size_bytes": sectors * 512,
+        "read_only": bool(read_int(node / "ro")),
+        "removable": bool(read_int(node / "removable")),
+        "model": read_text(device_dir / "model") or None,
+        "vendor": read_text(device_dir / "vendor") or None,
+        "serial": read_text(device_dir / "serial") or None,
+        "transport": read_text(device_dir / "transport") or None,
+        "mountpoints": [],
+        "active_swap": False,
+        "backs_root": False,
+        "backs_boot": False,
+    }
+
+
+def build_inventory(
+    sys_block: Path,
+    mountinfo_path: Path,
+    swaps_path: Path,
+) -> dict[str, Any]:
+    mounts = parse_mountinfo(mountinfo_path)
+    swaps = parse_swaps(swaps_path)
+    mountpoints_by_dev: dict[str, list[str]] = {}
+    root_devs: set[str] = set()
+    boot_devs: set[str] = set()
+
+    for mount in mounts:
+        dev = mount["major_minor"]
+        mountpoints_by_dev.setdefault(dev, []).append(mount["mountpoint"])
+        if mount["mountpoint"] == "/":
+            root_devs.add(dev)
+        if mount["mountpoint"] in {"/boot", "/boot/efi", "/efi"}:
+            boot_devs.add(dev)
+
+    disks: list[dict[str, Any]] = []
+    dev_to_disk: dict[str, str] = {}
+    partition_to_disk: dict[str, str] = {}
+
+    if sys_block.exists():
+        nodes = sorted(p for p in sys_block.iterdir() if p.is_dir())
+    else:
+        nodes = []
+
+    for node in nodes:
+        if (node / "partition").exists():
+            continue
+        disk = _device_record(node)
+        partitions: list[dict[str, Any]] = []
+        for child in sorted(p for p in node.iterdir() if p.is_dir() and (p / "partition").exists()):
+            part = _device_record(child, node.name)
+            part["partition_number"] = read_int(child / "partition")
+            part["start_sector"] = read_int(child / "start")
+            part["mountpoints"] = mountpoints_by_dev.get(part["major_minor"] or "", [])
+            part["active_swap"] = part["path"] in swaps or part["name"] in swaps
+            partitions.append(part)
+            if part["major_minor"]:
+                dev_to_disk[part["major_minor"]] = node.name
+            partition_to_disk[part["name"]] = node.name
+        disk["mountpoints"] = mountpoints_by_dev.get(disk["major_minor"] or "", [])
+        disk["active_swap"] = disk["path"] in swaps or disk["name"] in swaps
+        disk["partitions"] = partitions
+        if disk["major_minor"]:
+            dev_to_disk[disk["major_minor"]] = node.name
+        disks.append(disk)
+
+    root_disk_names = {dev_to_disk[d] for d in root_devs if d in dev_to_disk}
+    boot_disk_names = {dev_to_disk[d] for d in boot_devs if d in dev_to_disk}
+    root_backing_resolved = bool(root_devs) and root_devs.issubset(dev_to_disk.keys())
+    boot_backing_resolved = not boot_devs or boot_devs.issubset(dev_to_disk.keys())
+
+    for disk in disks:
+        disk["backs_root"] = disk["name"] in root_disk_names
+        disk["backs_boot"] = disk["name"] in boot_disk_names
+        disk["mounted"] = bool(disk["mountpoints"]) or any(p["mountpoints"] for p in disk["partitions"])
+        disk["has_active_swap"] = disk["active_swap"] or any(p["active_swap"] for p in disk["partitions"])
+
+    return {
+        "schema": "rattle-ronin-readonly-disk-inventory-v1",
+        "read_only": True,
+        "destructive_operations_performed": False,
+        "root_backing_resolved": root_backing_resolved,
+        "boot_backing_resolved": boot_backing_resolved,
+        "root_mounts": [m for m in mounts if m["mountpoint"] == "/"],
+        "boot_mounts": [m for m in mounts if m["mountpoint"] in {"/boot", "/boot/efi", "/efi"}],
+        "devices": disks,
+    }
+
+
+def render_text(inventory: dict[str, Any]) -> str:
+    lines = [
+        "Rattle Ronin read-only disk inventory",
+        "No target selected. No disk writes or partition operations performed.",
+        f"Root backing resolved: {inventory['root_backing_resolved']}",
+        f"Boot backing resolved: {inventory['boot_backing_resolved']}",
+    ]
+    for disk in inventory["devices"]:
+        size_gib = disk["size_bytes"] / (1024 ** 3)
+        flags = []
+        if disk["backs_root"]:
+            flags.append("SYSTEM-ROOT")
+        if disk["backs_boot"]:
+            flags.append("SYSTEM-BOOT")
+        if disk["mounted"]:
+            flags.append("MOUNTED")
+        if disk["has_active_swap"]:
+            flags.append("SWAP")
+        if disk["read_only"]:
+            flags.append("READ-ONLY")
+        lines.append(
+            f"- {disk['path']} {size_gib:.2f} GiB "
+            f"model={disk['model'] or '-'} serial={disk['serial'] or '-'} "
+            f"flags={','.join(flags) or 'none'}"
+        )
+        for part in disk["partitions"]:
+            part_size = part["size_bytes"] / (1024 ** 3)
+            lines.append(
+                f"    {part['path']} {part_size:.2f} GiB "
+                f"mounts={','.join(part['mountpoints']) or '-'} "
+                f"swap={'yes' if part['active_swap'] else 'no'}"
+            )
+    return "\n".join(lines)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Read-only block-device inventory; this command never changes disks."
+    )
+    parser.add_argument("--sys-block", type=Path, default=Path("/sys/block"))
+    parser.add_argument("--mountinfo", type=Path, default=Path("/proc/self/mountinfo"))
+    parser.add_argument("--swaps", type=Path, default=Path("/proc/swaps"))
+    parser.add_argument("--json", action="store_true", help="emit machine-readable JSON")
+    args = parser.parse_args()
+
+    inventory = build_inventory(args.sys_block, args.mountinfo, args.swaps)
+    if args.json:
+        print(json.dumps(inventory, indent=2, sort_keys=True))
+    else:
+        print(render_text(inventory))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
