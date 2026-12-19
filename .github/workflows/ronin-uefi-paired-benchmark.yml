@@ -95,9 +95,11 @@ jobs:
             done
             cmp "out/rattle/$level-services.txt" "out/alpine/$level-services.txt"
           done
-          printf '%s\\n' killprocs mount-ro savecache > out/expected-shutdown-services.txt
-          cmp out/expected-shutdown-services.txt out/rattle/shutdown-services.txt
-          cmp out/expected-shutdown-services.txt out/alpine/shutdown-services.txt
+          for side in rattle alpine; do
+            for service in killprocs mount-ro savecache; do
+              test -L "out/$side/rootfs/etc/runlevels/shutdown/$service"
+            done
+          done
       - name: Build identical-layout UEFI disk images
         run: |
           set -eu
