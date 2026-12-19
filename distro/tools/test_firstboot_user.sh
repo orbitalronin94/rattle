@@ -122,6 +122,18 @@ run_firstboot "$ROOT1" '' "$TMP/reboot.log"
 ! grep -q 'RATTLE_FIRSTBOOT_USERNAME' "$TMP/reboot.log"
 grep -q 'RONIN_GETTY_EXECUTED' "$TMP/reboot.log"
 
+# The extracted runtime payload removes itself before handing the console to getty.
+mkdir -p "$TMP/runtime"
+RUNTIME_SCRIPT="$TMP/runtime/rattle-firstboot.test.sh"
+cp "$SCRIPT" "$RUNTIME_SCRIPT"
+env RATTLE_FIRSTBOOT_TEST_ROOT="$ROOT1" \
+  RATTLE_FIRSTBOOT_TEST_PATH="$MOCK" \
+  RATTLE_GETTY_BIN="$MOCK/getty" \
+  RATTLE_FIRSTBOOT_TEMP_SCRIPT="$RUNTIME_SCRIPT" \
+  sh "$RUNTIME_SCRIPT" > "$TMP/runtime-cleanup.log" 2>&1
+grep -q 'RONIN_GETTY_EXECUTED' "$TMP/runtime-cleanup.log"
+[ ! -e "$RUNTIME_SCRIPT" ]
+
 # A password interruption leaves the account locked and no completion marker;
 # a second boot resumes without duplicating the account.
 ROOT2="$TMP/interrupted"
