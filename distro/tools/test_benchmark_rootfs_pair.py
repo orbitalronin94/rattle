@@ -38,7 +38,7 @@ class RootfsPairTests(unittest.TestCase):
         self.assertIn("ronin_core", mismatches)
 
     def test_probe_parser_keeps_version_value(self):
-        output = "release=3.25.1\\nronin_core=RONIN Core 0.1.0\\n"
+        output = "release=3.25.1\nronin_core=RONIN Core 0.1.0\n"
         parsed = MODULE.parse_probe(output)
         self.assertEqual(parsed["release"], "3.25.1")
         self.assertEqual(parsed["ronin_core"], "RONIN Core 0.1.0")
