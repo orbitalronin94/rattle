@@ -42,7 +42,10 @@ mkdir -p "$ROOTFS_DIR/etc/runlevels/sysinit" "$ROOTFS_DIR/etc/runlevels/boot" \
   "$ROOTFS_DIR/etc/runlevels/default" "$ROOTFS_DIR/etc/runlevels/shutdown"
 mkdir -p "$ROOTFS_DIR"/etc/network "$ROOTFS_DIR"/root "$ROOTFS_DIR"/var/log
 # Never ship Alpine's bootstrap root account with an empty password.
-if grep -q '^root::
+if grep -q '^root::' "$ROOTFS_DIR/etc/shadow"; then
+  sed -i 's/^root::/root:!:/' "$ROOTFS_DIR/etc/shadow"
+fi
+grep -q '^root:!:' "$ROOTFS_DIR/etc/shadow"
 cat > "$ROOTFS_DIR/etc/os-release" <<'EOF'
 NAME="Rattle Ronin"
 ID=rattle-ronin
