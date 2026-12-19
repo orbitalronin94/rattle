@@ -3,6 +3,7 @@ import unittest
 from rattle_install_preflight import (
     DEFAULT_MINIMUM_SIZE_BYTES,
     ESP_SIZE_BYTES,
+    GIB,
     GPT_BACKUP_RESERVE_BYTES,
     MIB,
     PreflightError,
