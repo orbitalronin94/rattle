@@ -9,15 +9,14 @@ WRAPPER="$(CDPATH= cd -- "$(dirname -- "$WRAPPER")" && pwd)/$(basename -- "$WRAP
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 
-# Verify the compressed launcher executes its payload and creates a private runtime copy.
+# Verify the gzip-backed launcher executes its payload while preserving
+# console stdin and without creating a temporary script file.
 printf '%s\n' "printf '%s\\n' RATTLE_FIRSTBOOT_LAUNCHER_OK" > "$TMP/launcher-payload.sh"
 gzip -9 -n -c "$TMP/launcher-payload.sh" > "$TMP/launcher-payload.sh.gz"
 launcher_output="$(RATTLE_FIRSTBOOT_ARCHIVE="$TMP/launcher-payload.sh.gz" \
   RATTLE_FIRSTBOOT_RUNTIME_SCRIPT="$TMP/launcher-runtime.sh" sh "$WRAPPER")"
 [ "$launcher_output" = "RATTLE_FIRSTBOOT_LAUNCHER_OK" ]
-[ -f "$TMP/launcher-runtime.sh" ]
-[ "$(stat -c '%a' "$TMP/launcher-runtime.sh")" = 700 ]
-[ "$(stat -c '%u' "$TMP/launcher-runtime.sh")" = 0 ]
+[ ! -e "$TMP/launcher-runtime.sh" ]
 
 MOCK="$TMP/mock-bin"
 mkdir -p "$MOCK"
