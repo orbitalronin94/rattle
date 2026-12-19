@@ -1,0 +1,99 @@
+import io
+import json
+import tarfile
+import tempfile
+import unittest
+from pathlib import Path
+
+from generate_rootfs_sbom import (
+    SbomError,
+    create_spdx_document,
+    parse_apk_installed,
+    read_installed_database,
+)
+
+
+APK_DB = """P:alpine-baselayout
+V:3.6.8-r0
+A:x86_64
+L:GPL-2.0-only
+T:Alpine base filesystem
+U:https://alpinelinux.org/
+
+P:ronin-core
+V:0.1.0-r0
+A:x86_64
+L:MIT
+T:RONIN Core runtime
+U:https://github.com/orbitalronin94/rattle
+"""
+
+
+class RootfsSbomTests(unittest.TestCase):
+    def test_parse_apk_installed_database(self):
+        packages = parse_apk_installed(APK_DB)
+        self.assertEqual([p["P"] for p in packages], ["alpine-baselayout", "ronin-core"])
+        self.assertEqual(packages[1]["V"], "0.1.0-r0")
+        self.assertEqual(packages[0]["L"], "GPL-2.0-only")
+
+    def test_missing_required_metadata_is_rejected(self):
+        with self.assertRaises(SbomError):
+            parse_apk_installed("P:broken-package\nA:x86_64\n")
+
+    def test_duplicate_package_names_are_rejected(self):
+        duplicate = APK_DB + "\nP:ronin-core\nV:0.1.1-r0\nA:x86_64\n"
+        with self.assertRaises(SbomError):
+            parse_apk_installed(duplicate)
+
+    def test_spdx_document_contains_package_purls_and_describes_relationships(self):
+        packages = parse_apk_installed(APK_DB)
+        doc = create_spdx_document(packages, "3.25.1", "abc123", 1760000000)
+        self.assertEqual(doc["spdxVersion"], "SPDX-2.3")
+        self.assertEqual(len(doc["packages"]), 2)
+        self.assertEqual(len(doc["relationships"]), 2)
+        self.assertEqual(doc["packages"][1]["externalRefs"][0]["referenceLocator"],
+                         "pkg:apk/alpine/ronin-core@0.1.0-r0?arch=x86_64")
+        self.assertEqual(doc["packages"][0]["licenseDeclared"], "NOASSERTION")
+        self.assertIn("GPL-2.0-only", doc["packages"][0]["licenseComments"])
+
+    def test_spdx_output_is_deterministic_for_fixed_inputs(self):
+        packages = parse_apk_installed(APK_DB)
+        first = create_spdx_document(packages, "3.25.1", "abc123", 1760000000)
+        second = create_spdx_document(packages, "3.25.1", "abc123", 1760000000)
+        self.assertEqual(
+            json.dumps(first, sort_keys=True),
+            json.dumps(second, sort_keys=True),
+        )
+        self.assertNotEqual(
+            first["documentNamespace"],
+            create_spdx_document(packages, "3.25.1", "def456", 1760000000)["documentNamespace"],
+        )
+
+    def test_read_installed_database_from_rootfs_tar(self):
+        with tempfile.TemporaryDirectory() as temp:
+            archive_path = Path(temp) / "rootfs.tar.gz"
+            with tarfile.open(archive_path, "w:gz") as archive:
+                payload = APK_DB.encode("utf-8")
+                info = tarfile.TarInfo("./lib/apk/db/installed")
+                info.size = len(payload)
+                archive.addfile(info, io.BytesIO(payload))
+            self.assertEqual(read_installed_database(archive_path), APK_DB)
+
+    def test_missing_or_ambiguous_installed_database_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            archive_path = Path(temp) / "empty.tar.gz"
+            with tarfile.open(archive_path, "w:gz"):
+                pass
+            with self.assertRaises(SbomError):
+                read_installed_database(archive_path)
+
+    def test_invalid_metadata_is_not_silently_emitted(self):
+        packages = parse_apk_installed(APK_DB)
+        with self.assertRaises(SbomError):
+            create_spdx_document(packages, "3.25.1", "", 1760000000)
+        with self.assertRaises(SbomError):
+            create_spdx_document(packages, "3.25.1", "abc123", -1)
+
+
+if __name__ == "__main__":
+    unittest.main()
