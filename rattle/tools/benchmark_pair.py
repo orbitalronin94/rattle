@@ -349,6 +349,14 @@ def main() -> int:
             "image_os": os.environ.get("ImageOS"),
             "image_version": os.environ.get("ImageVersion"),
         },
+        "benchmark_environment": {
+            name: os.environ.get(name)
+            for name in (
+                "OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS",
+                "RAYON_NUM_THREADS", "CARGO_BUILD_JOBS",
+            )
+            if os.environ.get(name) is not None
+        },
         "worktrees_clean_at_start": True,
         "cache_state_label": args.cache_state,
         "repeats": args.repeats,
