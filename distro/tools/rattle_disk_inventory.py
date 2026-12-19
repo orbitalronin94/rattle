@@ -88,6 +88,7 @@ def _device_record(node: Path, parent_name: str | None = None) -> dict[str, Any]
         "model": read_text(device_dir / "model") or None,
         "vendor": read_text(device_dir / "vendor") or None,
         "serial": read_text(device_dir / "serial") or None,
+        "wwid": read_text(node / "wwid") or read_text(device_dir / "wwid") or None,
         "transport": read_text(device_dir / "transport") or None,
         "mountpoints": [],
         "active_swap": False,
