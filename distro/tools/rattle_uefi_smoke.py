@@ -106,7 +106,7 @@ def main() -> int:
                     raise RuntimeError("QEMU serial socket did not become available")
 
                 with client:
-                    serial_data = wait_serial(client, serial_log, rb"rattle-ronin login:\\s*$", 240)
+                    serial_data = wait_serial(client, serial_log, rb"rattle-ronin login:\s*$", 240)
                     if b"lease of " not in serial_data and b"Obtaining IP via DHCP" not in serial_data:
                         # Keep DHCP as an explicit acceptance check; the initramfs uses ip=dhcp.
                         raise RuntimeError(f"initramfs did not report DHCP; serial tail={serial_data[-4000:]!r}")
