@@ -51,12 +51,13 @@ jobs:
           sh distro/tools/build_alpine_rootfs.sh
       - name: Generate and validate SPDX 2.3 SBOM
         env:
-          SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          SOURCE_COMMIT: ${{ github.sha }}
         run: |
           set -eu
           python3 -m py_compile distro/tools/generate_rootfs_sbom.py distro/tools/test_rootfs_sbom.py
           python3 -m unittest discover -s distro/tools -p 'test_rootfs_sbom.py' -v
-          SOURCE_EPOCH="$(git show -s --format=%ct "$GITHUB_SHA")"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          SOURCE_EPOCH="$(git show -s --format=%ct "$SOURCE_COMMIT")"
           python3 distro/tools/generate_rootfs_sbom.py \
             --rootfs-tar out/rattle-ronin-rootfs.tar.gz \
             --output out/sbom.spdx.json \
