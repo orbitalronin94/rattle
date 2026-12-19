@@ -105,8 +105,9 @@ gzip -9 -n -c "$REPO_ROOT/distro/tools/rattle-firstboot-console.sh" \
 install -Dm755 "$REPO_ROOT/distro/tools/rattle-firstboot-launcher.sh" \
   "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console"
 sh -n "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console"
-gzip -t "$ROOTFS_DIR/usr/lib/rattle/firstboot-console.sh.gz"
-gzip -dc "$ROOTFS_DIR/usr/lib/rattle/firstboot-console.sh.gz" | sh -n
+test -x "$ROOTFS_DIR/bin/gzip"
+chroot "$ROOTFS_DIR" gzip -t /usr/lib/rattle/firstboot-console.sh.gz
+chroot "$ROOTFS_DIR" gzip -dc /usr/lib/rattle/firstboot-console.sh.gz | sh -n
 printf '%s\n' 'ttyS0::respawn:/usr/sbin/rattle-firstboot-console' >> "$ROOTFS_DIR/etc/inittab"
 grep -q 'rattle-firstboot-console' "$ROOTFS_DIR/etc/inittab"
 test -x "$ROOTFS_DIR/usr/bin/doas"
