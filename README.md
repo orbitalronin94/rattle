@@ -149,7 +149,7 @@ La decisión está aplazada. Antes de anunciar soporte se probarán dispositivos
 | C2 | Sistema mínimo utilizable y usuario no-root | 20/20 ciclos QEMU superados en PR #30; merge y revisión pendientes |
 | C3 | Instalador y recuperación | Diseño en PR #31; implementación pendiente |
 | C4 | Actualizaciones seguras y rollback | Pendiente |
-| C5 | Seguridad y cadena de suministro | Threat model inicial en PR #31; controles pendientes |
+| C5 | Seguridad y cadena de suministro | Threat model PR #31; SBOM SPDX 2.3 de rootfs en PR #34 (44 paquetes, hashes verificados); firma/procedencia release pendientes |
 | C6 | Integración Rattle + AnTT | Pendiente |
 | C7 | RONIN Core como herramienta de la distro | Runtime, APK y smoke guest; suite funcional ampliada pendiente |
 | C8 | Torneo de rendimiento | Pendiente |
@@ -336,7 +336,7 @@ The decision is deferred. Before announcing support, real ARM64 devices will be 
 | C2 | Usable minimal system and non-root user | 20/20 QEMU cycles passed in PR #30; merge and review pending |
 | C3 | Installer and recovery | Design in PR #31; implementation pending |
 | C4 | Safe updates and rollback | Pending |
-| C5 | Security and supply chain | Initial threat model in PR #31; controls pending |
+| C5 | Security and supply chain | PR #31 threat model; SPDX 2.3 rootfs SBOM in PR #34 (44 packages, hashes verified); release signing/provenance pending |
 | C6 | Rattle + AnTT integration | Pending |
 | C7 | RONIN Core as a distribution tool | Runtime, APK, and guest smoke test; expanded functional suite pending |
 | C8 | Performance tournament | Pending |
