@@ -134,7 +134,7 @@ def run_one_boot(
                 serial = connect_unix(serial_path, proc, timeout=30)
                 with serial:
                     serial_data = wait_serial(
-                        serial, serial_log, rb"rattle-ronin login:\\s*$", 240
+                        serial, serial_log, rb"rattle-ronin login:\s*$", 240
                     )
                     if b"lease of " not in serial_data and b"Obtaining IP via DHCP" not in serial_data:
                         raise RuntimeError(
