@@ -111,16 +111,17 @@ Reglas obligatorias:
 
 ### Último benchmark Docker documentado
 
-El run [50482613241](https://github.com/orbitalronin94/rattle/actions/runs/50482613241) ejecutó diez parejas alternadas en el mismo host x86-64, con Docker 29.4.2, 2 vCPU, 1 GiB de RAM y red desactivada.
+El benchmark más reciente es el run [50483272269](https://github.com/orbitalronin94/rattle/actions/runs/50483272269): diez parejas alternadas en el mismo host x86-64, Docker 29.4.2, 2 vCPU, 1 GiB de RAM y red desactivada.
 
-- Mediana del ciclo create/start/probe/stop: Alpine **156,347 ms**; Rattle Ronin **157,933 ms**.
-- Mediana pareada de velocidad relativa: **0,9913**.
-- Parejas ganadas: Rattle **5/10**; Alpine **5/10**.
-- p95: Alpine **2.832,833 ms** (outlier de arranque en frío); Rattle **163,486 ms**.
+- Mediana independiente del ciclo create/start/probe/stop: Alpine **164,615 ms**; Rattle Ronin **162,715 ms** (esta comparación simple favorece a Rattle aproximadamente un 1,2 %).
+- Mediana de la razón pareada Rattle/Alpine: **0,9558**; la lectura pareada favorece ligeramente a Alpine.
+- Parejas ganadas: Rattle **4/10**; Alpine **6/10**; empates **0**.
+- Diferencia pareada mediana Alpine menos Rattle: **−6,961 ms**.
+- p95: Alpine **7.386,947 ms** (outlier de arranque en frío); Rattle **272,611 ms**.
 - Rootfs: Alpine **8.888 KiB y 16 paquetes**; Rattle **81.864 KiB y 43 paquetes**.
 - Rattle incluye OpenRC, kernel/initramfs y RONIN Core 0.1.0; las imágenes no son equivalentes.
 
-Conclusión: empate técnico en esta métrica, con ligera desventaja de mediana para Rattle. Este test solo mide el ciclo de vida de un contenedor Docker. No mide boot UEFI, tiempo de arranque del kernel, memoria pico, throughput, seguridad ni rendimiento global. No se ha demostrado una victoria global frente a Alpine.
+Las dos vistas de la misma muestra no dan una señal concluyente: la mediana no pareada favorece levemente a Rattle, mientras que la mediana pareada y el recuento de victorias favorecen a Alpine. Debe tratarse como resultado mixto, no como victoria de ninguno. Este test solo mide el ciclo de vida de un contenedor Docker. No mide boot UEFI, tiempo de arranque del kernel, memoria pico, throughput, seguridad ni rendimiento global.
 
 ## 6. Android como objetivo de despliegue v1
 
@@ -288,16 +289,17 @@ Mandatory rules:
 
 ### Latest documented Docker benchmark
 
-Run [50482613241](https://github.com/orbitalronin94/rattle/actions/runs/50482613241) executed ten alternating pairs on the same x86-64 host, with Docker 29.4.2, 2 vCPUs, 1 GiB RAM, and networking disabled.
+The latest benchmark is run [50483272269](https://github.com/orbitalronin94/rattle/actions/runs/50483272269): ten alternating pairs on the same x86-64 host, Docker 29.4.2, 2 vCPUs, 1 GiB RAM, and networking disabled.
 
-- Median create/start/probe/stop lifecycle: Alpine **156.347 ms**; Rattle Ronin **157.933 ms**.
-- Paired median relative speedup: **0.9913**.
-- Pair wins: Rattle **5/10**; Alpine **5/10**.
-- p95: Alpine **2,832.833 ms** (cold-start outlier); Rattle **163.486 ms**.
+- Independent median create/start/probe/stop lifecycle: Alpine **164.615 ms**; Rattle Ronin **162.715 ms** (this simple comparison favours Rattle by about 1.2%).
+- Median paired Rattle/Alpine ratio: **0.9558**; the paired comparison slightly favours Alpine.
+- Pair wins: Rattle **4/10**; Alpine **6/10**; ties **0**.
+- Median paired Alpine-minus-Rattle difference: **−6.961 ms**.
+- p95: Alpine **7,386.947 ms** (cold-start outlier); Rattle **272.611 ms**.
 - Rootfs: Alpine **8,888 KiB and 16 packages**; Rattle **81,864 KiB and 43 packages**.
 - Rattle includes OpenRC, kernel/initramfs, and RONIN Core 0.1.0; the images are not feature-equivalent.
 
-Conclusion: a technical tie on this metric, with a slightly worse median for Rattle. This test measures only Docker container lifecycle. It does not measure UEFI boot, kernel boot time, peak memory, throughput, security, or overall performance. No overall win over Alpine has been demonstrated.
+The two views of the same sample are not conclusive: the unpaired median slightly favours Rattle, while the paired median and win count favour Alpine. Treat this as a mixed result, not a win for either system. This test measures only Docker container lifecycle. It does not measure UEFI boot, kernel boot time, peak memory, throughput, security, or overall performance.
 
 ## 6. Android as a v1 deployment target
 
