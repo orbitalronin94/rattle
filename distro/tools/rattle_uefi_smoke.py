@@ -158,7 +158,13 @@ def run_one_boot(
                         )
                     if b"RONIN_CORE_SMOKE_OK" not in serial_data:
                         serial_data += wait_serial(
-                            serial, serial_log, rb"RONIN_CORE_SMOKE_OK", 60
+                            serial, serial_log,
+                            rb"RONIN_CORE_SMOKE_OK|RONIN_ACPI_BUTTON_MISSING", 60
+                        )
+                    if b"RONIN_ACPI_BUTTON_MISSING" in serial_data:
+                        raise RuntimeError(
+                            "ACPI Power Button input device is missing; "
+                            f"serial tail={serial_data[-4000:]!r}"
                         )
                     if b"RONIN_CORE_SMOKE_FAIL" in serial_data or not re.search(rb"RONIN [0-9]", serial_data):
                         raise RuntimeError(
