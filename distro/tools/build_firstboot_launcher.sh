@@ -43,6 +43,17 @@ RUNTIME_DIR="${RATTLE_FIRSTBOOT_RUNTIME_DIR:-/run}"
   echo "RATTLE_FIRSTBOOT_LAUNCHER_ERROR: runtime directory is not root-owned" >&2
   exit 1
 }
+RUNTIME_MODE="$(stat -c '%a' "$RUNTIME_DIR")"
+case "$RUNTIME_MODE" in
+  ''|*[!0-7]*)
+    echo "RATTLE_FIRSTBOOT_LAUNCHER_ERROR: runtime directory mode is unreadable" >&2
+    exit 1
+    ;;
+esac
+[ "$((0$RUNTIME_MODE & 0022))" -eq 0 ] || {
+  echo "RATTLE_FIRSTBOOT_LAUNCHER_ERROR: runtime directory is writable by group or others" >&2
+  exit 1
+}
 SCRIPT_PATH="$(mktemp "$RUNTIME_DIR/rattle-firstboot.XXXXXX")"
 cleanup() {
   [ -n "${SCRIPT_PATH:-}" ] && rm -f -- "$SCRIPT_PATH"
