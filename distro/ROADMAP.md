@@ -320,6 +320,6 @@ C5 continúa como trabajo transversal: no se pospone hasta el final. C6 y C7 pue
 | C1 20 ciclos ACPI / C1 20 ACPI cycles | 20/20 completos; CI SUCCESS / 20/20 complete; CI SUCCESS |
 | C2 primer usuario / First user | 20/20 PASS en PR #30; revisión/merge pendientes / 20/20 PASS in PR #30; review/merge pending |
 | Android v1 | Objetivo opcional; Termux/proot vs rooted chroot sin decidir / Optional target; Termux/proot vs rooted chroot undecided |
-| C0/C8 benchmarks | Container baseline only; feature-equivalent and UEFI pair tests still needed / Solo baseline de contenedor; faltan comparación equivalente y boot UEFI pareado |
+| C0/C8 benchmarks | Run 50486091982: Alpine 423.379 ms, Rattle 541.905 ms; paired speedup 0.9075, wins 4–6. Docker lifecycle only; images not equivalent, no winner / Run 50486091982: Alpine 423.379 ms, Rattle 541.905 ms; paired speedup 0.9075, wins 4–6. Solo ciclo Docker; imágenes no equivalentes, sin ganador |
 
 **Siguiente acción ejecutable / Next executable action:** revisar y fusionar PR #30 tras revisión final; abrir C3 para especificar instalador, particionado seguro y recuperación. En paralelo, iniciar C5 con threat model, SBOM, procedencia y política de claves/CVE. / Review and merge PR #30 after final review; open C3 to specify the installer, safe partitioning, and recovery. In parallel, start C5 with a threat model, SBOM, provenance, and key/CVE policy.
