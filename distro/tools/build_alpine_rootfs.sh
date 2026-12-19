@@ -102,6 +102,7 @@ if ! grep -q '^wheel:' "$ROOTFS_DIR/etc/group"; then
 fi
 grep -q '^wheel:' "$ROOTFS_DIR/etc/group"
 test ! -e "$ROOTFS_DIR/etc/doas.conf"
+test ! -e "$ROOTFS_DIR/etc/doas.d"
 # Run the RONIN Core CLI from the booted guest, not only in the build chroot.
 mkdir -p "$ROOTFS_DIR/etc/local.d"
 cat > "$ROOTFS_DIR/etc/local.d/ronin-core-smoke.start" <<'EOF'
