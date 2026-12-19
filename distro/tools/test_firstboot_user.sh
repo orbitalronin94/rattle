@@ -87,7 +87,7 @@ run_firstboot() {
     RATTLE_FIRSTBOOT_TEST_ROOT="$root" \
     RATTLE_FIRSTBOOT_TEST_PATH="$MOCK" \
     RATTLE_GETTY_BIN="$MOCK/getty" \
-    "$SCRIPT" > "$log" 2>&1
+    sh "$SCRIPT" > "$log" 2>&1
 }
 
 ROOT1="$TMP/fresh"
