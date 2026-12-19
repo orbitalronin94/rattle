@@ -104,9 +104,8 @@ sh "$REPO_ROOT/distro/tools/build_firstboot_launcher.sh" \
   "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console"
 PAYLOAD_OFFSET="$(sed -n 's/^PAYLOAD_OFFSET=//p' "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console" | head -n 1)"
 PAYLOAD_LENGTH="$(sed -n 's/^PAYLOAD_LENGTH=//p' "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console" | head -n 1)"
-case "$PAYLOAD_OFFSET:$PAYLOAD_LENGTH" in
-  *[!0-9:]*|:*|*:) echo "invalid C2 launcher payload range" >&2; exit 2 ;;
-esac
+case "$PAYLOAD_OFFSET" in *[!0-9]*|"") echo "invalid C2 launcher payload offset" >&2; exit 2 ;; esac
+case "$PAYLOAD_LENGTH" in *[!0-9]*|"") echo "invalid C2 launcher payload length" >&2; exit 2 ;; esac
 sh -n "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console"
 tail -c "+$PAYLOAD_OFFSET" "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console" | head -c "$PAYLOAD_LENGTH" | gzip -t
 tail -c "+$PAYLOAD_OFFSET" "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console" | head -c "$PAYLOAD_LENGTH" | gzip -dc | sh -n
