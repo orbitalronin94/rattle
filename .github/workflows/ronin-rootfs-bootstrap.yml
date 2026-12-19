@@ -44,6 +44,9 @@ jobs:
           grep -qx './sbin/apk' out/rootfs-files.txt
           grep -qx './etc/init.d/bootmisc' out/rootfs-files.txt
           grep -qx './etc/init.d/networking' out/rootfs-files.txt
+          grep -qx './etc/init.d/acpid' out/rootfs-files.txt
+          grep -qx './etc/acpi/events/power-button' out/rootfs-files.txt
+          tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/acpi/events/power-button | grep -qx 'action=/sbin/poweroff'
           grep -qx './boot/vmlinuz-virt' out/rootfs-files.txt
           grep -qx './boot/initramfs-virt' out/rootfs-files.txt
           grep -qx './usr/bin/ronin-core' out/rootfs-files.txt
