@@ -25,10 +25,24 @@ for tool in apk tar gzip cmp sha256sum; do
   command -v "$tool" >/dev/null 2>&1 || { echo "Missing required tool: $tool" >&2; exit 2; }
 done
 
+mkdir -p "$OUT_DIR"
+OUT_DIR="$(cd "$OUT_DIR" && pwd -P)"
+case "$ROOTFS_DIR" in
+  /*) ;;
+  *) ROOTFS_DIR="$PWD/$ROOTFS_DIR" ;;
+esac
+ROOTFS_PARENT="$(dirname "$ROOTFS_DIR")"
+mkdir -p "$ROOTFS_PARENT"
+ROOTFS_PARENT="$(cd "$ROOTFS_PARENT" && pwd -P)"
+ROOTFS_DIR="$ROOTFS_PARENT/$(basename "$ROOTFS_DIR")"
+case "$ROOTFS_DIR" in
+  "$OUT_DIR"/*) ;;
+  *) echo "Refusing reference rootfs outside OUT_DIR: $ROOTFS_DIR" >&2; exit 2 ;;
+esac
+[ "$ROOTFS_DIR" != "$OUT_DIR" ] || { echo "Refusing OUT_DIR as rootfs target" >&2; exit 2; }
+[ ! -L "$ROOTFS_DIR" ] || { echo "Refusing symlink rootfs target: $ROOTFS_DIR" >&2; exit 2; }
 rm -rf "$ROOTFS_DIR"
-mkdir -p "$ROOTFS_DIR" "$OUT_DIR"
-ROOTFS_DIR="$(cd "$ROOTFS_DIR" && pwd)"
-OUT_DIR="$(cd "$OUT_DIR" && pwd)"
+mkdir -p "$ROOTFS_DIR"
 REPOSITORIES_FILE="$(cd "$(dirname "$REPOSITORIES_FILE")" && pwd)/$(basename "$REPOSITORIES_FILE")"
 RONIN_CORE_APK="$(cd "$(dirname "$RONIN_CORE_APK")" && pwd)/$(basename "$RONIN_CORE_APK")"
 RONIN_CORE_PUBKEY="$(cd "$(dirname "$RONIN_CORE_PUBKEY")" && pwd)/$(basename "$RONIN_CORE_PUBKEY")"
