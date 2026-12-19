@@ -47,7 +47,7 @@ jobs:
         with:
           name: alpine-3.25.1-container-baseline-${{ github.run_id }}
           path: artifacts/alpine-baseline.json
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 90
 
   alpine-uefi-smoke:
