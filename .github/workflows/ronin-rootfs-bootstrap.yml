@@ -32,7 +32,7 @@ jobs:
       image: alpine:3.25
     steps:
       - name: Install build and packaging utilities
-        run: apk add --no-cache alpine-sdk cargo rust bash coreutils tar gzip
+        run: apk add --no-cache alpine-sdk cargo rust bash coreutils tar gzip python3
       - name: Checkout
         uses: actions/checkout@v4
       - name: Validate builder and benchmark syntax
