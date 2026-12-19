@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "distro/tools/build_alpine_rootfs.sh"
+      - "distro/tools/rattle-firstboot-console.sh"
+      - "distro/tools/test_firstboot_user.sh"
       - "distro/tools/build_alpine_reference_rootfs.sh"
       - "distro/tools/benchmark_rootfs_pair.py"
       - "distro/tools/test_benchmark_rootfs_pair.py"
@@ -14,6 +16,8 @@ on:
     branches: [main]
     paths:
       - "distro/tools/build_alpine_rootfs.sh"
+      - "distro/tools/rattle-firstboot-console.sh"
+      - "distro/tools/test_firstboot_user.sh"
       - "distro/tools/build_alpine_reference_rootfs.sh"
       - "distro/tools/benchmark_rootfs_pair.py"
       - "distro/tools/test_benchmark_rootfs_pair.py"
@@ -39,29 +43,32 @@ jobs:
         run: apk add --no-cache alpine-sdk cargo rust bash coreutils tar gzip python3
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Validate builders, benchmark and tests
+      - name: Validate builders, C2 and benchmark tests
         run: |
           sh -n distro/tools/build_alpine_rootfs.sh
+          sh -n distro/tools/rattle-firstboot-console.sh
+          sh -n distro/tools/test_firstboot_user.sh
+          sh distro/tools/test_firstboot_user.sh
           sh -n distro/tools/build_alpine_reference_rootfs.sh
           python3 -m py_compile \
             distro/tools/benchmark_rootfs_pair.py \
             distro/tools/test_benchmark_rootfs_pair.py
           python3 -m unittest discover -s distro/tools -p 'test_benchmark_rootfs_pair.py' -v
-      - name: Build production-profile rootfs and install RONIN Core
+      - name: Build production-profile Rattle Ronin rootfs
         run: |
           TRACE=1 RONIN_CORE_SMOKE=0 \
-          ROOTFS_DIR="$GITHUB_WORKSPACE/out/rootfs" \
-          OUT_DIR="$GITHUB_WORKSPACE/out" \
-          sh distro/tools/build_alpine_rootfs.sh
+            ROOTFS_DIR="$GITHUB_WORKSPACE/out/rootfs" \
+            OUT_DIR="$GITHUB_WORKSPACE/out" \
+            sh distro/tools/build_alpine_rootfs.sh
       - name: Build package-equivalent stock Alpine reference rootfs
         run: |
           ROOTFS_DIR="$GITHUB_WORKSPACE/out/alpine-reference-rootfs" \
-          OUT_DIR="$GITHUB_WORKSPACE/out" \
-          sh distro/tools/build_alpine_reference_rootfs.sh
-      - name: Inspect rootfs payload and runtime
+            OUT_DIR="$GITHUB_WORKSPACE/out" \
+            sh distro/tools/build_alpine_reference_rootfs.sh
+      - name: Inspect Rattle rootfs payload and C2 invariants
         shell: bash
         run: |
-          set -eu
+          set -euo pipefail
           tar -tzf out/rattle-ronin-rootfs.tar.gz > out/rootfs-files.txt
           grep -qx './sbin/init' out/rootfs-files.txt
           grep -qx './sbin/apk' out/rootfs-files.txt
@@ -70,8 +77,8 @@ jobs:
           grep -qx './etc/init.d/acpid' out/rootfs-files.txt
           grep -qx './etc/init.d/modules' out/rootfs-files.txt
           grep -qx './etc/modules' out/rootfs-files.txt
-          grep -qx 'button' <(tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/modules)
-          grep -qx 'evdev' <(tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/modules)
+          tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/modules | grep -qx 'button'
+          tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/modules | grep -qx 'evdev'
           grep -qx './etc/runlevels/boot/modules' out/rootfs-files.txt
           grep -qx './etc/acpi/PWRF/00000080' out/rootfs-files.txt
           tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/acpi/PWRF/00000080 | grep -q 'RONIN_ACPI_POWER_EVENT'
@@ -82,140 +89,19 @@ jobs:
           grep -qx './boot/vmlinuz-virt' out/rootfs-files.txt
           grep -qx './boot/initramfs-virt' out/rootfs-files.txt
           grep -qx './usr/bin/ronin-core' out/rootfs-files.txt
+          grep -qx './usr/bin/doas' out/rootfs-files.txt
           grep -qx './usr/sbin/rattle-firstboot-console' out/rootfs-files.txt
-          grep -q 'rattle-firstboot-console' <(tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/inittab)
-          grep -q '^P:ronin-core          tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/inittab | grep -q '^ttyS0::respawn:'
-          test -s out/ronin-core-version.txt
-          grep -q '^RONIN ' out/ronin-core-version.txt
-          test -s out/packages.txt
-          test -s out/SHA256SUMS
-          (cd out && sha256sum -c SHA256SUMS)
-          cat out/rootfs-manifest.txt
-          cat out/ronin-core-version.txt
-          du -h out/rattle-ronin-rootfs.tar.gz
-      - name: Upload rootfs and manifests
-        uses: actions/upload-artifact@v4
-        with:
-          name: rattle-ronin-alpine-rootfs-bootstrap
-          path: |
-            out/rattle-ronin-rootfs.tar.gz
-            out/packages.txt
-            out/rootfs-manifest.txt
-            out/repositories
-            out/ronin-core-version.txt
-            out/SHA256SUMS
-            out/rootfs-files.txt
-            out/ronin-core.apk
-            out/*.rsa.pub
-            out/alpine-reference-rootfs.tar.gz
-            out/alpine-reference-packages.txt
-            out/alpine-reference-manifest.txt
-            out/alpine-reference-SHA256SUMS
-          if-no-files-found: error
-          retention-days: 30
-
-  benchmark-rootfs-pair:
-    name: Paired Alpine vs Rattle container benchmark
-    runs-on: ubuntu-latest
-    needs: build-rootfs
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Download rootfs and reference
-        uses: actions/download-artifact@v4
-        with:
-          name: rattle-ronin-alpine-rootfs-bootstrap
-          path: out
-      - name: Prepare immutable Alpine and Rattle images
-        run: |
-          set -eu
-          docker import out/alpine-reference-rootfs.tar.gz alpine-reference:ci
-          docker import out/rattle-ronin-rootfs.tar.gz rattle-ronin:ci
-          docker image inspect alpine-reference:ci >/dev/null
-          docker image inspect rattle-ronin:ci >/dev/null
-      - name: Run ten paired offline samples
-        env:
-          ALPINE_IMAGE: alpine-reference:ci
-          RONIN_IMAGE: rattle-ronin:ci
-          REPEATS: "10"
-          OUT: rootfs-paired-benchmark.json
-        run: python3 distro/tools/benchmark_rootfs_pair.py
-      - name: Upload paired benchmark
-        uses: actions/upload-artifact@v4
-        with:
-          name: alpine-vs-rattle-rootfs-paired-benchmark
-          path: rootfs-paired-benchmark.json
-          if-no-files-found: error
-          retention-days: 30
- <(tar -xOf out/rattle-ronin-rootfs.tar.gz ./lib/apk/db/installed)
-          grep -q '^P:doas          tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/inittab | grep -q '^ttyS0::respawn:'
-          test -s out/ronin-core-version.txt
-          grep -q '^RONIN ' out/ronin-core-version.txt
-          test -s out/packages.txt
-          test -s out/SHA256SUMS
-          (cd out && sha256sum -c SHA256SUMS)
-          cat out/rootfs-manifest.txt
-          cat out/ronin-core-version.txt
-          du -h out/rattle-ronin-rootfs.tar.gz
-      - name: Upload rootfs and manifests
-        uses: actions/upload-artifact@v4
-        with:
-          name: rattle-ronin-alpine-rootfs-bootstrap
-          path: |
-            out/rattle-ronin-rootfs.tar.gz
-            out/packages.txt
-            out/rootfs-manifest.txt
-            out/repositories
-            out/ronin-core-version.txt
-            out/SHA256SUMS
-            out/rootfs-files.txt
-            out/ronin-core.apk
-            out/*.rsa.pub
-            out/alpine-reference-rootfs.tar.gz
-            out/alpine-reference-packages.txt
-            out/alpine-reference-manifest.txt
-            out/alpine-reference-SHA256SUMS
-          if-no-files-found: error
-          retention-days: 30
-
-  benchmark-rootfs-pair:
-    name: Paired Alpine vs Rattle container benchmark
-    runs-on: ubuntu-latest
-    needs: build-rootfs
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Download rootfs and reference
-        uses: actions/download-artifact@v4
-        with:
-          name: rattle-ronin-alpine-rootfs-bootstrap
-          path: out
-      - name: Prepare immutable Alpine and Rattle images
-        run: |
-          set -eu
-          docker import out/alpine-reference-rootfs.tar.gz alpine-reference:ci
-          docker import out/rattle-ronin-rootfs.tar.gz rattle-ronin:ci
-          docker image inspect alpine-reference:ci >/dev/null
-          docker image inspect rattle-ronin:ci >/dev/null
-      - name: Run ten paired offline samples
-        env:
-          ALPINE_IMAGE: alpine-reference:ci
-          RONIN_IMAGE: rattle-ronin:ci
-          REPEATS: "10"
-          OUT: rootfs-paired-benchmark.json
-        run: python3 distro/tools/benchmark_rootfs_pair.py
-      - name: Upload paired benchmark
-        uses: actions/upload-artifact@v4
-        with:
-          name: alpine-vs-rattle-rootfs-paired-benchmark
-          path: rootfs-paired-benchmark.json
-          if-no-files-found: error
-          retention-days: 30
- <(tar -xOf out/rattle-ronin-rootfs.tar.gz ./lib/apk/db/installed)
+          tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/inittab | grep -q 'rattle-firstboot-console'
+          tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/inittab | grep -q '^ttyS0::respawn:'
+          tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/shadow | grep -q '^root:!:'
           tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/group | grep -q '^wheel:'
           ! grep -qx './etc/doas.conf' out/rootfs-files.txt
           ! grep -qx './etc/doas.d' out/rootfs-files.txt
-          grep -q '^firstboot_console=local-interactive-user-provisioning          tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/inittab | grep -q '^ttyS0::respawn:'
+          tar -xOf out/rattle-ronin-rootfs.tar.gz ./lib/apk/db/installed | grep -q '^P:ronin-core$'
+          tar -xOf out/rattle-ronin-rootfs.tar.gz ./lib/apk/db/installed | grep -q '^P:doas$'
+          grep -q '^firstboot_console=local-interactive-user-provisioning$' out/rootfs-manifest.txt
+          grep -q '^privilege_tool=doas$' out/rootfs-manifest.txt
+          grep -q '^root_account=locked$' out/rootfs-manifest.txt
           test -s out/ronin-core-version.txt
           grep -q '^RONIN ' out/ronin-core-version.txt
           test -s out/packages.txt
@@ -223,8 +109,8 @@ jobs:
           (cd out && sha256sum -c SHA256SUMS)
           cat out/rootfs-manifest.txt
           cat out/ronin-core-version.txt
-          du -h out/rattle-ronin-rootfs.tar.gz
-      - name: Upload rootfs and manifests
+          du -h out/rattle-ronin-rootfs.tar.gz out/alpine-reference-rootfs.tar.gz
+      - name: Upload rootfs and comparison inputs
         uses: actions/upload-artifact@v4
         with:
           name: rattle-ronin-alpine-rootfs-bootstrap
@@ -257,199 +143,12 @@ jobs:
         with:
           name: rattle-ronin-alpine-rootfs-bootstrap
           path: out
-      - name: Prepare immutable Alpine and Rattle images
+      - name: Verify both rootfs artifacts
         run: |
           set -eu
-          docker import out/alpine-reference-rootfs.tar.gz alpine-reference:ci
-          docker import out/rattle-ronin-rootfs.tar.gz rattle-ronin:ci
-          docker image inspect alpine-reference:ci >/dev/null
-          docker image inspect rattle-ronin:ci >/dev/null
-      - name: Run ten paired offline samples
-        env:
-          ALPINE_IMAGE: alpine-reference:ci
-          RONIN_IMAGE: rattle-ronin:ci
-          REPEATS: "10"
-          OUT: rootfs-paired-benchmark.json
-        run: python3 distro/tools/benchmark_rootfs_pair.py
-      - name: Upload paired benchmark
-        uses: actions/upload-artifact@v4
-        with:
-          name: alpine-vs-rattle-rootfs-paired-benchmark
-          path: rootfs-paired-benchmark.json
-          if-no-files-found: error
-          retention-days: 30
- out/rootfs-manifest.txt
-          grep -q '^privilege_tool=doas          tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/inittab | grep -q '^ttyS0::respawn:'
-          test -s out/ronin-core-version.txt
-          grep -q '^RONIN ' out/ronin-core-version.txt
-          test -s out/packages.txt
-          test -s out/SHA256SUMS
           (cd out && sha256sum -c SHA256SUMS)
-          cat out/rootfs-manifest.txt
-          cat out/ronin-core-version.txt
-          du -h out/rattle-ronin-rootfs.tar.gz
-      - name: Upload rootfs and manifests
-        uses: actions/upload-artifact@v4
-        with:
-          name: rattle-ronin-alpine-rootfs-bootstrap
-          path: |
-            out/rattle-ronin-rootfs.tar.gz
-            out/packages.txt
-            out/rootfs-manifest.txt
-            out/repositories
-            out/ronin-core-version.txt
-            out/SHA256SUMS
-            out/rootfs-files.txt
-            out/ronin-core.apk
-            out/*.rsa.pub
-            out/alpine-reference-rootfs.tar.gz
-            out/alpine-reference-packages.txt
-            out/alpine-reference-manifest.txt
-            out/alpine-reference-SHA256SUMS
-          if-no-files-found: error
-          retention-days: 30
-
-  benchmark-rootfs-pair:
-    name: Paired Alpine vs Rattle container benchmark
-    runs-on: ubuntu-latest
-    needs: build-rootfs
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Download rootfs and reference
-        uses: actions/download-artifact@v4
-        with:
-          name: rattle-ronin-alpine-rootfs-bootstrap
-          path: out
-      - name: Prepare immutable Alpine and Rattle images
-        run: |
-          set -eu
-          docker import out/alpine-reference-rootfs.tar.gz alpine-reference:ci
-          docker import out/rattle-ronin-rootfs.tar.gz rattle-ronin:ci
-          docker image inspect alpine-reference:ci >/dev/null
-          docker image inspect rattle-ronin:ci >/dev/null
-      - name: Run ten paired offline samples
-        env:
-          ALPINE_IMAGE: alpine-reference:ci
-          RONIN_IMAGE: rattle-ronin:ci
-          REPEATS: "10"
-          OUT: rootfs-paired-benchmark.json
-        run: python3 distro/tools/benchmark_rootfs_pair.py
-      - name: Upload paired benchmark
-        uses: actions/upload-artifact@v4
-        with:
-          name: alpine-vs-rattle-rootfs-paired-benchmark
-          path: rootfs-paired-benchmark.json
-          if-no-files-found: error
-          retention-days: 30
- out/rootfs-manifest.txt
-          grep -q '^doas_requires_password=yes          tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/inittab | grep -q '^ttyS0::respawn:'
-          test -s out/ronin-core-version.txt
-          grep -q '^RONIN ' out/ronin-core-version.txt
-          test -s out/packages.txt
-          test -s out/SHA256SUMS
-          (cd out && sha256sum -c SHA256SUMS)
-          cat out/rootfs-manifest.txt
-          cat out/ronin-core-version.txt
-          du -h out/rattle-ronin-rootfs.tar.gz
-      - name: Upload rootfs and manifests
-        uses: actions/upload-artifact@v4
-        with:
-          name: rattle-ronin-alpine-rootfs-bootstrap
-          path: |
-            out/rattle-ronin-rootfs.tar.gz
-            out/packages.txt
-            out/rootfs-manifest.txt
-            out/repositories
-            out/ronin-core-version.txt
-            out/SHA256SUMS
-            out/rootfs-files.txt
-            out/ronin-core.apk
-            out/*.rsa.pub
-            out/alpine-reference-rootfs.tar.gz
-            out/alpine-reference-packages.txt
-            out/alpine-reference-manifest.txt
-            out/alpine-reference-SHA256SUMS
-          if-no-files-found: error
-          retention-days: 30
-
-  benchmark-rootfs-pair:
-    name: Paired Alpine vs Rattle container benchmark
-    runs-on: ubuntu-latest
-    needs: build-rootfs
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Download rootfs and reference
-        uses: actions/download-artifact@v4
-        with:
-          name: rattle-ronin-alpine-rootfs-bootstrap
-          path: out
-      - name: Prepare immutable Alpine and Rattle images
-        run: |
-          set -eu
-          docker import out/alpine-reference-rootfs.tar.gz alpine-reference:ci
-          docker import out/rattle-ronin-rootfs.tar.gz rattle-ronin:ci
-          docker image inspect alpine-reference:ci >/dev/null
-          docker image inspect rattle-ronin:ci >/dev/null
-      - name: Run ten paired offline samples
-        env:
-          ALPINE_IMAGE: alpine-reference:ci
-          RONIN_IMAGE: rattle-ronin:ci
-          REPEATS: "10"
-          OUT: rootfs-paired-benchmark.json
-        run: python3 distro/tools/benchmark_rootfs_pair.py
-      - name: Upload paired benchmark
-        uses: actions/upload-artifact@v4
-        with:
-          name: alpine-vs-rattle-rootfs-paired-benchmark
-          path: rootfs-paired-benchmark.json
-          if-no-files-found: error
-          retention-days: 30
- out/rootfs-manifest.txt
-          tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/shadow | grep -q '^root:!:'
-          tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/inittab | grep -q '^ttyS0::respawn:'
-          test -s out/ronin-core-version.txt
-          grep -q '^RONIN ' out/ronin-core-version.txt
-          test -s out/packages.txt
-          test -s out/SHA256SUMS
-          (cd out && sha256sum -c SHA256SUMS)
-          cat out/rootfs-manifest.txt
-          cat out/ronin-core-version.txt
-          du -h out/rattle-ronin-rootfs.tar.gz
-      - name: Upload rootfs and manifests
-        uses: actions/upload-artifact@v4
-        with:
-          name: rattle-ronin-alpine-rootfs-bootstrap
-          path: |
-            out/rattle-ronin-rootfs.tar.gz
-            out/packages.txt
-            out/rootfs-manifest.txt
-            out/repositories
-            out/ronin-core-version.txt
-            out/SHA256SUMS
-            out/rootfs-files.txt
-            out/ronin-core.apk
-            out/*.rsa.pub
-            out/alpine-reference-rootfs.tar.gz
-            out/alpine-reference-packages.txt
-            out/alpine-reference-manifest.txt
-            out/alpine-reference-SHA256SUMS
-          if-no-files-found: error
-          retention-days: 30
-
-  benchmark-rootfs-pair:
-    name: Paired Alpine vs Rattle container benchmark
-    runs-on: ubuntu-latest
-    needs: build-rootfs
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Download rootfs and reference
-        uses: actions/download-artifact@v4
-        with:
-          name: rattle-ronin-alpine-rootfs-bootstrap
-          path: out
+          (cd out && sha256sum -c alpine-reference-SHA256SUMS)
+          cmp out/packages.txt out/alpine-reference-packages.txt
       - name: Prepare immutable Alpine and Rattle images
         run: |
           set -eu
