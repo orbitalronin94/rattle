@@ -117,17 +117,17 @@ Reglas obligatorias:
 
 ### Último benchmark Docker documentado
 
-El benchmark más reciente es el run [50483272269](https://github.com/orbitalronin94/rattle/actions/runs/50483272269): diez parejas alternadas en el mismo host x86-64, Docker 29.4.2, 2 vCPU, 1 GiB de RAM y red desactivada.
+El run más reciente es [50486091982](https://github.com/orbitalronin94/rattle/actions/runs/50486091982): diez parejas alternadas, mismo host x86-64, Docker 29.4.2, 2 vCPU, 1 GiB y red desactivada.
 
-- Mediana independiente del ciclo create/start/probe/stop: Alpine **164,615 ms**; Rattle Ronin **162,715 ms** (esta comparación simple favorece a Rattle aproximadamente un 1,2 %).
-- Mediana de la razón pareada Rattle/Alpine: **0,9558**; la lectura pareada favorece ligeramente a Alpine.
+- Mediana independiente create/start/probe/stop: Alpine **423,379 ms**; Rattle Ronin **541,905 ms**.
+- Mediana pareada de speedup Rattle/Alpine: **0,9075**; menor que 1 significa que Rattle tardó más.
 - Parejas ganadas: Rattle **4/10**; Alpine **6/10**; empates **0**.
-- Diferencia pareada mediana Alpine menos Rattle: **−6,961 ms**.
-- p95: Alpine **7.386,947 ms** (outlier de arranque en frío); Rattle **272,611 ms**.
-- Rootfs: Alpine **8.888 KiB y 16 paquetes**; Rattle **81.864 KiB y 43 paquetes**.
+- Diferencia pareada mediana Alpine menos Rattle: **−21,794 ms**.
+- p95: Alpine **9.649,135 ms** (outlier de arranque en frío); Rattle **915,719 ms**.
+- Imágenes: Alpine **3,88 MB**; Rattle **63,50 MB**. Rootfs: Alpine **8.888 KiB y 16 paquetes**; Rattle **81.912 KiB y 44 paquetes**.
 - Rattle incluye OpenRC, kernel/initramfs y RONIN Core 0.1.0; las imágenes no son equivalentes.
 
-Las dos vistas de la misma muestra no dan una señal concluyente: la mediana no pareada favorece levemente a Rattle, mientras que la mediana pareada y el recuento de victorias favorecen a Alpine. Debe tratarse como resultado mixto, no como victoria de ninguno. Este test solo mide el ciclo de vida de un contenedor Docker. No mide boot UEFI, tiempo de arranque del kernel, memoria pico, throughput, seguridad ni rendimiento global.
+La lectura pareada favorece ligeramente a Alpine en este ensayo (6/10), pero la gran dispersión y el outlier frío impiden una conclusión global. Es solo el ciclo de vida de contenedores Docker; no mide boot UEFI, arranque del kernel, memoria pico, throughput, seguridad ni rendimiento global.
 
 ## 6. Android como objetivo de despliegue v1
 
@@ -161,6 +161,10 @@ La decisión está aplazada. Antes de anunciar soporte se probarán dispositivos
 El plan detallado, los gates y los criterios de aceptación están en [distro/ROADMAP.md](distro/ROADMAP.md).
 
 ## Plan de ejecución posterior a C1
+
+C1 y C2 han superado sus gates de laboratorio. El siguiente paso principal es C3: especificar e implementar instalador y recuperación sobre el usuario no-root ya probado. C5 (threat model, SBOM, claves, permisos y política CVE) continúa como línea transversal; C4 depende de C3 y de la cadena de firma. C6/C7 pueden avanzar aislados del camino crítico, C8 exige perfiles equivalentes, y C9–C11 siguen siendo gates posteriores. Android ARM64 permanece como objetivo opcional separado. Los criterios detallados están en [distro/ROADMAP.md](distro/ROADMAP.md).
+
+## Plan de ejecución posterior a C2
 
 C1 y C2 han superado sus gates de laboratorio. El siguiente paso principal es C3: especificar e implementar instalador y recuperación sobre el usuario no-root ya probado. C5 (threat model, SBOM, claves, permisos y política CVE) continúa como línea transversal; C4 depende de C3 y de la cadena de firma. C6/C7 pueden avanzar aislados del camino crítico, C8 exige perfiles equivalentes, y C9–C11 siguen siendo gates posteriores. Android ARM64 permanece como objetivo opcional separado. Los criterios detallados están en [distro/ROADMAP.md](distro/ROADMAP.md).
 
@@ -305,17 +309,17 @@ Mandatory rules:
 
 ### Latest documented Docker benchmark
 
-The latest benchmark is run [50483272269](https://github.com/orbitalronin94/rattle/actions/runs/50483272269): ten alternating pairs on the same x86-64 host, Docker 29.4.2, 2 vCPUs, 1 GiB RAM, and networking disabled.
+The latest run is [50486091982](https://github.com/orbitalronin94/rattle/actions/runs/50486091982): ten alternating pairs, same x86-64 host, Docker 29.4.2, 2 vCPUs, 1 GiB RAM, networking disabled.
 
-- Independent median create/start/probe/stop lifecycle: Alpine **164.615 ms**; Rattle Ronin **162.715 ms** (this simple comparison favours Rattle by about 1.2%).
-- Median paired Rattle/Alpine ratio: **0.9558**; the paired comparison slightly favours Alpine.
+- Independent median create/start/probe/stop lifecycle: Alpine **423.379 ms**; Rattle Ronin **541.905 ms**.
+- Median paired Rattle/Alpine speedup: **0.9075**; below 1 means Rattle took longer.
 - Pair wins: Rattle **4/10**; Alpine **6/10**; ties **0**.
-- Median paired Alpine-minus-Rattle difference: **−6.961 ms**.
-- p95: Alpine **7,386.947 ms** (cold-start outlier); Rattle **272.611 ms**.
-- Rootfs: Alpine **8,888 KiB and 16 packages**; Rattle **81,864 KiB and 43 packages**.
+- Median paired Alpine-minus-Rattle difference: **−21.794 ms**.
+- p95: Alpine **9,649.135 ms** (cold-start outlier); Rattle **915.719 ms**.
+- Images: Alpine **3.88 MB**; Rattle **63.50 MB**. Rootfs: Alpine **8,888 KiB and 16 packages**; Rattle **81,912 KiB and 44 packages**.
 - Rattle includes OpenRC, kernel/initramfs, and RONIN Core 0.1.0; the images are not feature-equivalent.
 
-The two views of the same sample are not conclusive: the unpaired median slightly favours Rattle, while the paired median and win count favour Alpine. Treat this as a mixed result, not a win for either system. This test measures only Docker container lifecycle. It does not measure UEFI boot, kernel boot time, peak memory, throughput, security, or overall performance.
+The paired reading slightly favours Alpine in this run (6/10), but the large spread and cold-start outlier prevent a global conclusion. This measures Docker container lifecycle only; it does not measure UEFI boot, kernel boot time, peak memory, throughput, security, or overall performance.
 
 ## 6. Android as a v1 deployment target
 
@@ -348,13 +352,7 @@ The decision is deferred. Before announcing support, real ARM64 devices will be 
 
 The detailed plan, gates, and acceptance criteria are in [distro/ROADMAP.md](distro/ROADMAP.md).
 
-## Plan de ejecución posterior a C1 / Post-C1 execution plan
-
-**ES —** C1 y C2 han superado sus gates de laboratorio. El siguiente paso principal es C3: especificar e implementar instalador y recuperación sobre el usuario no-root ya probado. C5 (threat model, SBOM, claves, permisos y política CVE) continúa como línea transversal; C4 depende de C3 y de la cadena de firma. C6/C7 pueden avanzar aislados del camino crítico, C8 exige perfiles equivalentes, y C9–C11 siguen siendo gates posteriores. Android ARM64 permanece como objetivo opcional separado. Los criterios detallados están en [distro/ROADMAP.md](distro/ROADMAP.md).
-
-**EN —** C1 and C2 have passed their laboratory gates. The next main step is C3: specify and implement an installer and recovery path on top of the tested non-root account. C5 (threat model, SBOM, keys, permissions, and CVE policy) continues as a cross-cutting workstream; C4 depends on C3 and the signing chain. C6/C7 may progress away from the boot-critical path, C8 requires equivalent profiles, and C9–C11 remain later gates. Android ARM64 remains a separate optional target. Detailed criteria are in [distro/ROADMAP.md](distro/ROADMAP.md).
-
-## Post-C1 execution plan
+## Post-C2 execution plan
 
 C1 and C2 have passed their laboratory gates. The next main step is C3: specify and implement an installer and recovery path on top of the tested non-root account. C5 (threat model, SBOM, keys, permissions, and CVE policy) continues as a cross-cutting workstream; C4 depends on C3 and the signing chain. C6/C7 may progress away from the boot-critical path, C8 requires equivalent profiles, and C9–C11 remain later gates. Android ARM64 remains a separate optional target. Detailed criteria are in [distro/ROADMAP.md](distro/ROADMAP.md).
 
