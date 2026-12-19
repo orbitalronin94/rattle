@@ -198,7 +198,7 @@ def verify_non_root_and_doas(serial: socket.socket, serial_log) -> bytes:
     serial.sendall((C2_TEST_USERNAME + "\n").encode())
     data.extend(wait_serial(serial, serial_log, rb"[Pp]assword:\s*$", 45))
     serial.sendall(C2_TEST_PASSWORD + b"\n")
-    data.extend(wait_serial(serial, serial_log, rb"[$#] ?$", 45))
+    data.extend(wait_serial(serial, serial_log, rb"[$#] ?\\r?$", 45))
     serial.sendall(
         b"printf 'RONIN_C2_UID='; id -u; "
         b"doas sh -c 'id -u; echo RONIN_C2_DOAS_OK'\n"
@@ -378,7 +378,7 @@ def main() -> int:
             "clean_guest_shutdown": all(item["clean_shutdown"] for item in runs),
             "acpi_handler_marker": all(item["acpi_handler_marker"] for item in runs),
             "kernel_powerdown": all(item["kernel_powerdown"] for item in runs),
-            "firstboot_user_created": any(item["firstboot_user_created"] for item in runs),
+            "firstboot_user_created": runs[0]["firstboot_user_created"],
             "firstboot_bypassed_after_marker": all(item["firstboot_bypassed_after_marker"] for item in runs[1:]),
             "non_root_login": all(item["non_root_login"] for item in runs),
             "authenticated_doas": all(item["authenticated_doas"] for item in runs),
