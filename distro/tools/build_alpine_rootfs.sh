@@ -48,7 +48,7 @@ printf '%s\n' \
 
 apk --root "$ROOTFS_DIR" --initdb --arch "$ARCH" \
   --keys-dir /etc/apk/keys --repositories-file "$OUT_DIR/repositories" \
-  add alpine-base openrc linux-virt evtest
+  add alpine-base openrc linux-virt evtest doas
 
 # Build the in-tree RONIN Core APK with an ephemeral CI signing key, trust its
 # public half inside the target rootfs, and install the signed local package.
@@ -64,12 +64,16 @@ install -m 0644 "$PUBKEY" "$ROOTFS_DIR/etc/apk/keys/$(basename "$PUBKEY")"
 )
 APK_FILE="$(find "$REPO_ROOT" "$HOME" -type f -name 'ronin-core-*.apk' -print -quit 2>/dev/null || true)"
 [ -n "$APK_FILE" ] && [ -f "$APK_FILE" ] || { echo "RONIN Core APK was not produced" >&2; exit 2; }
-# Preserve the exact CI-signed package and ephemeral public key so the Alpine
-# reference rootfs can install the identical package version for fair A/B tests.
+# Preserve the exact CI-signed package and its original key filename for the
+# package-equivalent Alpine reference rootfs.
 install -m 0644 "$APK_FILE" "$OUT_DIR/ronin-core.apk"
 install -m 0644 "$PUBKEY" "$OUT_DIR/$(basename "$PUBKEY")"
 apk --root "$ROOTFS_DIR" --repositories-file "$OUT_DIR/repositories" \
   --keys-dir "$ROOTFS_DIR/etc/apk/keys" add "$APK_FILE"
+# Remove Alpine's disabled sample policy and any drop-ins. C2 creates the
+# only active policy after the first user has set a password.
+rm -f "$ROOTFS_DIR/etc/doas.conf"
+rm -rf "$ROOTFS_DIR/etc/doas.d"
 if ! chroot "$ROOTFS_DIR" /usr/bin/ronin-core --version > "$OUT_DIR/ronin-core-version.txt"; then
   echo "RONIN Core chroot version probe failed; inspecting loader and binary" >&2
   ls -l "$ROOTFS_DIR/usr/bin/ronin-core" "$ROOTFS_DIR/lib/ld-musl-$ARCH.so.1" >&2 || true
@@ -93,10 +97,20 @@ if grep -q '^root::' "$ROOTFS_DIR/etc/shadow"; then
   sed -i 's/^root::/root:!:/' "$ROOTFS_DIR/etc/shadow"
 fi
 grep -q '^root:!:' "$ROOTFS_DIR/etc/shadow"
-if ! grep -q '^ttyS0:' "$ROOTFS_DIR/etc/inittab"; then
-  printf '%s\n' 'ttyS0::respawn:/sbin/getty -L 115200 ttyS0 vt100' >> "$ROOTFS_DIR/etc/inittab"
+# The first-boot wrapper owns ttyS0, then execs getty after provisioning.
+sed -i '/^ttyS0:/d' "$ROOTFS_DIR/etc/inittab"
+install -Dm755 "$REPO_ROOT/distro/tools/rattle-firstboot-console.sh" \
+  "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console"
+sh -n "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console"
+printf '%s\n' 'ttyS0::respawn:/usr/sbin/rattle-firstboot-console' >> "$ROOTFS_DIR/etc/inittab"
+grep -q 'rattle-firstboot-console' "$ROOTFS_DIR/etc/inittab"
+test -x "$ROOTFS_DIR/usr/bin/doas"
+if ! grep -q '^wheel:' "$ROOTFS_DIR/etc/group"; then
+  chroot "$ROOTFS_DIR" addgroup -S wheel
 fi
-grep -q '^ttyS0::respawn:' "$ROOTFS_DIR/etc/inittab"
+grep -q '^wheel:' "$ROOTFS_DIR/etc/group"
+test ! -e "$ROOTFS_DIR/etc/doas.conf"
+test ! -e "$ROOTFS_DIR/etc/doas.d"
 
 if [ "$RONIN_CORE_SMOKE" = "1" ]; then
   # Run the RONIN Core CLI from the booted guest, not only in the build chroot.
@@ -163,8 +177,7 @@ EOF
   ln -sf /etc/init.d/local "$ROOTFS_DIR/etc/runlevels/default/local"
 
 else
-  # Guest-side diagnostic smoke is CI-only: do not run evtest, tail, or the
-  # RONIN Core probe on every normal boot.
+  # Guest-side diagnostic smoke is CI-only: keep evtest/tail off normal boots.
   rm -f "$ROOTFS_DIR/etc/local.d/ronin-core-smoke.start"
   rm -f "$ROOTFS_DIR/etc/runlevels/default/local"
 fi
@@ -232,6 +245,9 @@ printf '%s\n' "schema=rattle-ronin-rootfs-manifest-v2" \
   "alpine_branch=$ALPINE_BRANCH" "architecture=$ARCH" \
   "kernel_package=linux-virt" "init=OpenRC" "libc=musl" \
   "ronin_core=installed-from-in-tree-signed-apk" \
+  "firstboot_console=local-interactive-user-provisioning" \
+  "privilege_tool=doas" "admin_group=wheel" "doas_requires_password=yes" \
+  "root_account=locked" \
   "ronin_core_version=$(cat "$OUT_DIR/ronin-core-version.txt")" \
   "ronin_core_smoke=$RONIN_CORE_SMOKE" \
   "package_count=$(wc -l < "$OUT_DIR/packages.txt" | tr -d ' ')" \
