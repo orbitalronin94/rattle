@@ -203,7 +203,8 @@ sysfs /sys   sysfs defaults  0 0
 devpts /dev/pts devpts gid=5,mode=620 0 0
 tmpfs /run   tmpfs mode=0755,nosuid,nodev 0 0
 EOF
-# DHCP is requested by the UEFI kernel command line (ip=dhcp); do not duplicate it in ifupdown config.
+# Kernel ip=dhcp owns address configuration; an empty ifupdown source keeps OpenRC networking parseable.
+ln -s /dev/null "$ROOTFS_DIR/etc/network/interfaces"
 cat > "$ROOTFS_DIR/etc/motd" <<'EOF'
 Rattle Ronin bootstrap
 Laboratory image — not a production distribution.
