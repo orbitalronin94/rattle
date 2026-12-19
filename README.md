@@ -159,7 +159,7 @@ Ya está decidido:
 
 En preparación:
 - Baseline container-level de Alpine 3.25.1 obtenida: mediana 94,809 ms en 10 muestras; p95 3.398,536 ms por un primer arranque frío. Es una medición de contenedor mínimo, no de arranque del sistema.
-- Smoke test UEFI/OVMF en QEMU sobre la ISO oficial Alpine virt, con consola serie y artefactos; pendiente de resultado.
+- El primer smoke UEFI/OVMF ya alcanza GRUB, kernel Alpine 3.25 y login root en QEMU; el probe de comandos serie falló y estamos corrigiéndolo para validar red y apagado.
 - Workflows de GitHub Actions para conservar resultados y logs.
 - Roadmap de C0 a 1.0 con criterios de aceptación.
 
