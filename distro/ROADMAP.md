@@ -77,7 +77,7 @@ Nunca se mezclarán resultados de A y B. / Results from A and B must never be mi
 
 **Aceptación / Acceptance:** 20/20 ciclos completos con evidencia serial/JSON; root sigue bloqueado; sin credenciales por defecto; no contar un quit del monitor como apagado limpio. / 20/20 complete cycles with serial/JSON evidence; root remains locked; no default credentials; a monitor quit does not count as clean shutdown.
 
-**Estado / Status: 17/20 CICLOS CONFIRMADOS; 20/20 PENDIENTE / 17/20 CYCLES CONFIRMED; 20/20 PENDING.** El run [50482613276](https://github.com/orbitalronin94/rattle/actions/runs/50482613276) confirmó cuatro ciclos en el grupo 4 y cuatro en el grupo 5 mediante JSON con todos los checks a true. Los grupos 1, 2 y 3 tienen tres ciclos cada uno demostrados por logs seriales con login, RONIN_ACPI_POWER_EVENT y Power down; sus cuartos ciclos quedaron incompletos. Los tres jobs se cancelaron durante actualizaciones de la rama y no se cuentan. Total verificable: 17/20. Hace falta repetir los cinco grupos sin cancelar jobs para cerrar C1. La PR [#24](https://github.com/orbitalronin94/rattle/pull/24) permanece abierta como draft. / Run [50482613276](https://github.com/orbitalronin94/rattle/actions/runs/50482613276) confirmed four cycles in group 4 and four in group 5 through JSON reports with every check true. Groups 1, 2, and 3 each have three cycles demonstrated by serial logs containing login, RONIN_ACPI_POWER_EVENT, and Power down; their fourth cycles remained incomplete. Those three jobs were cancelled during branch updates and are not counted. Verifiable total: 17/20. The five groups must be rerun without cancelling jobs to close C1. [PR #24](https://github.com/orbitalronin94/rattle/pull/24) remains open as a draft.
+**Estado / Status: 20/20 CICLOS COMPLETOS; C1 SUPERADO / 20/20 CYCLES COMPLETE; C1 PASSED.** El run [50483272297](https://github.com/orbitalronin94/rattle/actions/runs/50483272297), sobre el HEAD exacto de la PR #24 (`42c35716bad481dda39d5d2bd8a7bb8ec3d1e053`), terminó con éxito: los cinco grupos completaron 4/4 ciclos. Los cinco JSON de evidencia confirman UEFI/OVMF, GPT, login/hostname, DHCP, ejecución de RONIN Core, handler ACPI, marcador `RONIN_ACPI_POWER_EVENT`, `Power down` del kernel y apagado limpio en cada ciclo. Los 20 logs serie individuales confirman los marcadores de login, ACPI y apagado. Mediana observada de arranque hasta la prueba de login: 59,887 s (rango 42,020–71,119 s); mediana de apagado: 5,880 s (rango 5,186–7,613 s), bajo QEMU/TCG en CI; no son tiempos de hardware físico. Todos los ocho check-runs del commit probado terminaron SUCCESS. / Run [50483272297](https://github.com/orbitalronin94/rattle/actions/runs/50483272297), on the exact PR #24 HEAD (`42c35716bad481dda39d5d2bd8a7bb8ec3d1d053`), completed successfully: all five groups passed 4/4 cycles. All five evidence JSON files confirm UEFI/OVMF, GPT, login/hostname, DHCP, RONIN Core execution, ACPI handler, `RONIN_ACPI_POWER_EVENT` marker, kernel `Power down`, and clean shutdown on every cycle. The 20 individual serial logs confirm login, ACPI, and shutdown markers. Observed median boot-to-login-test time: 59.887 s (range 42.020–71.119 s); median shutdown: 5.880 s (range 5.186–7.613 s), under QEMU/TCG in CI; these are not physical-hardware timings. All eight check runs for the tested commit concluded SUCCESS.
 
 ## C2 — Sistema mínimo utilizable / Usable minimal system
 
@@ -151,7 +151,7 @@ Nunca se mezclarán resultados de A y B. / Results from A and B must never be mi
 
 **Aceptación / Acceptance:** mejoras repetibles en al menos tres workloads de alto valor, sin regresiones en puertas de calidad; publicar también pérdidas. / Repeatable improvements on at least three high-value workloads, with no quality-gate regressions; publish losses too.
 
-**Estado / Status: PENDIENTE / PENDING.** El benchmark Docker actual es diagnóstico limitado, no una victoria de rendimiento. Run [50481523599](https://github.com/orbitalronin94/rattle/actions/runs/50481523599): diez parejas; mediana Alpine 180,697 ms y Rattle 191,191 ms; Rattle 1 win y Alpine 9. Imágenes no equivalentes (16 vs 43 paquetes; 8.888 vs 81.864 KiB de rootfs). / The current Docker benchmark is limited diagnostic evidence, not a performance win. Run [50481523599](https://github.com/orbitalronin94/rattle/actions/runs/50481523599): ten pairs; Alpine median 180.697 ms and Rattle 191.191 ms; Rattle 1 win and Alpine 9. Images are not equivalent (16 vs 43 packages; 8,888 vs 81,864 KiB rootfs).
+**Estado / Status: PENDIENTE / PENDING.** El benchmark Docker más reciente es diagnóstico limitado, no una victoria de rendimiento. Run [50483272269](https://github.com/orbitalronin94/rattle/actions/runs/50483272269): diez parejas; mediana independiente Alpine 164,615 ms y Rattle 162,715 ms, pero razón pareada mediana 0,9558; Rattle ganó 4 parejas y Alpine 6. La mediana simple favorece levemente a Rattle, mientras que la comparación pareada favorece a Alpine: resultado mixto, sin ganador concluyente. Imágenes no equivalentes (16 vs 43 paquetes; 8.888 vs 81.864 KiB de rootfs). / The latest Docker benchmark is limited diagnostic evidence, not a performance win. Run [50483272269](https://github.com/orbitalronin94/rattle/actions/runs/50483272269): ten pairs; independent Alpine median 164.615 ms and Rattle 162.715 ms, but paired median ratio 0.9558; Rattle won 4 pairs and Alpine 6. The simple median slightly favours Rattle, while the paired comparison favours Alpine: mixed result, with no conclusive winner. Images are not equivalent (16 vs 43 packages; 8,888 vs 81,864 KiB rootfs).
 
 ### C9 — Compatibilidad y hardware real / Real hardware and compatibility
 
@@ -210,6 +210,74 @@ Nunca se mezclarán resultados de A y B. / Results from A and B must never be mi
 
 **Estado / Status: OBJETIVO FUTURO, NO IMPLEMENTADO / FUTURE TARGET, NOT IMPLEMENTED.** Android no bloquea el trabajo x86-64 actual; se abordará tras estabilizar la base Linux y el runtime. / Android does not block current x86-64 work; it will be addressed after the Linux base and runtime are stable.
 
+## 1.2 Plan de ejecución C2–C11 / C2–C11 execution plan
+
+Este plan prepara el trabajo posterior a C1 sin adelantar implementaciones que dependan de un arranque estable. Los diseños y auditorías pueden prepararse en paralelo; los cambios sobre rootfs, imagen o servicios quedan sujetos a sus gates. / This plan prepares work after C1 without starting implementations that depend on a stable boot path. Designs and audits may be prepared in parallel; changes to the rootfs, image, or services remain gated.
+
+### Orden y dependencias / Order and dependencies
+
+| Orden | Checkpoint | Dependencia principal | Estrategia |
+|---|---|---|---|
+| 1 | C2 — usuario y sistema mínimo / user and minimal system | C1 cerrado | Implementar primero el flujo seguro de primer arranque. |
+| 2 | C5 — seguridad base / baseline security | C2 diseño; continúa en paralelo | Threat model, SBOM, claves, permisos y política de vulnerabilidades desde el principio. |
+| 3 | C3 — instalación y recuperación / installer and recovery | C2 estable | Diseñar instalación sobre particiones explícitas y recuperación verificable. |
+| 4 | C4 — actualización y rollback / updates and rollback | C3 particionado/estado estable; C5 firmas | Añadir transacciones y rollback antes de beta. |
+| 5 | C6 — Rattle + AnTT | toolchain fijado | Integración incremental, aislada del camino crítico de arranque. |
+| 6 | C7 — RONIN Core | C2 usable; packaging C5 | Ampliar casos funcionales y documentación de límites. |
+| 7 | C8 — rendimiento | perfiles equivalentes de C2/C3 | Benchmark pareado del sistema con perfiles funcionalmente equivalentes. |
+| 8 | C9 — hardware real | C2/C3/C4 suficientemente estables | Matriz de dispositivos y compatibilidad real. |
+| 9 | C10 — beta pública | C3/C4/C5/C7/C9 gates | Canal testing, releases firmadas y soporte de incidencias. |
+| 10 | C11 — 1.0 | Todos los gates anteriores | Declaración de mantenimiento y política de releases. |
+
+C5 comienza como trabajo transversal desde ahora: no se pospone hasta el final. C6 y C7 pueden avanzar en ramas separadas siempre que no introduzcan dependencias críticas ni retrasen C2. Android v1 permanece como línea opcional posterior a la estabilización ARM64; no forma parte del gate x86-64 de 1.0 salvo que se decida expresamente. / C5 starts as cross-cutting work now; it is not deferred until the end. C6 and C7 may progress on separate branches as long as they introduce no critical dependencies and do not delay C2. Android v1 remains an optional track after ARM64 stabilisation; it is not part of the x86-64 1.0 gate unless explicitly decided.
+
+### C2 — implementación por incrementos / implementation increments
+
+1. **C2-A: identidad y primer arranque / identity and first boot.** Crear usuario interactivo; contraseña sin eco; no registrar secretos; bloquear login root; marker de estado atómico y root-owned. / Create an interactive user; disable password echo; never log secrets; keep root login locked; use an atomic, root-owned state marker.
+2. **C2-B: privilegios / privileges.** Elegir explícitamente wheel/doas o alternativa mínima tras revisar paquetes y configuración Alpine. No otorgar sudo genérico ni permisos amplios por comodidad. / Explicitly choose wheel/doas or a minimal alternative after reviewing Alpine packages and configuration. Do not grant broad sudo-like privileges for convenience.
+3. **C2-C: recuperación / recovery.** Reanudar o reiniciar de forma segura tras corte de energía, marker ausente/corrupto o contraseña no establecida. / Safely resume or restart after power loss, missing/corrupt marker, or incomplete password setup.
+4. **C2-D: integración / integration.** Primer login no-root, shell, red, almacenamiento persistente, reinicio y permisos. / Non-root first login, shell, networking, persistent storage, reboot, and permissions.
+
+**Gate C2:** tests automatizados de usuario no-root, autenticación administrativa, secretos ausentes de logs/artefactos, repetición idempotente, interrupción y recuperación; root permanece bloqueado. / **C2 gate:** automated tests for non-root user, authenticated administration, no secrets in logs/artifacts, idempotent reruns, interruption, and recovery; root remains locked.
+
+### C3–C5 — base instalable, recuperable y actualizable / installable, recoverable, updatable foundation
+
+- **C3-A:** especificación de disco y particiones; detectar destino y exigir confirmación inequívoca antes de cualquier escritura destructiva. / Specify disk layout and partitions; detect the target and require explicit confirmation before destructive writes.
+- **C3-B:** instalación reproducible en disco virtual vacío, validación de bootloader/UUID/fstab y primer arranque. / Reproducible installation to a blank virtual disk; validate bootloader, UUIDs, fstab, and first boot.
+- **C3-C:** modo rescue independiente del sistema instalado; backup/restore con checksums y ensayo de disco dañado. / Rescue mode independent of the installed system; checksum-verified backup/restore and damaged-disk drill.
+- **C4-A:** repositorio firmado, claves de confianza y rotación documentada; versiones y dependencias fijadas. / Signed repository, trust keys and documented rotation; pinned versions and dependencies.
+- **C4-B:** transacción de actualización con estado previo recuperable; simular corte durante descarga, instalación y reinicio. / Transactional update with recoverable previous state; simulate power loss during download, installation, and reboot.
+- **C4-C:** rollback probado desde fallo de arranque y desde sistema arrancado; no declarar atomicidad sin evidencia. / Prove rollback from both boot failure and a running system; do not claim atomicity without evidence.
+- **C5-A:** SBOM por artefacto, hashes, procedencia de fuentes, licencias y versiones. / Per-artifact SBOM, hashes, source provenance, licenses, and versions.
+- **C5-B:** separar claves de CI, firma de release y claves del sistema; definir rotación y revocación. / Separate CI keys, release-signing keys, and system keys; define rotation and revocation.
+- **C5-C:** threat model, permisos por servicio, superficie de red, política CVE y proceso de divulgación. / Threat model, per-service permissions, network attack surface, CVE policy, and disclosure process.
+
+**Gates C3–C5:** instalación nunca escribe fuera del destino confirmado; rescate restaura datos verificables; actualizaciones autenticadas sobreviven a interrupciones o revierten; artefactos tienen SBOM/procedencia y no contienen secretos. / **C3–C5 gates:** installer never writes outside the confirmed target; rescue restores verifiable data; authenticated updates survive interruption or roll back; artifacts have SBOM/provenance and contain no secrets.
+
+### C6–C8 — integración y calidad medible / integration and measurable quality
+
+- **C6:** fijar upstream Rattle/AnTT por commit; build reproducible; documentar trusted computing base y límites exactos de las garantías. Integrar primero como herramienta de desarrollo, no como dependencia de boot. / Pin upstream Rattle/AnTT by commit; reproducible build; document the trusted computing base and exact guarantee boundaries. Integrate first as a development tool, not a boot dependency.
+- **C7:** ampliar RONIN Core con casos de uso representativos, pruebas de errores y límites numéricos; comparar Rust y oracle Python; verificar instalación, actualización y ejecución como usuario normal. / Expand RONIN Core with representative use cases, error tests, and numerical limits; compare Rust with the Python oracle; verify installation, update, and execution as an ordinary user.
+- **C8:** definir perfiles Alpine/Rattle equivalentes (paquetes, servicios, kernel, workload); medir boot-to-login, idle/peak memory, disk footprint, build y workloads; ejecutar diez o más parejas alternadas; publicar muestras y pérdidas. / Define equivalent Alpine/Rattle profiles (packages, services, kernel, workload); measure boot-to-login, idle/peak memory, disk footprint, build, and workloads; run ten or more alternating pairs; publish samples and losses.
+
+**Gates C6–C8:** no claims de verificación más amplios que las obligaciones probadas; suite funcional reproducible; benchmark equivalente con dispersión y resultados negativos publicados. / **C6–C8 gates:** no verification claims beyond tested obligations; reproducible functional suite; equivalent benchmark with spread and negative results published.
+
+### C9–C11 — hardware, beta y mantenimiento / hardware, beta, and maintenance
+
+- **C9:** empezar con dos perfiles x86-64 distintos; registrar firmware, CPU, RAM, GPU, almacenamiento y NIC; etiquetar cada función PASS/FAIL/NOT TESTED. / Start with two different x86-64 profiles; record firmware, CPU, RAM, GPU, storage, and NIC; label each feature PASS/FAIL/NOT TESTED.
+- **C10:** abrir canal testing separado de stable; publicar notas, hashes, SBOM, firmas, requisitos, problemas conocidos y procedimiento de recuperación; recoger fallos reproducibles. / Open a testing channel separate from stable; publish release notes, hashes, SBOM, signatures, requirements, known issues, and recovery procedure; collect reproducible failures.
+- **C11:** establecer responsables, calendario de seguridad, política de soporte, compatibilidad, proceso de release y criterios de retirada de versiones. / Establish maintainers, security cadence, support policy, compatibility, release process, and version deprecation criteria.
+
+**Gate 1.0:** instalación, primer usuario, actualización firmada, rollback, rescate, hardware soportado, SBOM/procedencia, documentación dual y proceso de mantenimiento probados. Cualquier elemento sin prueba queda marcado como no soportado, no se presume correcto. / **1.0 gate:** installation, first user, signed update, rollback, rescue, supported hardware, SBOM/provenance, bilingual documentation, and maintenance process tested. Anything untested is marked unsupported, never assumed to work.
+
+### Gestión de trabajo paralelo / Parallel-work management
+
+- Mantener C1 en su rama y no hacer pushes mientras corre la matriz. / Keep C1 on its own branch and do not push while the matrix is running.
+- Preparar diseños, threat model, test plans y prototipos aislados en ramas separadas. / Prepare designs, threat models, test plans, and isolated prototypes on separate branches.
+- Cada PR debe tener alcance pequeño, criterio de aceptación, pruebas y rollback claro. / Each PR must have a small scope, acceptance criteria, tests, and a clear rollback.
+- No ejecutar dos cambios que modifiquen el mismo rootfs/workflow a la vez. / Do not run two changes that modify the same rootfs/workflow concurrently.
+- Integrar C2 solo tras C1; C3 tras estabilizar C2; C4 tras definir el estado instalable y las claves de C5. / Integrate C2 only after C1; C3 after C2 stabilises; C4 after installable state and C5 keys are defined.
+
 ## 2. Matriz de pruebas obligatoria / Mandatory test matrix
 
 | Dominio / Domain | Prueba / Test | Evidencia / Evidence |
@@ -246,9 +314,9 @@ Nunca se mezclarán resultados de A y B. / Results from A and B must never be mi
 | Integración inicial de RONIN Core / Initial RONIN Core integration | Rust runtime, parity CI, APK, guest smoke test |
 | Rootfs Alpine 3.25 / Alpine rootfs | Build CI pasa / CI build passes |
 | Disco GPT/UEFI / GPT/UEFI disk | Build CI pasa; guest boot previously demonstrated / CI build passes; guest boot previously demonstrated |
-| C1 20 ciclos ACPI / C1 20 ACPI cycles | 17/20 confirmados; repetición ininterrumpida pendiente / 17/20 confirmed; uninterrupted rerun pending |
-| C2 primer usuario / First user | Diseño en PR #26; bloqueado por C1 / Design in PR #26; gated on C1 |
+| C1 20 ciclos ACPI / C1 20 ACPI cycles | 20/20 completos; CI SUCCESS / 20/20 complete; CI SUCCESS |
+| C2 primer usuario / First user | Diseño en PR #26; implementación desbloqueada tras integrar C1 / Design in PR #26; implementation unblocked after C1 integration |
 | Android v1 | Objetivo opcional; Termux/proot vs rooted chroot sin decidir / Optional target; Termux/proot vs rooted chroot undecided |
 | C0/C8 benchmarks | Container baseline only; feature-equivalent and UEFI pair tests still needed / Solo baseline de contenedor; faltan comparación equivalente y boot UEFI pareado |
 
-**Siguiente acción ejecutable / Next executable action:** repetir los cinco grupos sin cancelar jobs para demostrar 20/20 ciclos; inspeccionar cualquier fallo restante en evtest y logs seriales. No fusionar PR #24 antes de cumplir la aceptación C1. Después desbloquear la implementación C2. / Rerun all five groups without cancelling jobs to demonstrate 20/20 cycles; inspect evtest and serial logs for any remaining failure. Do not merge PR #24 before C1 acceptance. Then unblock C2 implementation.
+**Siguiente acción ejecutable / Next executable action:** C1 ha superado su gate y PR #24 está integrada. Revisar la especificación C2 y comenzar su implementación en una rama aislada. / C1 has passed its gate and PR #24 is merged. Review the C2 specification and begin implementation on an isolated branch.
