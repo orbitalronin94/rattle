@@ -29,6 +29,11 @@ jobs:
         run: apk add --no-cache coreutils tar gzip grub-efi mtools dosfstools e2fsprogs gptfdisk
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Static validation
+        run: |
+          sh -n distro/tools/build_alpine_rootfs.sh
+          sh -n distro/tools/build_uefi_disk.sh
+          python3 -m py_compile distro/tools/rattle_uefi_smoke.py
       - name: Build rootfs
         run: |
           ROOTFS_DIR="$GITHUB_WORKSPACE/out/rootfs" \
