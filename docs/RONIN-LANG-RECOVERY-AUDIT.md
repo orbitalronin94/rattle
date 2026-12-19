@@ -291,3 +291,16 @@ No archivar ni borrar `orbitalronin94/ronin-lang` todavía. Mantenerlo como orig
 Do not archive or delete `orbitalronin94/ronin-lang` yet. Keep it as the source and reference until Rattle Ronin can build, test, and distribute every selected component without depending on the separate repository.
 
 **Estado de esta auditoría / Audit status:** análisis de código y documentación completado para `main` y revisión selectiva de la rama PR #35. No se ha modificado el repositorio ronin-lang ni se ha importado código en Rattle Ronin en esta fase. / Code and documentation review completed for `main` with selective review of PR #35 branch. The ronin-lang repository has not been modified and no code has been imported into Rattle Ronin in this phase.
+
+
+---
+
+## 8. Actualización de migración — 2026-12-19 / Migration update — 2026-12-19
+
+**ES.** Tras la auditoría se ha iniciado la recuperación efectiva en [PR #13](https://github.com/orbitalronin94/rattle/pull/13). Se ha integrado en `ronin-core/` el crate Rust original (AST, parser, solver, simulador, diagnóstico, IR y CLI), los ejemplos y fixtures requeridos por sus pruebas, y la licencia MIT del código. También se ha recuperado `RONIN_1.1_Edicion_Familia.md` en `ronin-core/specification/`, junto con su `NOTICE.md`, conservando íntegramente el aviso de autoría y la licencia específica del documento. La autorización del titular permite esta copia; no se ha sustituido ni mezclado esa licencia con la MIT del código.
+
+El workflow de PR #13 ha completado con éxito los tests unitarios/conformance y el build nativo. Se ha añadido además una compilación cruzada para `x86_64-unknown-linux-musl`, cuya validación está en curso. El port todavía no está fusionado y no se ha demostrado paridad completa Python/Rust ni empaquetado apk.
+
+**EN.** Following the audit, active recovery has started in [PR #13](https://github.com/orbitalronin94/rattle/pull/13). The original Rust crate (AST, parser, solver, simulator, diagnostics, IR, and CLI), the examples and fixtures required by its tests, and the code's MIT license have been integrated under `ronin-core/`. The `RONIN_1.1_Edicion_Familia.md` source specification has also been recovered under `ronin-core/specification/`, together with its `NOTICE.md`, preserving the document's original authorship statement and separate license. The rights holder authorized this copy; its license has not been replaced or mixed with the code's MIT license.
+
+PR #13's workflow has passed the unit/conformance tests and native build. A cross-build for `x86_64-unknown-linux-musl` has also been added and is being validated. The port is not yet merged, and full Python/Rust parity or apk packaging has not been demonstrated.
