@@ -2,9 +2,9 @@
 
 ## Status / Estado
 
-**ES:** Implementación inicial en esta rama. C1 está integrado y superado con 20/20 ciclos. El primer arranque usa un wrapper root-owned que posee ttyS0, configura una cuenta local y después ejecuta getty. La aceptación final de C2 depende de CI con la matriz QEMU completa y pruebas de interrupción/recuperación.
+**ES:** C2 ha superado su gate de laboratorio en PR #30. El run 50486092003 completó 5 grupos × 4 ciclos = 20/20. Los cinco primeros arranques provisionaron una cuenta; los 15 reinicios siguientes omitieron el asistente y validaron la persistencia. El harness unitario también pasó las pruebas de interrupción/reanudación y marcador manipulado. La PR sigue abierta para revisión y merge.
 
-**EN:** Initial implementation in this branch. C1 is merged and passed with 20/20 cycles. First boot uses a root-owned wrapper that owns ttyS0, provisions a local account, and then execs getty. Final C2 acceptance depends on CI's full QEMU matrix and interruption/recovery tests.
+**EN:** C2 passed its laboratory gate in PR #30. Run 50486092003 completed 5 groups × 4 cycles = 20/20. The five first boots provisioned an account; the next 15 reboots bypassed the wizard and validated persistence. The unit harness also passed interruption/resume and tampered-marker tests. The PR remains open for review and merge.
 
 ## Security invariants / Invariantes de seguridad
 
@@ -14,7 +14,7 @@
 - User creation is idempotent and recoverable after interruption.
 - The account is added to `wheel` only after a non-empty password hash has been set.
 - OpenDoas is configured with `permit :wheel as root`; no `nopass` or `persist` option is used, so each privileged command requires authentication.
-- The doas configuration is root-owned, mode 0400, and syntax-checked before the completion marker is written.
+- The doas configuration is root-owned, mode 0400, and syntax-checked before the completion marker is written; inherited `/etc/doas.d` drop-ins are removed from the image and rejected by the wrapper.
 - No SSH daemon is enabled by default.
 - The completion marker is root-owned, mode 0600, written atomically, and accepted only after account invariants pass.
 - Password input is delegated to BusyBox `passwd`; it is not read or echoed by the wrapper.
@@ -25,7 +25,7 @@
 - El alta es idempotente y recuperable tras una interrupción.
 - La cuenta solo se añade a `wheel` después de establecer una contraseña no vacía.
 - OpenDoas usa `permit :wheel as root`; no se usa `nopass` ni `persist`, por lo que cada comando privilegiado exige autenticación.
-- La configuración doas pertenece a root, tiene modo 0400 y se valida sintácticamente antes del marcador de finalización.
+- La configuración doas pertenece a root, tiene modo 0400 y se valida sintácticamente antes del marcador de finalización; los drop-ins heredados de `/etc/doas.d` se eliminan de la imagen y el wrapper los rechaza.
 - No se habilita SSH por defecto.
 - El marcador de finalización pertenece a root, tiene modo 0600, se escribe atómicamente y solo se acepta tras validar las invariantes de la cuenta.
 - La contraseña se introduce mediante BusyBox `passwd`; el wrapper no la lee ni la muestra.
@@ -104,6 +104,6 @@
 
 ## Scope / Alcance
 
-C2 does not create an installer, persistent update system, rollback, recovery image, or physical-hardware support claim. The current disk remains a laboratory artifact. C2 is not complete until the full CI matrix and all acceptance tests pass.
+C2 does not create an installer, persistent update system, rollback, recovery image, or physical-hardware support claim. The current disk remains a laboratory artifact. C2 passed its full CI acceptance gate in run [50486092003](https://github.com/orbitalronin94/rattle/actions/runs/50486092003): 20/20 UEFI cycles, non-root login, authenticated doas, no password echo, persistent marker, DHCP, RONIN Core, and clean ACPI shutdown. The implementation is in PR #30 and remains subject to review/merge.
 
-C2 no crea un instalador, sistema de actualización persistente, rollback, imagen de rescate ni afirmación de soporte de hardware físico. El disco actual sigue siendo un artefacto de laboratorio. C2 no se considera completado hasta superar la matriz CI completa y todas las pruebas de aceptación.
+C2 no crea un instalador, sistema de actualización persistente, rollback, imagen de rescate ni afirmación de soporte de hardware físico. El disco actual sigue siendo un artefacto de laboratorio. C2 superó su gate completo de aceptación CI en el run [50486092003](https://github.com/orbitalronin94/rattle/actions/runs/50486092003): 20/20 ciclos UEFI, login no-root, doas autenticado, contraseña no mostrada, marcador persistente, DHCP, RONIN Core y apagado ACPI limpio. La implementación está en PR #30 y sigue pendiente de revisión/merge.
