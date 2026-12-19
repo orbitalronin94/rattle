@@ -2,6 +2,7 @@
 # Build the first Rattle Ronin Alpine/musl rootfs bootstrap, including RONIN Core.
 # Run inside Alpine 3.25 as root. This is a rootfs artifact, not a release image.
 set -eu
+[ "${TRACE:-0}" = "1" ] && set -x
 
 ALPINE_BRANCH="${ALPINE_BRANCH:-v3.25}"
 ROOTFS_DIR="${ROOTFS_DIR:-$PWD/out/rootfs}"
