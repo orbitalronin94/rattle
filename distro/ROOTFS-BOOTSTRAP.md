@@ -4,7 +4,7 @@
 
 **ES:** El builder crea un rootfs Alpine 3.25/musl con OpenRC, BusyBox, apk, kernel virt e initramfs. También construye el paquete APK de RONIN Core desde el crate Rust incluido en este repositorio, lo firma con una clave efímera de CI, instala la clave pública en el rootfs e instala el APK mediante apk. El builder ejecuta `ronin-core --version` dentro de un chroot antes de empaquetar el rootfs. Es un artefacto de laboratorio, no una release.
 
-**EN:** The builder creates an Alpine 3.25/musl rootfs with OpenRC, BusyBox, apk, the virt kernel and initramfs. It also builds the RONIN Core APK from the Rust crate in this repository, signs it with an ephemeral CI key, installs the public key into the rootfs, and installs the APK through apk. The builder runs `ronin-core --version` inside a chroot before archiving the rootfs. It installs BusyBox `acpid`, enables its OpenRC service, and maps the `PWRB` and `PWRF` input events through `/etc/acpid.conf` to an executable `/etc/acpi/power-button` handler. This is BusyBox acpid's key-to-handler mechanism; acpid2-style files under `/etc/acpi/events` are not used by this applet. This is a laboratory artifact, not a release.
+**EN:** The builder creates an Alpine 3.25/musl rootfs with OpenRC, BusyBox, apk, the virt kernel and initramfs. It also builds the RONIN Core APK from the Rust crate in this repository, signs it with an ephemeral CI key, installs the public key into the rootfs, and installs the APK through apk. The builder runs `ronin-core --version` inside a chroot before archiving the rootfs. It also enables an OpenRC `local.d` hook that executes the CLI inside the booted guest and writes `RONIN_CORE_SMOKE_OK` to the serial console. It installs BusyBox `acpid`, enables its OpenRC service, and maps the `PWRB` and `PWRF` input events through `/etc/acpid.conf` to an executable `/etc/acpi/power-button` handler. This is BusyBox acpid's key-to-handler mechanism; acpid2-style files under `/etc/acpi/events` are not used by this applet. This is a laboratory artifact, not a release.
 
 ## Build / Construcción
 
@@ -24,6 +24,7 @@ The build requires the in-tree `ronin-core/rust/Cargo.toml` and `distro/packages
 - `packages.txt` — exact installed package versions, including `ronin-core`.
 - `rootfs-manifest.txt` — versioned build scope and RONIN Core version.
 - `ronin-core-version.txt` — CLI version output from inside chroot.
+- `/etc/local.d/ronin-core-smoke.start` — guest-side CLI test executed by OpenRC.
 - `repositories` — Alpine repository inputs.
 - `SHA256SUMS` — artifact checksums.
 
