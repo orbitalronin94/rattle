@@ -53,9 +53,9 @@ The build requires the in-tree `ronin-core/rust/Cargo.toml` and `distro/packages
 
 ## Next gate / Siguiente etapa
 
-**ES:** C1 y C2 han superado sus gates. El siguiente gate es C3: diseñar instalador, particionado seguro y recuperación. C5 (threat model, SBOM, claves y política CVE) continúa en paralelo. Mantener el baseline upstream de Alpine separado.
+**ES:** C1 y C2 han superado sus gates. Los diseños C3 (instalador/recuperación) y C5 (threat model) están en PR #31. Son especificaciones, no implementaciones. El siguiente trabajo es revisar esos diseños y después implementar C3 con pruebas de seguridad de disco destino. Mantener el baseline upstream de Alpine separado.
 
-**EN:** C1 and C2 have passed their gates. The next gate is C3: design the installer, safe partitioning, and recovery. C5 (threat model, SBOM, keys, and CVE policy) continues in parallel. Keep the upstream Alpine baseline separate.
+**EN:** C1 and C2 have passed their gates. The C3 (installer/recovery) and C5 (threat model) designs are in PR #31. They are specifications, not implementations. Next, review these designs and then implement C3 with target-disk safety tests. Keep the upstream Alpine baseline separate.
 
 ### Benchmark Docker más reciente / Latest Docker benchmark
 
