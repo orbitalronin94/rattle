@@ -82,6 +82,18 @@ def main() -> int:
         raise SystemExit("Probe output changed between repetitions")
     alpine_median = statistics.median(times["alpine"])
     ronin_median = statistics.median(times["rattle_ronin"])
+    paired_samples = []
+    for index, (alpine_ms, ronin_ms) in enumerate(zip(times["alpine"], times["rattle_ronin"])):
+        paired_samples.append({
+            "pair": index + 1,
+            "first": "alpine" if index % 2 == 0 else "rattle_ronin",
+            "alpine_ms": round(alpine_ms, 3),
+            "rattle_ronin_ms": round(ronin_ms, 3),
+            "rattle_speedup": round(alpine_ms / ronin_ms, 4),
+            "rattle_minus_alpine_ms": round(alpine_ms - ronin_ms, 3),
+        })
+    paired_speedups = [item["rattle_speedup"] for item in paired_samples]
+    paired_deltas = [item["rattle_minus_alpine_ms"] for item in paired_samples]
     result = {
         "schema": "rattle-ronin-alpine-paired-container-v1",
         "scope": "container-start-command-stop-and-filesystem-footprint; not VM-or-kernel-boot",
@@ -102,6 +114,16 @@ def main() -> int:
             "rattle_ronin": stats(times["rattle_ronin"]),
             "median_speedup_alpine_over_rattle": round(alpine_median / ronin_median, 4),
             "interpretation": "value > 1 means Rattle Ronin was faster; < 1 means Rattle Ronin took longer",
+        },
+        "paired_analysis": {
+            "pair_order": "alternating Alpine-first and Rattle-first; same iteration index is one pair",
+            "samples": paired_samples,
+            "median_rattle_speedup": round(statistics.median(paired_speedups), 4),
+            "median_alpine_minus_rattle_ms": round(statistics.median(paired_deltas), 3),
+            "rattle_wins": sum(value > 0 for value in paired_deltas),
+            "alpine_wins": sum(value < 0 for value in paired_deltas),
+            "ties": sum(value == 0 for value in paired_deltas),
+            "interpretation": "rattle_speedup > 1 and positive alpine_minus_rattle_ms favor Rattle Ronin",
         },
         "probe_outputs": {"alpine": outputs["alpine"][0], "rattle_ronin": outputs["rattle_ronin"][0]},
         "limitations": [
