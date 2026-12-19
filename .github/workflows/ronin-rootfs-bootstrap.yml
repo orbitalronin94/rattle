@@ -51,7 +51,7 @@ jobs:
           tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/shadow | grep -q '^root:!:'
           tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/inittab | grep -q '^ttyS0::respawn:'
           test -s out/ronin-core-version.txt
-          grep -q 'ronin-core' out/ronin-core-version.txt
+          grep -q '^RONIN ' out/ronin-core-version.txt
           test -s out/packages.txt
           test -s out/SHA256SUMS
           (cd out && sha256sum -c SHA256SUMS)
