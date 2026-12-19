@@ -84,6 +84,8 @@ Los siguientes hitos corresponden a código integrado o pruebas ejecutadas. Un h
 | PR #32: inventario C3 | Inventario read-only de discos, particiones, montajes, swap y backing mapper; 7/7 tests CI. |
 | PR #33: preflight C3 | Plan dry-run con disco explícito, WWID/serie, GPT alineado y token ligado a identidad; 13/13 tests; sin modo apply ni escrituras. |
 | PR #34: SBOM C5 | SPDX 2.3 del rootfs real con 44 paquetes, 44 relaciones, digest del tar y SHA-256 verificados en run 50489184819. |
+| PR #35: secret scan C5 | Escaneo read-only del rootfs antes de publicarlo; 11/11 tests, 1.307 ficheros revisados, cero hallazgos y root/doas policy validados en run 50489909366. |
+
 
 ### Evidencia de arranque
 
@@ -152,7 +154,7 @@ La decisión está aplazada. Antes de anunciar soporte se probarán dispositivos
 | C2 | Sistema mínimo utilizable y usuario no-root | 20/20 ciclos QEMU superados en PR #30; merge y revisión pendientes |
 | C3 | Instalador y recuperación | Diseño PR #31; inventario read-only PR #32 (7 tests); preflight dry-run PR #33 (13 tests); escritura pendiente |
 | C4 | Actualizaciones seguras y rollback | Pendiente |
-| C5 | Seguridad y cadena de suministro | Threat model PR #31; SBOM SPDX 2.3 de rootfs en PR #34 (44 paquetes, hashes verificados); firma/procedencia release pendientes |
+| C5 | Seguridad y cadena de suministro | SBOM SPDX 2.3 PR #34 (44 paquetes); secret scan PR #35 (11 tests, 1.307 ficheros, 0 hallazgos); firma/procedencia release pendientes |
 | C6 | Integración Rattle + AnTT | Pendiente |
 | C7 | RONIN Core como herramienta de la distro | Runtime, APK y smoke guest; suite funcional ampliada pendiente |
 | C8 | Torneo de rendimiento | Pendiente |
@@ -274,6 +276,8 @@ The milestones below refer to integrated code or executed tests. An engineering 
 | PR #32: C3 inventory | Read-only disk, partition, mount, swap, and mapper-backing inventory; 7/7 CI tests. |
 | PR #33: C3 preflight | Dry-run plan with explicit disk, WWID/serial, aligned GPT, and identity-bound token; 13/13 tests; no apply mode or writes. |
 | PR #34: C5 SBOM | SPDX 2.3 for the actual rootfs with 44 packages, 44 relationships, archive digest, and verified SHA-256 hashes in run 50489184819. |
+| PR #35: C5 secret scan | Read-only rootfs scan before publication; 11/11 tests, 1,307 files checked, zero findings, and root/doas policy verified in run 50489909366. |
+
 
 ### Boot evidence
 
@@ -342,7 +346,7 @@ The decision is deferred. Before announcing support, real ARM64 devices will be 
 | C2 | Usable minimal system and non-root user | 20/20 QEMU cycles passed in PR #30; merge and review pending |
 | C3 | Installer and recovery | PR #31 design; PR #32 read-only inventory (7 tests); PR #33 dry-run preflight (13 tests); writes pending |
 | C4 | Safe updates and rollback | Pending |
-| C5 | Security and supply chain | PR #31 threat model; SPDX 2.3 rootfs SBOM in PR #34 (44 packages, hashes verified); release signing/provenance pending |
+| C5 | Security and supply chain | PR #34 SPDX 2.3 rootfs SBOM (44 packages); PR #35 secret scan (11 tests, 1,307 files, 0 findings); release signing/provenance pending |
 | C6 | Rattle + AnTT integration | Pending |
 | C7 | RONIN Core as a distribution tool | Runtime, APK, and guest smoke test; expanded functional suite pending |
 | C8 | Performance tournament | Pending |
