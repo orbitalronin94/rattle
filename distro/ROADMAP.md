@@ -59,6 +59,23 @@ Una mejora de rendimiento no compensa un fallo de arranque, una actualización i
 - Rattle/AnTT solo se describen como verificación cuando la prueba cubre realmente el artefacto, sus supuestos y su traducción.
 - El kernel, bootloader y userland upstream no se consideran verificados por usar herramientas Rattle.
 
+
+## 0.5 Línea paralela: Rattle upstream vs Rattle Ronin / Parallel track: upstream Rattle vs Rattle Ronin
+
+Esta comparación es independiente del scorecard de la distribución. Su objetivo es medir el valor añadido del fork y de la integración con ronin-lang frente al Rattle original. La referencia inicial es Anthropic Rattle `main` en el commit `3237c1496bb7566637d2bacf51c67d8c984d4e56`, fijado el 19-12-2026. El protocolo bilingüe, las métricas y los workloads están en [UPSTREAM-RATTLE-COMPARISON.md](../docs/UPSTREAM-RATTLE-COMPARISON.md).
+
+This comparison is independent from the distribution scorecard. It measures the value added by the fork and ronin-lang integration against original Rattle. The initial reference is Anthropic Rattle `main` at commit `3237c1496bb7566637d2bacf51c67d8c984d4e56`, pinned on 2026-12-19. The bilingual protocol, metrics, and workloads are documented in [UPSTREAM-RATTLE-COMPARISON.md](../docs/UPSTREAM-RATTLE-COMPARISON.md).
+
+**Métricas / Metrics:** bootstrap limpio e incremental, latencia de edición, RSS, disco, éxito de compilación, cobertura de tests, obligaciones AnTT, corrección/conformance, compatibilidad y coste de integrar ronin-lang.
+
+**Gate:** A/B pareado con los mismos workloads, commits, host, toolchain y configuración; al menos 10 pares; cachés frías y calientes separadas; JSON/logs por ejecución. No declarar mejora si se omiten pruebas o garantías.
+
+**Gate:** paired A/B with identical workloads, commits, host, toolchain, and configuration; at least 10 pairs; cold and warm caches kept separate; JSON/logs per run. No improvement claim is allowed if tests or guarantees are skipped.
+
+El harness de bootstrap actual mide el fork, pero aún no compara ambas worktrees. La implementación del runner pareado queda como siguiente entrega de esta línea; hasta entonces no existe una cifra válida de ventaja frente a upstream.
+
+The current bootstrap harness measures the fork but does not yet compare both worktrees. Implementing the paired runner is the next deliverable in this track; until then, there is no valid measured performance claim against upstream.
+
 ## 1. Checkpoints
 
 ### C0 — Inventario y baseline de Alpine
@@ -281,8 +298,8 @@ La 1.0 no requiere ganar en absolutamente cada métrica. Sí exige demostrar ven
 | Checkpoint | Estado |
 |---|---|
 | Arquitectura Alpine + musl + Linux upstream | decidido |
-| PR de definición de distro | abierto; pendiente de merge |
-| C0 baseline de Alpine | parcial: baseline container-level repetida y válida con 10 muestras; UEFI/QEMU pendiente; falta baseline del sistema con OpenRC y perfiles adicionales |
+| PR de definición de distro | consolidado en main |
+| C0 baseline de Alpine | parcial: container-level (10 muestras) y smoke UEFI/QEMU (release, eth0 y poweroff) pasan; falta baseline del sistema con OpenRC y perfiles adicionales |
 | C1 D0 imagen arrancable | pendiente |
 | C2 sistema utilizable | pendiente |
 | C3 instalador y recovery | pendiente |
@@ -295,4 +312,4 @@ La 1.0 no requiere ganar en absolutamente cada métrica. Sí exige demostrar ven
 | C10 beta | pendiente |
 | C11 1.0 | pendiente |
 
-**Siguiente acción ejecutable:** completar C0 antes de optimizar. Registrar la versión Alpine elegida y el protocolo de baseline; después construir C1 en pasos pequeños y probar cada artefacto en QEMU/OVMF. No declarar ningún checkpoint terminado por tener solo documentación.
+**Siguiente acción ejecutable:** baseline Alpine container y smoke UEFI/QEMU upstream ya validados en CI (runs 50461004597 y 50461400398); completar baseline del sistema con OpenRC y perfiles adicionales antes de optimizar. En paralelo, implementar el runner A/B upstream/fork. Después construir C1 en pasos pequeños y probar cada artefacto en QEMU/OVMF. No declarar ningún checkpoint terminado por tener solo documentación.
