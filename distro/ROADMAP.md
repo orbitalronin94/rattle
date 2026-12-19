@@ -210,6 +210,74 @@ Nunca se mezclarán resultados de A y B. / Results from A and B must never be mi
 
 **Estado / Status: OBJETIVO FUTURO, NO IMPLEMENTADO / FUTURE TARGET, NOT IMPLEMENTED.** Android no bloquea el trabajo x86-64 actual; se abordará tras estabilizar la base Linux y el runtime. / Android does not block current x86-64 work; it will be addressed after the Linux base and runtime are stable.
 
+## 1.2 Plan de ejecución C2–C11 / C2–C11 execution plan
+
+Este plan prepara el trabajo posterior a C1 sin adelantar implementaciones que dependan de un arranque estable. Los diseños y auditorías pueden prepararse en paralelo; los cambios sobre rootfs, imagen o servicios quedan sujetos a sus gates. / This plan prepares work after C1 without starting implementations that depend on a stable boot path. Designs and audits may be prepared in parallel; changes to the rootfs, image, or services remain gated.
+
+### Orden y dependencias / Order and dependencies
+
+| Orden | Checkpoint | Dependencia principal | Estrategia |
+|---|---|---|---|
+| 1 | C2 — usuario y sistema mínimo / user and minimal system | C1 cerrado | Implementar primero el flujo seguro de primer arranque. |
+| 2 | C5 — seguridad base / baseline security | C2 diseño; continúa en paralelo | Threat model, SBOM, claves, permisos y política de vulnerabilidades desde el principio. |
+| 3 | C3 — instalación y recuperación / installer and recovery | C2 estable | Diseñar instalación sobre particiones explícitas y recuperación verificable. |
+| 4 | C4 — actualización y rollback / updates and rollback | C3 particionado/estado estable; C5 firmas | Añadir transacciones y rollback antes de beta. |
+| 5 | C6 — Rattle + AnTT | toolchain fijado | Integración incremental, aislada del camino crítico de arranque. |
+| 6 | C7 — RONIN Core | C2 usable; packaging C5 | Ampliar casos funcionales y documentación de límites. |
+| 7 | C8 — rendimiento | perfiles equivalentes de C2/C3 | Benchmark pareado del sistema con perfiles funcionalmente equivalentes. |
+| 8 | C9 — hardware real | C2/C3/C4 suficientemente estables | Matriz de dispositivos y compatibilidad real. |
+| 9 | C10 — beta pública | C3/C4/C5/C7/C9 gates | Canal testing, releases firmadas y soporte de incidencias. |
+| 10 | C11 — 1.0 | Todos los gates anteriores | Declaración de mantenimiento y política de releases. |
+
+C5 comienza como trabajo transversal desde ahora: no se pospone hasta el final. C6 y C7 pueden avanzar en ramas separadas siempre que no introduzcan dependencias críticas ni retrasen C2. Android v1 permanece como línea opcional posterior a la estabilización ARM64; no forma parte del gate x86-64 de 1.0 salvo que se decida expresamente. / C5 starts as cross-cutting work now; it is not deferred until the end. C6 and C7 may progress on separate branches as long as they introduce no critical dependencies and do not delay C2. Android v1 remains an optional track after ARM64 stabilisation; it is not part of the x86-64 1.0 gate unless explicitly decided.
+
+### C2 — implementación por incrementos / implementation increments
+
+1. **C2-A: identidad y primer arranque / identity and first boot.** Crear usuario interactivo; contraseña sin eco; no registrar secretos; bloquear login root; marker de estado atómico y root-owned. / Create an interactive user; disable password echo; never log secrets; keep root login locked; use an atomic, root-owned state marker.
+2. **C2-B: privilegios / privileges.** Elegir explícitamente wheel/doas o alternativa mínima tras revisar paquetes y configuración Alpine. No otorgar sudo genérico ni permisos amplios por comodidad. / Explicitly choose wheel/doas or a minimal alternative after reviewing Alpine packages and configuration. Do not grant broad sudo-like privileges for convenience.
+3. **C2-C: recuperación / recovery.** Reanudar o reiniciar de forma segura tras corte de energía, marker ausente/corrupto o contraseña no establecida. / Safely resume or restart after power loss, missing/corrupt marker, or incomplete password setup.
+4. **C2-D: integración / integration.** Primer login no-root, shell, red, almacenamiento persistente, reinicio y permisos. / Non-root first login, shell, networking, persistent storage, reboot, and permissions.
+
+**Gate C2:** tests automatizados de usuario no-root, autenticación administrativa, secretos ausentes de logs/artefactos, repetición idempotente, interrupción y recuperación; root permanece bloqueado. / **C2 gate:** automated tests for non-root user, authenticated administration, no secrets in logs/artifacts, idempotent reruns, interruption, and recovery; root remains locked.
+
+### C3–C5 — base instalable, recuperable y actualizable / installable, recoverable, updatable foundation
+
+- **C3-A:** especificación de disco y particiones; detectar destino y exigir confirmación inequívoca antes de cualquier escritura destructiva. / Specify disk layout and partitions; detect the target and require explicit confirmation before destructive writes.
+- **C3-B:** instalación reproducible en disco virtual vacío, validación de bootloader/UUID/fstab y primer arranque. / Reproducible installation to a blank virtual disk; validate bootloader, UUIDs, fstab, and first boot.
+- **C3-C:** modo rescue independiente del sistema instalado; backup/restore con checksums y ensayo de disco dañado. / Rescue mode independent of the installed system; checksum-verified backup/restore and damaged-disk drill.
+- **C4-A:** repositorio firmado, claves de confianza y rotación documentada; versiones y dependencias fijadas. / Signed repository, trust keys and documented rotation; pinned versions and dependencies.
+- **C4-B:** transacción de actualización con estado previo recuperable; simular corte durante descarga, instalación y reinicio. / Transactional update with recoverable previous state; simulate power loss during download, installation, and reboot.
+- **C4-C:** rollback probado desde fallo de arranque y desde sistema arrancado; no declarar atomicidad sin evidencia. / Prove rollback from both boot failure and a running system; do not claim atomicity without evidence.
+- **C5-A:** SBOM por artefacto, hashes, procedencia de fuentes, licencias y versiones. / Per-artifact SBOM, hashes, source provenance, licenses, and versions.
+- **C5-B:** separar claves de CI, firma de release y claves del sistema; definir rotación y revocación. / Separate CI keys, release-signing keys, and system keys; define rotation and revocation.
+- **C5-C:** threat model, permisos por servicio, superficie de red, política CVE y proceso de divulgación. / Threat model, per-service permissions, network attack surface, CVE policy, and disclosure process.
+
+**Gates C3–C5:** instalación nunca escribe fuera del destino confirmado; rescate restaura datos verificables; actualizaciones autenticadas sobreviven a interrupciones o revierten; artefactos tienen SBOM/procedencia y no contienen secretos. / **C3–C5 gates:** installer never writes outside the confirmed target; rescue restores verifiable data; authenticated updates survive interruption or roll back; artifacts have SBOM/provenance and contain no secrets.
+
+### C6–C8 — integración y calidad medible / integration and measurable quality
+
+- **C6:** fijar upstream Rattle/AnTT por commit; build reproducible; documentar trusted computing base y límites exactos de las garantías. Integrar primero como herramienta de desarrollo, no como dependencia de boot. / Pin upstream Rattle/AnTT by commit; reproducible build; document the trusted computing base and exact guarantee boundaries. Integrate first as a development tool, not a boot dependency.
+- **C7:** ampliar RONIN Core con casos de uso representativos, pruebas de errores y límites numéricos; comparar Rust y oracle Python; verificar instalación, actualización y ejecución como usuario normal. / Expand RONIN Core with representative use cases, error tests, and numerical limits; compare Rust with the Python oracle; verify installation, update, and execution as an ordinary user.
+- **C8:** definir perfiles Alpine/Rattle equivalentes (paquetes, servicios, kernel, workload); medir boot-to-login, idle/peak memory, disk footprint, build y workloads; ejecutar diez o más parejas alternadas; publicar muestras y pérdidas. / Define equivalent Alpine/Rattle profiles (packages, services, kernel, workload); measure boot-to-login, idle/peak memory, disk footprint, build, and workloads; run ten or more alternating pairs; publish samples and losses.
+
+**Gates C6–C8:** no claims de verificación más amplios que las obligaciones probadas; suite funcional reproducible; benchmark equivalente con dispersión y resultados negativos publicados. / **C6–C8 gates:** no verification claims beyond tested obligations; reproducible functional suite; equivalent benchmark with spread and negative results published.
+
+### C9–C11 — hardware, beta y mantenimiento / hardware, beta, and maintenance
+
+- **C9:** empezar con dos perfiles x86-64 distintos; registrar firmware, CPU, RAM, GPU, almacenamiento y NIC; etiquetar cada función PASS/FAIL/NOT TESTED. / Start with two different x86-64 profiles; record firmware, CPU, RAM, GPU, storage, and NIC; label each feature PASS/FAIL/NOT TESTED.
+- **C10:** abrir canal testing separado de stable; publicar notas, hashes, SBOM, firmas, requisitos, problemas conocidos y procedimiento de recuperación; recoger fallos reproducibles. / Open a testing channel separate from stable; publish release notes, hashes, SBOM, signatures, requirements, known issues, and recovery procedure; collect reproducible failures.
+- **C11:** establecer responsables, calendario de seguridad, política de soporte, compatibilidad, proceso de release y criterios de retirada de versiones. / Establish maintainers, security cadence, support policy, compatibility, release process, and version deprecation criteria.
+
+**Gate 1.0:** instalación, primer usuario, actualización firmada, rollback, rescate, hardware soportado, SBOM/procedencia, documentación dual y proceso de mantenimiento probados. Cualquier elemento sin prueba queda marcado como no soportado, no se presume correcto. / **1.0 gate:** installation, first user, signed update, rollback, rescue, supported hardware, SBOM/provenance, bilingual documentation, and maintenance process tested. Anything untested is marked unsupported, never assumed to work.
+
+### Gestión de trabajo paralelo / Parallel-work management
+
+- Mantener C1 en su rama y no hacer pushes mientras corre la matriz. / Keep C1 on its own branch and do not push while the matrix is running.
+- Preparar diseños, threat model, test plans y prototipos aislados en ramas separadas. / Prepare designs, threat models, test plans, and isolated prototypes on separate branches.
+- Cada PR debe tener alcance pequeño, criterio de aceptación, pruebas y rollback claro. / Each PR must have a small scope, acceptance criteria, tests, and a clear rollback.
+- No ejecutar dos cambios que modifiquen el mismo rootfs/workflow a la vez. / Do not run two changes that modify the same rootfs/workflow concurrently.
+- Integrar C2 solo tras C1; C3 tras estabilizar C2; C4 tras definir el estado instalable y las claves de C5. / Integrate C2 only after C1; C3 after C2 stabilises; C4 after installable state and C5 keys are defined.
+
 ## 2. Matriz de pruebas obligatoria / Mandatory test matrix
 
 | Dominio / Domain | Prueba / Test | Evidencia / Evidence |
