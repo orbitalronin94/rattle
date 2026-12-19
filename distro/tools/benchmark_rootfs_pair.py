@@ -20,6 +20,7 @@ RONIN = os.environ.get("RONIN_IMAGE", "rattle-ronin:ci")
 REPEATS = int(os.environ.get("REPEATS", "10"))
 OUT = Path(os.environ.get("OUT", "rootfs-paired-benchmark.json"))
 PROBE = r"""set -eu
+export LC_ALL=C
 printf 'release='; cat /etc/alpine-release
 printf 'arch='; uname -m
 printf 'packages='; awk 'BEGIN{n=0} /^P:/{n++} END{print n}' /lib/apk/db/installed
@@ -48,11 +49,21 @@ if [ -f /etc/network/interfaces ]; then printf 'network_config_sha256='; sha256s
 if [ -f /etc/acpi/PWRF/00000080 ]; then printf 'acpi_handler_sha256='; sha256sum /etc/acpi/PWRF/00000080 | cut -d ' ' -f1; else echo acpi_handler_sha256=absent; fi
 if grep -qx button /etc/modules && grep -qx evdev /etc/modules; then echo acpi_modules=button-evdev; else echo acpi_modules=absent; fi
 if [ -f /etc/issue ] && [ ! -e /etc/motd ]; then echo login_banner=issue-no-motd; else echo login_banner=other; fi
+for level in sysinit boot default shutdown; do
+  services=
+  for link in /etc/runlevels/$level/*; do
+    [ -L "$link" ] || continue
+    name=${link##*/}
+    services="${services}${services:+,}$name"
+  done
+  printf '%s_services=%s\n' "$level" "$services"
+done
 """
 
 REQUIRED_EQUIVALENCE_FIELDS = (
     "release", "arch", "packages", "package_manifest_sha256",
     "openrc", "kernel", "ronin_core",
+    "sysinit_services", "boot_services", "default_services", "shutdown_services",
 )
 
 
@@ -85,6 +96,10 @@ def feature_mismatches(left: dict[str, str], right: dict[str, str]) -> dict[str,
     required_values = {
         "openrc": "present",
         "kernel": "linux-virt-present",
+        "sysinit_services": "devfs,dmesg,mdev",
+        "boot_services": "hostname,hwdrivers,modules,networking",
+        "default_services": "acpid,bootmisc,crond,syslog",
+        "shutdown_services": "killprocs,mount-ro,savecache",
     }
     # C2 is an explicit fail-closed invariant: equally incomplete images
     # are not a valid baseline.
