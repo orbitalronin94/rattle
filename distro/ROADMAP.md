@@ -123,6 +123,9 @@ Trabajo:
 
 **Objetivo:** que sea un sistema administrable y persistente.
 
+Diseño de primer arranque seguro y creación de usuario: [C2-FIRSTBOOT-USER.md](C2-FIRSTBOOT-USER.md) (ES/EN). La implementación queda condicionada a superar C1.
+
+
 Trabajo:
 - usuarios, grupos, sudo/doas, permisos y política de root;
 - almacenamiento persistente, particionado y montaje;
