@@ -10,6 +10,7 @@ on:
   push:
     paths:
       - "distro/tools/alpine_baseline.py"
+      - "distro/tools/alpine_uefi_smoke.py"
       - ".github/workflows/ronin-distro-baseline.yml"
 
 permissions:
@@ -46,5 +47,35 @@ jobs:
         with:
           name: alpine-3.25.1-container-baseline-${{ github.run_id }}
           path: artifacts/alpine-baseline.json
+          if-no-files-found: error
+          retention-days: 90
+
+  alpine-uefi-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ALPINE_VERSION: "3.25.1"
+      SERIAL_LOG: artifacts/alpine-uefi-serial.log
+      QEMU_LOG: artifacts/alpine-uefi-qemu.log
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install QEMU, OVMF and GRUB EFI tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf grub-efi-amd64-bin dosfstools mtools
+      - name: Static Python validation
+        run: python3 -m py_compile distro/tools/alpine_uefi_smoke.py
+      - name: Boot official Alpine virt ISO through UEFI
+        run: |
+          mkdir -p artifacts
+          python3 distro/tools/alpine_uefi_smoke.py
+      - name: Upload serial transcript, firmware log and result
+        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.2
+        with:
+          name: alpine-3.25.1-uefi-qemu-smoke-${{ github.run_id }}
+          path: |
+            alpine-uefi-smoke.json
+            artifacts/alpine-uefi-serial.log
+            artifacts/alpine-uefi-qemu.log
           if-no-files-found: error
           retention-days: 90
