@@ -123,7 +123,7 @@ tmpfs /run   tmpfs mode=0755,nosuid,nodev 0 0
 EOF
 cat > "$ROOTFS_DIR/etc/issue" <<'EOF'
 Alpine Linux 3.25 — C2 feature-equivalent reference
-Kernel \\r on \\m (\\l)
+Kernel \r on \m (\l)
 EOF
 rm -f "$ROOTFS_DIR/etc/motd"
 
