@@ -37,6 +37,19 @@ class RootfsPairTests(unittest.TestCase):
         self.assertEqual(mismatches["openrc"]["rattle_ronin"], "absent")
         self.assertIn("ronin_core", mismatches)
 
+    def test_equally_missing_feature_still_fails_closed(self):
+        fields = {
+            "release": "3.25.1",
+            "arch": "x86_64",
+            "packages": "44",
+            "package_manifest_sha256": "a" * 64,
+            "openrc": "absent",
+            "kernel": "linux-virt-present",
+            "ronin_core": "RONIN Core 0.1.0",
+        }
+        mismatches = MODULE.feature_mismatches(fields, dict(fields))
+        self.assertIn("openrc", mismatches)
+
     def test_probe_parser_keeps_version_value(self):
         output = "release=3.25.1\nronin_core=RONIN Core 0.1.0\n"
         parsed = MODULE.parse_probe(output)
