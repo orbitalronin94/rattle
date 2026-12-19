@@ -61,8 +61,8 @@ mkfs.ext4 -F -q -U "$ROOT_UUID" -L RONIN_ROOT -d "$ROOTFS_DIR" "$ROOT_IMG"
 rm -f "$DISK_IMG"
 truncate -s "$DISK_SIZE" "$DISK_IMG"
 sgdisk --clear \
-  --new=1:$ESP_START:+$ESP_SIZE --typecode=1:EF00 --change-name=1:RONIN_EFI \
-  --new=2:$ROOT_START:+$ROOT_SIZE --typecode=2:8300 --change-name=2:RONIN_ROOT \
+  --new=1:$ESP_START:133119 --typecode=1:EF00 --change-name=1:RONIN_EFI \
+  --new=2:$ROOT_START:1771519 --typecode=2:8300 --change-name=2:RONIN_ROOT \
   "$DISK_IMG"
 dd if="$ESP_IMG" of="$DISK_IMG" bs=512 seek="$ESP_START" conv=notrunc status=none
 dd if="$ROOT_IMG" of="$DISK_IMG" bs=512 seek="$ROOT_START" conv=notrunc status=none
