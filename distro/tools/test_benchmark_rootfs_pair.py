@@ -1,0 +1,48 @@
+import importlib.util
+from pathlib import Path
+import unittest
+
+SCRIPT = Path(__file__).with_name("benchmark_rootfs_pair.py")
+SPEC = importlib.util.spec_from_file_location("benchmark_rootfs_pair", SCRIPT)
+MODULE = importlib.util.module_from_spec(SPEC)
+assert SPEC.loader is not None
+SPEC.loader.exec_module(MODULE)
+
+
+class RootfsPairTests(unittest.TestCase):
+    def test_equal_package_and_feature_fingerprint_is_comparable(self):
+        fields = {
+            "release": "3.25.1",
+            "arch": "x86_64",
+            "packages": "44",
+            "package_manifest_sha256": "a" * 64,
+            "openrc": "present",
+            "kernel": "linux-virt-present",
+            "ronin_core": "RONIN Core 0.1.0",
+        }
+        self.assertEqual(MODULE.feature_mismatches(fields, dict(fields)), {})
+
+    def test_package_version_fingerprint_mismatch_is_not_comparable(self):
+        left = {"package_manifest_sha256": "a" * 64, "packages": "44"}
+        right = {"package_manifest_sha256": "b" * 64, "packages": "44"}
+        mismatches = MODULE.feature_mismatches(left, right)
+        self.assertIn("package_manifest_sha256", mismatches)
+        self.assertNotIn("packages", mismatches)
+
+    def test_missing_required_feature_is_not_comparable(self):
+        left = {"openrc": "present"}
+        right = {"openrc": "absent"}
+        mismatches = MODULE.feature_mismatches(left, right)
+        self.assertEqual(mismatches["openrc"]["alpine_reference"], "present")
+        self.assertEqual(mismatches["openrc"]["rattle_ronin"], "absent")
+        self.assertIn("ronin_core", mismatches)
+
+    def test_probe_parser_keeps_version_value(self):
+        output = "release=3.25.1\\nronin_core=RONIN Core 0.1.0\\n"
+        parsed = MODULE.parse_probe(output)
+        self.assertEqual(parsed["release"], "3.25.1")
+        self.assertEqual(parsed["ronin_core"], "RONIN Core 0.1.0")
+
+
+if __name__ == "__main__":
+    unittest.main()
