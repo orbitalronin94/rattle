@@ -2,7 +2,7 @@
 
 ## Status / Estado
 
-**ES:** Documento de diseño, no instalador implementado. Se apoya en el rootfs Alpine 3.25, el disco GPT/UEFI de laboratorio y el flujo C2 de primer usuario (20/20 QEMU). PR #31 prepara el diseño; PR #32 añade un inventario read-only de discos con cinco tests CI PASS. No se autoriza ninguna escritura destructiva ni se declara que exista un instalador.
+**ES:** Documento de diseño, no instalador implementado. Se apoya en el rootfs Alpine 3.25, el disco GPT/UEFI de laboratorio y el flujo C2 de primer usuario (20/20 QEMU). PR #31 prepara el diseño; PR #32 añade un inventario read-only de discos con siete tests CI PASS. No se autoriza ninguna escritura destructiva ni se declara que exista un instalador.
 
 **EN:** Design document, not an implemented installer. It builds on the Alpine 3.25 rootfs, the laboratory GPT/UEFI disk, and the C2 first-user flow (20/20 QEMU). PR #31 prepares the design; PR #32 adds a read-only disk inventory with seven passing CI tests, including swap-file backing resolution. No destructive write is authorised and no installer is claimed to exist.
 
