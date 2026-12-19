@@ -17,10 +17,20 @@ root_path() {
 
 cleanup_runtime_payload() {
   [ -n "${RATTLE_FIRSTBOOT_TEMP_SCRIPT:-}" ] || return 0
-  [ "$0" = "$RATTLE_FIRSTBOOT_TEMP_SCRIPT" ] || fail "runtime payload path changed unexpectedly"
-  [ -f "$0" ] && [ ! -L "$0" ] || fail "runtime payload is not a regular file"
-  rm -f -- "$0"
+  if [ "$0" != "$RATTLE_FIRSTBOOT_TEMP_SCRIPT" ]; then
+    printf '%s\n' "RATTLE_FIRSTBOOT_ERROR: runtime payload path changed unexpectedly" >&2
+    return 1
+  fi
+  if [ -e "$0" ] || [ -L "$0" ]; then
+    if [ ! -f "$0" ] || [ -L "$0" ]; then
+      printf '%s\n' "RATTLE_FIRSTBOOT_ERROR: runtime payload is not a regular file" >&2
+      return 1
+    fi
+    rm -f -- "$0"
+  fi
+  unset RATTLE_FIRSTBOOT_TEMP_SCRIPT
 }
+trap cleanup_runtime_payload EXIT
 
 PASSWD_FILE="$(root_path /etc/passwd)"
 SHADOW_FILE="$(root_path /etc/shadow)"
