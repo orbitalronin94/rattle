@@ -8,6 +8,7 @@ ALPINE_BRANCH="${ALPINE_BRANCH:-v3.25}"
 ROOTFS_DIR="${ROOTFS_DIR:-$PWD/out/rootfs}"
 OUT_DIR="${OUT_DIR:-$PWD/out}"
 ARCH="${APK_ARCH:-x86_64}"
+RONIN_CORE_SMOKE="${RONIN_CORE_SMOKE:-0}"
 REPOSITORIES_FILE="${REPOSITORIES_FILE:-/etc/apk/repositories}"
 REPO_ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)"
 
@@ -22,6 +23,10 @@ esac
 case "$(cat /etc/alpine-release)" in
   3.25*) ;;
   *) echo "Expected Alpine 3.25, got $(cat /etc/alpine-release)" >&2; exit 2 ;;
+esac
+case "$RONIN_CORE_SMOKE" in
+  0|1) ;;
+  *) echo "RONIN_CORE_SMOKE must be 0 or 1" >&2; exit 2 ;;
 esac
 [ -f "$REPOSITORIES_FILE" ] || { echo "Missing repositories file: $REPOSITORIES_FILE" >&2; exit 2; }
 for tool in abuild abuild-keygen cargo rustc; do
@@ -93,68 +98,76 @@ if ! grep -q '^ttyS0:' "$ROOTFS_DIR/etc/inittab"; then
 fi
 grep -q '^ttyS0::respawn:' "$ROOTFS_DIR/etc/inittab"
 
-# Run the RONIN Core CLI from the booted guest, not only in the build chroot.
-mkdir -p "$ROOTFS_DIR/etc/local.d"
-cat > "$ROOTFS_DIR/etc/local.d/ronin-core-smoke.start" <<'EOF'
-#!/bin/sh
-exec >/dev/ttyS0 2>&1
-echo "RONIN_ACPI_MODULE_DIAGNOSTICS"
-grep -E '^(button|evdev) ' /proc/modules || true
-ls -l /dev/input/event* 2>/dev/null || echo "RONIN_ACPI_INPUT_MISSING"
-echo "RONIN_INPUT_DEVICES_BEGIN"
-cat /proc/bus/input/devices 2>&1 || true
-echo "RONIN_INPUT_SYSFS_BEGIN"
-for event in /sys/class/input/event*; do
-  [ -e "$event" ] || continue
-  printf 'INPUT_EVENT=%s NAME=' "$event"
-  cat "$event/device/name" 2>/dev/null || true
-  readlink -f "$event/device" 2>/dev/null || true
-done
-echo "RONIN_ACPI_DEVICES_BEGIN"
-for device in /sys/bus/acpi/devices/*; do
-  [ -e "$device" ] || continue
-  case "$(basename "$device")" in PNP0C0C*|PNP0C0E*) echo "$device"; cat "$device/status" 2>/dev/null || true;; esac
-done
-echo "RONIN_ACPID_DIAGNOSTICS"
-POWER_EVENT="$(for event in /sys/class/input/event*; do [ -e "$event" ] || continue; [ "$(cat "$event/device/name" 2>/dev/null)" = "Power Button" ] && basename "$event"; done)"
-if [ -n "$POWER_EVENT" ]; then
-  echo "RONIN_EVTEST_DEVICE=/dev/input/$POWER_EVENT"
-  evtest "/dev/input/$POWER_EVENT" >/dev/ttyS0 2>&1 &
-else
-  echo "RONIN_EVTEST_DEVICE_MISSING"
-fi
-ACPID_PID="$(pidof acpid 2>/dev/null || true)"
-echo "ACPID_PID=$ACPID_PID"
-if [ -n "$ACPID_PID" ]; then
-  for fd in /proc/$ACPID_PID/fd/*; do
-    printf 'ACPID_FD '
-    readlink "$fd" || true
+if [ "$RONIN_CORE_SMOKE" = "1" ]; then
+  # Run the RONIN Core CLI from the booted guest, not only in the build chroot.
+  mkdir -p "$ROOTFS_DIR/etc/local.d"
+  cat > "$ROOTFS_DIR/etc/local.d/ronin-core-smoke.start" <<'EOF'
+  #!/bin/sh
+  exec >/dev/ttyS0 2>&1
+  echo "RONIN_ACPI_MODULE_DIAGNOSTICS"
+  grep -E '^(button|evdev) ' /proc/modules || true
+  ls -l /dev/input/event* 2>/dev/null || echo "RONIN_ACPI_INPUT_MISSING"
+  echo "RONIN_INPUT_DEVICES_BEGIN"
+  cat /proc/bus/input/devices 2>&1 || true
+  echo "RONIN_INPUT_SYSFS_BEGIN"
+  for event in /sys/class/input/event*; do
+    [ -e "$event" ] || continue
+    printf 'INPUT_EVENT=%s NAME=' "$event"
+    cat "$event/device/name" 2>/dev/null || true
+    readlink -f "$event/device" 2>/dev/null || true
   done
+  echo "RONIN_ACPI_DEVICES_BEGIN"
+  for device in /sys/bus/acpi/devices/*; do
+    [ -e "$device" ] || continue
+    case "$(basename "$device")" in PNP0C0C*|PNP0C0E*) echo "$device"; cat "$device/status" 2>/dev/null || true;; esac
+  done
+  echo "RONIN_ACPID_DIAGNOSTICS"
+  POWER_EVENT="$(for event in /sys/class/input/event*; do [ -e "$event" ] || continue; [ "$(cat "$event/device/name" 2>/dev/null)" = "Power Button" ] && basename "$event"; done)"
+  if [ -n "$POWER_EVENT" ]; then
+    echo "RONIN_EVTEST_DEVICE=/dev/input/$POWER_EVENT"
+    evtest "/dev/input/$POWER_EVENT" >/dev/ttyS0 2>&1 &
+  else
+    echo "RONIN_EVTEST_DEVICE_MISSING"
+  fi
+  ACPID_PID="$(pidof acpid 2>/dev/null || true)"
+  echo "ACPID_PID=$ACPID_PID"
+  if [ -n "$ACPID_PID" ]; then
+    for fd in /proc/$ACPID_PID/fd/*; do
+      printf 'ACPID_FD '
+      readlink "$fd" || true
+    done
+  fi
+  # BusyBox acpid logs the action it dispatches here. Mirror new log lines to
+  # serial so the smoke test can distinguish an absent evdev event from a bad handler.
+  touch /var/log/acpid.log
+  tail -n 0 -f /var/log/acpid.log >/dev/ttyS0 2>&1 &
+  if ! grep -q 'Power Button' /proc/bus/input/devices; then
+    echo "RONIN_ACPI_BUTTON_MISSING"
+    exit 1
+  fi
+  if ! VERSION="$(/usr/bin/ronin-core --version 2>&1)"; then
+    echo "RONIN_CORE_SMOKE_FAIL"
+    exit 1
+  fi
+  case "$VERSION" in
+    "RONIN "*) ;;
+    *) echo "RONIN_CORE_SMOKE_FAIL: unexpected version output"; exit 1 ;;
+  esac
+  printf '%s\n' "$VERSION" "RONIN_CORE_SMOKE_OK"
+  EOF
+  chmod 0755 "$ROOTFS_DIR/etc/local.d/ronin-core-smoke.start"
+  [ -x "$ROOTFS_DIR/etc/init.d/local" ] || {
+    echo "OpenRC local service is missing; cannot run guest-side smoke" >&2
+    exit 2
+  }
+  ln -sf /etc/init.d/local "$ROOTFS_DIR/etc/runlevels/default/local"
+
+else
+  # Guest-side diagnostic smoke is CI-only: do not run evtest, tail, or the
+  # RONIN Core probe on every normal boot.
+  rm -f "$ROOTFS_DIR/etc/local.d/ronin-core-smoke.start"
+  rm -f "$ROOTFS_DIR/etc/runlevels/default/local"
 fi
-# BusyBox acpid logs the action it dispatches here. Mirror new log lines to
-# serial so the smoke test can distinguish an absent evdev event from a bad handler.
-touch /var/log/acpid.log
-tail -n 0 -f /var/log/acpid.log >/dev/ttyS0 2>&1 &
-if ! grep -q 'Power Button' /proc/bus/input/devices; then
-  echo "RONIN_ACPI_BUTTON_MISSING"
-  exit 1
-fi
-if ! VERSION="$(/usr/bin/ronin-core --version 2>&1)"; then
-  echo "RONIN_CORE_SMOKE_FAIL"
-  exit 1
-fi
-case "$VERSION" in
-  "RONIN "*) ;;
-  *) echo "RONIN_CORE_SMOKE_FAIL: unexpected version output"; exit 1 ;;
-esac
-printf '%s\n' "$VERSION" "RONIN_CORE_SMOKE_OK"
-EOF
-chmod 0755 "$ROOTFS_DIR/etc/local.d/ronin-core-smoke.start"
-[ -x "$ROOTFS_DIR/etc/init.d/local" ] || {
-  echo "OpenRC local service is missing; cannot run guest-side smoke" >&2
-  exit 2
-}
-ln -sf /etc/init.d/local "$ROOTFS_DIR/etc/runlevels/default/local"
 printf '%s\n' 'rattle-ronin' > "$ROOTFS_DIR/etc/hostname"
 cat > "$ROOTFS_DIR/etc/os-release" <<'EOF'
 NAME="Rattle Ronin"
@@ -220,6 +233,7 @@ printf '%s\n' "schema=rattle-ronin-rootfs-manifest-v2" \
   "kernel_package=linux-virt" "init=OpenRC" "libc=musl" \
   "ronin_core=installed-from-in-tree-signed-apk" \
   "ronin_core_version=$(cat "$OUT_DIR/ronin-core-version.txt")" \
+  "ronin_core_smoke=$RONIN_CORE_SMOKE" \
   "package_count=$(wc -l < "$OUT_DIR/packages.txt" | tr -d ' ')" \
   > "$OUT_DIR/rootfs-manifest.txt"
 
