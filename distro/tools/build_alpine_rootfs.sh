@@ -170,6 +170,18 @@ done
 for service in bootmisc syslog crond acpid; do
   [ -x "$ROOTFS_DIR/etc/init.d/$service" ] && ln -sf "/etc/init.d/$service" "$ROOTFS_DIR/etc/runlevels/default/$service"
 done
+# Match Alpine's complete shutdown runlevel; omitting these would make the
+# benchmark appear faster by skipping normal process cleanup and filesystem sync.
+for service in killprocs savecache mount-ro; do
+  [ -x "$ROOTFS_DIR/etc/init.d/$service" ] || {
+    echo "Missing required OpenRC shutdown service: $service" >&2
+    exit 2
+  }
+  ln -sf "/etc/init.d/$service" "$ROOTFS_DIR/etc/runlevels/shutdown/$service"
+done
+for service in killprocs savecache mount-ro; do
+  test -L "$ROOTFS_DIR/etc/runlevels/shutdown/$service"
+done
 test -x "$ROOTFS_DIR/etc/init.d/modules"
 test -x "$ROOTFS_DIR/etc/init.d/acpid"
 grep -qx 'button' "$ROOTFS_DIR/etc/modules"
@@ -201,6 +213,7 @@ printf '%s\n' "schema=rattle-ronin-rootfs-manifest-v2" \
   "privilege_tool=doas" "admin_group=wheel" "doas_requires_password=yes" \
   "root_account=locked" \
   "network_config=openrc-ifupdown-eth0-dhcp" \
+  "shutdown_services=killprocs,mount-ro,savecache" \
   "ronin_core_version=$(cat "$OUT_DIR/ronin-core-version.txt")" \
   "ronin_core_smoke=$RONIN_CORE_SMOKE" \
   "package_count=$(wc -l < "$OUT_DIR/packages.txt" | tr -d ' ')" \
