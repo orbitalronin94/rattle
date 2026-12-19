@@ -1,6 +1,6 @@
 # Rattle Ronin — roadmap empírico de la distribución
 
-**Estado: D0 de laboratorio parcialmente implementado; primer disco UEFI arranca en QEMU. La integración de RONIN Core en el rootfs está en validación CI.**  
+**Estado: D0 de laboratorio parcialmente implementado; RONIN Core está integrado en el rootfs y el disco arranca en QEMU. La matriz de 20 arranques y apagados limpios está en validación CI.**  
 **Plataforma inicial:** x86-64, Alpine + musl, kernel Linux upstream, UEFI/OVMF, OpenRC y apk.
 
 Este plan convierte Rattle Ronin en una distribución Linux instalable, actualizable, recuperable y mantenible. La meta es superar a Alpine en los ejes donde podamos demostrarlo, sin rebajar seguridad, compatibilidad ni estabilidad para ganar una gráfica.
@@ -304,7 +304,7 @@ La 1.0 no requiere ganar en absolutamente cada métrica. Sí exige demostrar ven
 | Arquitectura Alpine + musl + Linux upstream | decidido |
 | PR de definición de distro | consolidado en main |
 | C0 baseline de Alpine | parcial: container-level (10 muestras) y smoke UEFI/QEMU (release, eth0 y poweroff) pasan; falta baseline del sistema con OpenRC y perfiles adicionales |
-| C1 D0 imagen arrancable | disco GPT/UEFI propio arranca con hostname, login serie y DHCP (run 50468018008); integración de RONIN Core en rootfs en validación; faltan 20 arranques consecutivos, primer usuario no privilegiado y apagado limpio |
+| C1 D0 imagen arrancable | disco GPT/UEFI con RONIN Core integrado arranca con hostname, login serie y DHCP (PR #23); matriz de 20 arranques y apagado ACPI limpio en validación; falta primer usuario no privilegiado |
 | C2 sistema utilizable | pendiente |
 | C3 instalador y recovery | pendiente |
 | C4 updates y rollback | pendiente |
