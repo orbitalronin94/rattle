@@ -37,7 +37,7 @@ class RootfsSbomTests(unittest.TestCase):
         self.assertEqual(packages[0]["L"], "GPL-2.0-only")
 
     def test_repeated_apk_file_ownership_fields_are_ignored(self):
-        text = "P:sample\\nV:1.0-r0\\nA:x86_64\\nF:etc\\nR:sample.conf\\nF:usr\\nR:bin/sample\\n"
+        text = "P:sample\nV:1.0-r0\nA:x86_64\nF:etc\nR:sample.conf\nF:usr\nR:bin/sample\n"
         packages = parse_apk_installed(text)
         self.assertEqual(len(packages), 1)
         self.assertEqual(packages[0]["P"], "sample")
@@ -92,6 +92,11 @@ class RootfsSbomTests(unittest.TestCase):
                 pass
             with self.assertRaises(SbomError):
                 read_installed_database(archive_path)
+
+    def test_invalid_rootfs_digest_is_rejected(self):
+        packages = parse_apk_installed(APK_DB)
+        with self.assertRaises(SbomError):
+            create_spdx_document(packages, "3.25.1", "abc123", 1760000000, "not-a-digest")
 
     def test_invalid_metadata_is_not_silently_emitted(self):
         packages = parse_apk_installed(APK_DB)
