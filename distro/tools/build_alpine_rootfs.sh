@@ -96,6 +96,19 @@ exec >/dev/ttyS0 2>&1
 echo "RONIN_ACPI_MODULE_DIAGNOSTICS"
 grep -E '^(button|evdev) ' /proc/modules || true
 ls -l /dev/input/event* 2>/dev/null || echo "RONIN_ACPI_INPUT_MISSING"
+echo "RONIN_ACPID_DIAGNOSTICS"
+ACPID_PID="$(pidof acpid 2>/dev/null || true)"
+echo "ACPID_PID=$ACPID_PID"
+if [ -n "$ACPID_PID" ]; then
+  for fd in /proc/$ACPID_PID/fd/*; do
+    printf 'ACPID_FD '
+    readlink "$fd" || true
+  done
+fi
+# BusyBox acpid logs the action it dispatches here. Mirror new log lines to
+# serial so the smoke test can distinguish an absent evdev event from a bad handler.
+touch /var/log/acpid.log
+tail -n 0 -f /var/log/acpid.log >/dev/ttyS0 2>&1 &
 if ! grep -q 'Power Button' /proc/bus/input/devices; then
   echo "RONIN_ACPI_BUTTON_MISSING"
   exit 1
