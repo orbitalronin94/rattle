@@ -50,11 +50,13 @@ jobs:
           grep -qx 'button' <(tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/modules)
           grep -qx 'evdev' <(tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/modules)
           grep -qx './etc/runlevels/boot/modules' out/rootfs-files.txt
-          grep -qx './etc/acpid.conf' out/rootfs-files.txt
-          tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/acpid.conf | grep -qx 'PWRB power-button'
-          tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/acpid.conf | grep -qx 'PWRF power-button'
-          grep -qx './etc/acpi/power-button' out/rootfs-files.txt
-          tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/acpi/power-button | grep -qx 'exec /sbin/poweroff'
+          grep -qx './etc/acpi/events/anything' out/rootfs-files.txt
+          tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/acpi/events/anything | grep -qx 'event=.*'
+          tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/acpi/events/anything | grep -qx 'action=/etc/acpi/handler.sh %e'
+          grep -qx './etc/acpi/handler.sh' out/rootfs-files.txt
+          tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/acpi/handler.sh | grep -q 'button/power:PWRB:'
+          tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/acpi/handler.sh | grep -q 'RONIN_ACPI_POWER_EVENT'
+          tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/acpi/handler.sh | grep -qx '    exec /sbin/poweroff'
           grep -qx './etc/local.d/ronin-core-smoke.start' out/rootfs-files.txt
           grep -qx './etc/runlevels/default/local' out/rootfs-files.txt
           grep -qx './boot/vmlinuz-virt' out/rootfs-files.txt
