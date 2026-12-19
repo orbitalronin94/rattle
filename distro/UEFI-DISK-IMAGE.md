@@ -1,0 +1,28 @@
+# Rattle Ronin — UEFI disk image / Imagen de disco UEFI
+
+## Scope / Alcance
+
+**ES:** Este checkpoint construye una imagen de laboratorio GPT/UEFI a partir del rootfs Alpine 3.25. No es un instalador ni una release. La prueba QEMU debe demostrar que OVMF encuentra GRUB, que GRUB carga kernel e initramfs, que el initramfs monta el rootfs ext4 y que aparece el prompt de login por consola serie. También se exige evidencia DHCP del initramfs.
+
+**EN:** This checkpoint builds a GPT/UEFI laboratory disk from the Alpine 3.25 rootfs. It is not an installer or release. The QEMU test must prove that OVMF finds GRUB, GRUB loads the kernel and initramfs, initramfs mounts the ext4 rootfs, and the serial login prompt appears. DHCP evidence from initramfs is also required.
+
+## Layout
+
+- GPT partition 1: 64 MiB FAT32 EFI System Partition.
+- `EFI/BOOT/BOOTX64.EFI`: standalone GRUB x86_64-efi loader.
+- ESP root: Alpine `vmlinuz-virt` and `initramfs-virt`.
+- GPT partition 2: 800 MiB ext4 root filesystem with fixed lab UUID.
+- Kernel command line: ext4 root UUID, `rootwait`, serial console and `ip=dhcp`.
+
+The image builder uses mtools and filesystem image creation; it does not require loop devices or mount privileges.
+
+## Build and test
+
+The workflow rebuilds the rootfs, assembles the sparse GPT image, verifies its partition table and checksums, then boots it with OVMF/QEMU under TCG. Serial and QEMU logs are uploaded even when the boot test fails.
+
+## Security / Seguridad
+
+- Root remains locked; no password or private signing key is embedded.
+- The image is a development artifact and must not be exposed as a production service.
+- No installer, first-boot user creation, persistent upgrade/rollback or recovery path is claimed.
+- The root filesystem uses a pinned Alpine branch but not a vendored repository snapshot; bit-for-bit reproducibility is not yet claimed.
