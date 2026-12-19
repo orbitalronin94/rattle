@@ -100,7 +100,7 @@ iface eth0 inet dhcp
 EOF
 cat > "$ROOTFS_DIR/etc/acpi/PWRF/00000080" <<'EOF'
 #!/bin/sh
-printf '%s\\n' 'RONIN_ACPI_POWER_EVENT' > /dev/ttyS0
+printf '%s\n' 'RONIN_ACPI_POWER_EVENT' > /dev/ttyS0
 sync
 exec /sbin/poweroff
 EOF
@@ -114,7 +114,7 @@ done
 for service in bootmisc syslog crond acpid; do
   [ -x "$ROOTFS_DIR/etc/init.d/$service" ] && ln -sf "/etc/init.d/$service" "$ROOTFS_DIR/etc/runlevels/default/$service"
 done
-printf '%s\\n' 'rattle-ronin' > "$ROOTFS_DIR/etc/hostname"
+printf '%s\n' 'rattle-ronin' > "$ROOTFS_DIR/etc/hostname"
 cat > "$ROOTFS_DIR/etc/fstab" <<'EOF'
 proc  /proc  proc  defaults  0 0
 sysfs /sys   sysfs defaults  0 0
