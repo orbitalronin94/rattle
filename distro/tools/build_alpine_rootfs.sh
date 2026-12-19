@@ -226,7 +226,7 @@ printf '%s\n' "schema=rattle-ronin-rootfs-manifest-v2" \
 # Stable archive metadata. Package payload bytes remain those signed by Alpine.
 tar --sort=name --format=posix --numeric-owner --owner=0 --group=0 \
   --mtime='UTC 2026-01-01' -C "$ROOTFS_DIR" -cf - . | gzip -n > "$OUT_DIR/rattle-ronin-rootfs.tar.gz"
-( cd "$OUT_DIR" && sha256sum rattle-ronin-rootfs.tar.gz packages.txt rootfs-manifest.txt ronin-core-version.txt ronin-core.apk "$(basename "$PUBKEY")" > SHA256SUMS )
+( cd "$OUT_DIR" && sha256sum -- rattle-ronin-rootfs.tar.gz packages.txt rootfs-manifest.txt ronin-core-version.txt ronin-core.apk "$(basename "$PUBKEY")" > SHA256SUMS )
 
 echo "Rootfs created: $OUT_DIR/rattle-ronin-rootfs.tar.gz"
 cat "$OUT_DIR/rootfs-manifest.txt"
