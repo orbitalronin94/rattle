@@ -56,7 +56,7 @@ install -m 0644 "$PUBKEY" "$ROOTFS_DIR/etc/apk/keys/$(basename "$PUBKEY")"
   cd "$REPO_ROOT/distro/packages/ronin-core"
   abuild -F -r
 )
-APK_FILE="$(find "$REPO_ROOT/distro/packages/ronin-core" "$HOME/packages" -type f -name 'ronin-core-*.apk' -print -quit 2>/dev/null || true)"
+APK_FILE="$(find "$REPO_ROOT/distro/packages/ronin-core" "$HOME" -type f -name 'ronin-core-*.apk' -print -quit 2>/dev/null || true)"
 [ -n "$APK_FILE" ] && [ -f "$APK_FILE" ] || { echo "RONIN Core APK was not produced" >&2; exit 2; }
 apk --root "$ROOTFS_DIR" --repositories-file "$OUT_DIR/repositories" \
   --keys-dir "$ROOTFS_DIR/etc/apk/keys" add "$APK_FILE"
