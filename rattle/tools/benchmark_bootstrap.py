@@ -227,8 +227,8 @@ def main() -> int:
         "exit_code": return_code,
         "success": return_code == 0,
         "measurement_note": (
-            "RSS is sampled from /proc and may miss short-lived peaks; "
-            "disk delta is not peak temporary disk usage."
+            "RSS is the sampled sum of process RSS from /proc; it may miss short-lived peaks "
+            "and can count shared pages more than once. Disk delta is not peak temporary disk usage."
         ),
     }
     report_path.parent.mkdir(parents=True, exist_ok=True)
