@@ -42,7 +42,7 @@ printf '%s\n' \
 
 apk --root "$ROOTFS_DIR" --initdb --arch "$ARCH" \
   --keys-dir /etc/apk/keys --repositories-file "$OUT_DIR/repositories" \
-  add alpine-base openrc linux-virt acpid acpid-openrc
+  add alpine-base openrc linux-virt
 
 # Build the in-tree RONIN Core APK with an ephemeral CI signing key, trust its
 # public half inside the target rootfs, and install the signed local package.
@@ -165,14 +165,22 @@ for service in bootmisc syslog crond acpid; do
 done
 test -x "$ROOTFS_DIR/etc/init.d/modules"
 test -x "$ROOTFS_DIR/etc/init.d/acpid"
-apk --root "$ROOTFS_DIR" info -e acpid-openrc >/dev/null
 grep -qx 'button' "$ROOTFS_DIR/etc/modules"
 grep -qx 'evdev' "$ROOTFS_DIR/etc/modules"
-# Alpine 3.25 ships acpid2: event regex rules live in /etc/acpi/events,
-# and the stock "anything" rule dispatches the event to handler.sh.
-grep -Fqx 'event=.*' "$ROOTFS_DIR/etc/acpi/events/anything"
-grep -Fqx 'action=/etc/acpi/handler.sh %e' "$ROOTFS_DIR/etc/acpi/events/anything"
-grep -q 'button/power:PWRB:' "$ROOTFS_DIR/etc/acpi/handler.sh"
+# Alpine's BusyBox OpenRC profile provides the acpid daemon and its
+# compatibility event map. BusyBox dispatches PWRF to this exact action path;
+# do not mix it with acpid2's incompatible /etc/acpi/events syntax.
+mkdir -p "$ROOTFS_DIR/etc/acpi/PWRF"
+cat > "$ROOTFS_DIR/etc/acpi/PWRF/00000080" <<'EOF'
+#!/bin/sh
+printf '%s\\n' 'RONIN_ACPI_POWER_EVENT' > /dev/ttyS0
+sync
+exec /sbin/poweroff
+EOF
+chmod 0755 "$ROOTFS_DIR/etc/acpi/PWRF/00000080"
+grep -q 'RONIN_ACPI_POWER_EVENT' "$ROOTFS_DIR/etc/acpi/PWRF/00000080"
+grep -q '/sbin/poweroff' "$ROOTFS_DIR/etc/acpi/PWRF/00000080"
+
 
 # Capture package versions and the exact base repository configuration.
 apk --root "$ROOTFS_DIR" info -v | LC_ALL=C sort > "$OUT_DIR/packages.txt"
