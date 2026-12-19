@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""Fail-closed aggregation for the five-group paired C2 UEFI benchmark."""
+from __future__ import annotations
+
+import json
+import math
+import os
+import statistics
+from pathlib import Path
+
+from benchmark_uefi_pair import strict_boot_gate
+
+RESULTS_DIR = Path(os.environ.get("UEFI_RESULTS_DIR", "uefi-paired-results"))
+OUTPUT = Path(os.environ.get("UEFI_SUMMARY_OUT", "uefi-paired-benchmark-summary.json"))
+
+
+def percentile95(values: list[float]) -> float:
+    ordered = sorted(values)
+    return ordered[max(0, math.ceil(0.95 * len(ordered)) - 1)]
+
+
+def summarize(group_reports: list[dict]) -> dict:
+    groups = {int(report["pair_group"]): report for report in group_reports}
+    if set(groups) != {1, 2, 3, 4, 5}:
+        raise ValueError(f"expected groups 1..5, got {sorted(groups)}")
+    samples = []
+    for group_id in sorted(groups):
+        report = groups[group_id]
+        if len(report.get("pairs", [])) != 2:
+            raise ValueError(f"group {group_id} must contain exactly two pairs")
+        samples.extend(report["pairs"])
+    samples.sort(key=lambda item: int(item["pair"]))
+    pair_ids = [int(item["pair"]) for item in samples]
+    if pair_ids != list(range(1, 11)):
+        raise ValueError(f"expected unique pair IDs 1..10, got {pair_ids}")
+
+    qemu_versions = set()
+    alpine_hashes = set()
+    rattle_hashes = set()
+    runners = {}
+    for sample in samples:
+        for side in ("alpine", "rattle_ronin"):
+            detail = sample.get(side) or {}
+            checks = detail.get("checks") or {}
+            if not checks or not all(checks.values()):
+                raise ValueError(f"pair {sample['pair']} {side} has incomplete/failed checks")
+            qemu_versions.add(detail.get("qemu_version"))
+            if side == "alpine":
+                alpine_hashes.add(detail.get("disk_sha256"))
+            else:
+                rattle_hashes.add(detail.get("disk_sha256"))
+        if not sample.get("cycle_speedup") or not sample.get("boot_speedup") or not sample.get("shutdown_speedup"):
+            raise ValueError(f"pair {sample['pair']} has missing timing ratios")
+    if len(qemu_versions) != 1 or None in qemu_versions:
+        raise ValueError(f"QEMU versions differ or are missing: {sorted(str(x) for x in qemu_versions)}")
+    if len(alpine_hashes) != 1 or None in alpine_hashes:
+        raise ValueError("Alpine disk image changed between pairs")
+    if len(rattle_hashes) != 1 or None in rattle_hashes:
+        raise ValueError("Rattle disk image changed between pairs")
+
+    gate = strict_boot_gate(samples)
+    alpine_boot = [float(item["alpine_boot_seconds"]) for item in samples]
+    rattle_boot = [float(item["rattle_boot_seconds"]) for item in samples]
+    alpine_shutdown = [float(item["alpine_shutdown_seconds"]) for item in samples]
+    rattle_shutdown = [float(item["rattle_shutdown_seconds"]) for item in samples]
+    alpine_cycle = [float(item["alpine_cycle_seconds"]) for item in samples]
+    rattle_cycle = [float(item["rattle_cycle_seconds"]) for item in samples]
+    return {
+        "schema": "rattle-ronin-alpine-c2-paired-uefi-summary-v1",
+        "scope": "ten paired QEMU TCG first-boots, first-user provisioning, authenticated login, RONIN Core smoke and clean ACPI shutdown",
+        "groups": sorted(groups),
+        "pair_count": len(samples),
+        "qemu_version": next(iter(qemu_versions)),
+        "disk_sha256": {
+            "alpine_reference": next(iter(alpine_hashes)),
+            "rattle_ronin": next(iter(rattle_hashes)),
+        },
+        "host_runners": {
+            str(group_id): groups[group_id].get("host_runner", "unknown")
+            for group_id in sorted(groups)
+        },
+        "timings_seconds": {
+            "alpine_boot_median": round(statistics.median(alpine_boot), 3),
+            "rattle_boot_median": round(statistics.median(rattle_boot), 3),
+            "alpine_shutdown_median": round(statistics.median(alpine_shutdown), 3),
+            "rattle_shutdown_median": round(statistics.median(rattle_shutdown), 3),
+            "alpine_cycle_median": round(statistics.median(alpine_cycle), 3),
+            "rattle_cycle_median": round(statistics.median(rattle_cycle), 3),
+            "rattle_boot_speedup_median": round(statistics.median([a / b for a, b in zip(alpine_boot, rattle_boot)]), 4),
+            "rattle_shutdown_speedup_median": round(statistics.median([a / b for a, b in zip(alpine_shutdown, rattle_shutdown)]), 4),
+            "rattle_cycle_speedup_median": round(statistics.median([a / b for a, b in zip(alpine_cycle, rattle_cycle)]), 4),
+            "rattle_cycle_speedup_p95": round(percentile95([float(x["cycle_speedup"]) for x in samples]), 4),
+        },
+        "strict_v1_boot_gate": gate,
+        "pairs": samples,
+        "limitations": [
+            "All pairs are run on the same runner within each pair, with alternating order and fresh QEMU snapshot overlays/OVMF variables.",
+            "The five groups may run on different GitHub-hosted runner instances; runner identity is recorded per group.",
+            "This is QEMU TCG evidence, not a physical-hardware performance claim.",
+        ],
+    }
+
+
+def main() -> int:
+    files = sorted(RESULTS_DIR.glob("uefi-paired-benchmark-group-*.json"))
+    if len(files) != 5:
+        raise SystemExit(f"expected five group reports in {RESULTS_DIR}, found {len(files)}")
+    reports = [json.loads(path.read_text(encoding="utf-8")) for path in files]
+    try:
+        result = summarize(reports)
+    except (KeyError, TypeError, ValueError) as exc:
+        raise SystemExit(f"UEFI benchmark aggregation failed closed: {exc}") from exc
+    OUTPUT.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(result, indent=2))
+    print("STRICT_V1_UEFI_GATE=" + ("PASS" if result["strict_v1_boot_gate"]["passed"] else "FAIL"))
+    return 0 if result["strict_v1_boot_gate"]["passed"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
