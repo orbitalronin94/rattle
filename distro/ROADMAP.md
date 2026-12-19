@@ -1,6 +1,6 @@
 # Rattle Ronin — roadmap empírico de la distribución
 
-**Estado: D0 de laboratorio parcialmente implementado; RONIN Core está integrado en el rootfs y el disco arranca en QEMU. La matriz de 20 arranques y apagados limpios está en validación CI.**  
+**Estado: D0 de laboratorio parcialmente implementado; RONIN Core está integrado en el rootfs y el disco arranca en QEMU. La matriz de 20 arranques y apagados limpios está en validación CI. La primera ejecución detectó que el builder usaba reglas de `acpid2` bajo `/etc/acpi/events`, pero Alpine instala el applet BusyBox `acpid`; se ha sustituido por su mapa `/etc/acpid.conf` y un handler ejecutable, pendiente de revalidación.**  
 **Plataforma inicial:** x86-64, Alpine + musl, kernel Linux upstream, UEFI/OVMF, OpenRC y apk.
 
 Este plan convierte Rattle Ronin en una distribución Linux instalable, actualizable, recuperable y mantenible. La meta es superar a Alpine en los ejes donde podamos demostrarlo, sin rebajar seguridad, compatibilidad ni estabilidad para ganar una gráfica.
