@@ -100,9 +100,9 @@ The distribution methodology and scorecard are in [distro/ROADMAP.md](../distro/
 | A7 | Corpus ronin-lang / ronin-lang corpus | integración, conformance y resultados / integration, conformance and outputs |
 | A8 | Suite completa / Full suite | cobertura y regresiones / coverage and regressions |
 
-El harness existente `rattle/tools/benchmark_bootstrap.py` mide el bootstrap del fork, pero todavía no constituye por sí solo un A/B upstream/fork. La siguiente implementación será un runner pareado que ejecute el mismo workload en dos worktrees fijados y emita un único informe JSON comparable. No publicaremos un ganador hasta que ese runner produzca resultados reales.
+El runner inicial ya está implementado en `rattle/tools/benchmark_pair.py`. Ejecuta el mismo comando en dos worktrees preparados y fijados, alterna el orden por pareja y conserva logs, commits, tiempos, RSS muestreado, memoria disponible, cambios de disco y JSON bruto. El informe calcula además comparaciones pareadas: speedup del candidato (baseline/candidato), razón de memoria, parejas válidas, victorias, empates y derrotas. Solo entran en la comparación las parejas donde ambas variantes terminan correctamente; los fallos permanecen en el informe y no se maquillan. El harness no crea worktrees ni limpia cachés: la preparación fría/caliente debe declararse y hacerse explícitamente.
 
-The existing `rattle/tools/benchmark_bootstrap.py` measures the fork's bootstrap, but it is not yet an upstream/fork A/B harness by itself. The next implementation will be a paired runner that executes the same workload in two pinned worktrees and emits one comparable JSON report. We will not declare a winner until that runner produces real results.
+The initial runner is implemented in `rattle/tools/benchmark_pair.py`. It executes the same command in two prepared, pinned worktrees, alternates order by pair, and preserves logs, commits, timings, sampled RSS, available memory, disk deltas, and raw JSON. The report also computes paired comparisons: candidate speedup (baseline/candidate), memory ratio, valid pairs, wins, ties, and losses. Only pairs where both variants finish successfully enter the comparison; failures remain in the report and are not hidden. The harness does not create worktrees or clear caches: cold/warm preparation must be declared and performed explicitly.
 
 ## 5. Reglas de aceptación / Acceptance rules
 
@@ -126,6 +126,6 @@ The existing `rattle/tools/benchmark_bootstrap.py` measures the fork's bootstrap
 
 ## 6. Estado / Status
 
-**Estado inicial:** protocolo definido; baseline upstream fijada por commit; runner A/B todavía pendiente; no hay todavía una cifra válida de ventaja del fork frente a upstream.
+**Estado:** protocolo y runner pareado implementados; CI estática y tests unitarios ejecutados en GitHub Actions. Sigue pendiente una ronda real de bootstrap A/B en worktrees fijados; no hay todavía una cifra válida de ventaja del fork frente a upstream.
 
-**Initial status:** protocol defined; upstream baseline pinned by commit; A/B runner still pending; there is no valid measured claim yet that the fork outperforms upstream.
+**Status:** protocol and paired runner implemented; static CI and unit tests have run in GitHub Actions. A real paired bootstrap round in pinned worktrees is still pending; there is no valid measured claim yet that the fork outperforms upstream.
