@@ -45,6 +45,11 @@ jobs:
           grep -qx './etc/init.d/bootmisc' out/rootfs-files.txt
           grep -qx './etc/init.d/networking' out/rootfs-files.txt
           grep -qx './etc/init.d/acpid' out/rootfs-files.txt
+          grep -qx './etc/init.d/modules' out/rootfs-files.txt
+          grep -qx './etc/modules' out/rootfs-files.txt
+          grep -qx 'button' <(tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/modules)
+          grep -qx 'evdev' <(tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/modules)
+          grep -qx './etc/runlevels/boot/modules' out/rootfs-files.txt
           grep -qx './etc/acpid.conf' out/rootfs-files.txt
           tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/acpid.conf | grep -qx 'PWRB power-button'
           tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/acpid.conf | grep -qx 'PWRF power-button'
