@@ -61,7 +61,7 @@ jobs:
           python3 distro/tools/scan_rootfs_secrets.py \
             --rootfs-tar out/rattle-ronin-rootfs.tar.gz \
             --output out/secret-scan.json
-          printf '%s\\n' 'secret_scan=passed' >> out/rootfs-manifest.txt
+          printf '%s\n' 'secret_scan=passed' >> out/rootfs-manifest.txt
       - name: Generate and validate SPDX 2.3 SBOM
         env:
           SOURCE_COMMIT: ${{ github.sha }}
