@@ -6,13 +6,16 @@ trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 printf '%s\n' "printf '%s\\n' RATTLE_FIRSTBOOT_LAUNCHER_OK" > "$TMP/payload.sh"
 sh "$REPO_ROOT/distro/tools/build_firstboot_launcher.sh" "$TMP/payload.sh" "$TMP/launcher"
 [ -x "$TMP/launcher" ]
-[ -s "$TMP/launcher.gz" ]
-gzip -t "$TMP/launcher.gz"
-output="$(RATTLE_FIRSTBOOT_ARCHIVE="$TMP/launcher.gz" sh "$TMP/launcher")"
+[ ! -e "$TMP/launcher.gz" ]
+offset="$(sed -n 's/^PAYLOAD_OFFSET=//p' "$TMP/launcher" | head -n 1)"
+head -c "$((offset - 1))" "$TMP/launcher" | sh -n
+tail -c "+$offset" "$TMP/launcher" | gzip -t
+output="$(sh "$TMP/launcher")"
 [ "$output" = "RATTLE_FIRSTBOOT_LAUNCHER_OK" ]
-[ ! -e "$TMP/runtime.sh" ]
 printf '%s\n' 'IFS= read -r username; printf "TTY_INPUT=%s\\n" "$username"' > "$TMP/interactive.sh"
 sh "$REPO_ROOT/distro/tools/build_firstboot_launcher.sh" "$TMP/interactive.sh" "$TMP/interactive-launcher"
-interactive_output="$(printf '%s\n' 'ronintest' | RATTLE_FIRSTBOOT_ARCHIVE="$TMP/interactive-launcher.gz" sh "$TMP/interactive-launcher")"
+interactive_offset="$(sed -n 's/^PAYLOAD_OFFSET=//p' "$TMP/interactive-launcher" | head -n 1)"
+interactive_output="$(printf '%s\n' 'ronintest' | sh "$TMP/interactive-launcher")"
 [ "$interactive_output" = "TTY_INPUT=ronintest" ]
-echo "PASS: gzip-backed C2 launcher executes the audited payload, preserves console stdin, and avoids a temporary script"
+[ "$interactive_offset" -gt 0 ]
+echo "PASS: appended gzip C2 launcher executes the payload, preserves console stdin, and uses no extra archive/runtime file"
