@@ -127,6 +127,71 @@ def summarize(samples: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def paired_comparison(
+    samples: list[dict[str, Any]],
+    baseline_label: str,
+    candidate_label: str,
+) -> dict[str, Any]:
+    """Compare only complete successful pairs; speedup > 1 favors candidate."""
+    by_pair: dict[int, dict[str, dict[str, Any]]] = {}
+    for sample in samples:
+        by_pair.setdefault(int(sample["pair_index"]), {})[str(sample["label"])] = sample
+
+    pairs: list[dict[str, Any]] = []
+    for pair_index in sorted(by_pair):
+        variants = by_pair[pair_index]
+        baseline = variants.get(baseline_label)
+        candidate = variants.get(candidate_label)
+        if not baseline or not candidate:
+            continue
+        valid = all(
+            item["exit_code"] == 0 and not item["timed_out"]
+            for item in (baseline, candidate)
+        )
+        if not valid:
+            continue
+        base_time = float(baseline["wall_seconds"])
+        candidate_time = float(candidate["wall_seconds"])
+        base_rss = int(baseline["peak_sampled_rss_bytes"])
+        candidate_rss = int(candidate["peak_sampled_rss_bytes"])
+        pairs.append({
+            "pair_index": pair_index,
+            "baseline_wall_seconds": base_time,
+            "candidate_wall_seconds": candidate_time,
+            "candidate_speedup": base_time / candidate_time if candidate_time > 0 else None,
+            "candidate_time_delta_seconds": candidate_time - base_time,
+            "baseline_peak_sampled_rss_bytes": base_rss,
+            "candidate_peak_sampled_rss_bytes": candidate_rss,
+            "candidate_memory_ratio": base_rss / candidate_rss if candidate_rss > 0 else None,
+        })
+
+    speedups = [float(p["candidate_speedup"]) for p in pairs if p["candidate_speedup"] is not None]
+    memory_ratios = [float(p["candidate_memory_ratio"]) for p in pairs if p["candidate_memory_ratio"] is not None]
+    wins = sum(1 for value in speedups if value > 1.0)
+    losses = sum(1 for value in speedups if value < 1.0)
+    return {
+        "definition": "candidate_speedup = baseline_wall_seconds / candidate_wall_seconds; values > 1 favor candidate",
+        "attempted_pairs": len(by_pair),
+        "valid_pairs": len(pairs),
+        "invalid_pairs": len(by_pair) - len(pairs),
+        "candidate_wins": wins,
+        "ties": len(speedups) - wins - losses,
+        "candidate_losses": losses,
+        "candidate_speedup": {
+            "median": statistics.median(speedups) if speedups else None,
+            "p95_nearest_rank": percentile(speedups, 95),
+            "mean": statistics.mean(speedups) if speedups else None,
+            "min": min(speedups) if speedups else None,
+            "max": max(speedups) if speedups else None,
+        },
+        "candidate_memory_ratio": {
+            "median": statistics.median(memory_ratios) if memory_ratios else None,
+            "definition": "baseline sampled peak RSS / candidate sampled peak RSS; values > 1 favor candidate",
+        },
+        "pairs": pairs,
+    }
+
+
 def stop_process_group(process: subprocess.Popen[Any]) -> None:
     if process.poll() is not None:
         return
@@ -303,6 +368,9 @@ def main() -> int:
             [s for s in metadata["samples"] if s["label"] == args.candidate_label]
         ),
     }
+    metadata["paired_comparison"] = paired_comparison(
+        metadata["samples"], args.baseline_label, args.candidate_label
+    )
     output_path.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
     print(f"JSON report: {output_path}")
     print(f"Logs: {output_dir}")
