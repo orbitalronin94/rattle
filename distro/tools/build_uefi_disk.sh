@@ -80,5 +80,5 @@ printf '%s\n' \
   "initramfs=Alpine mkinitfs" \
   "rootfs=Alpine 3.25 + OpenRC + musl" \
   "scope=lab-image-not-installer" > "$OUT_DIR/image-manifest.txt"
-sha256sum "$DISK_IMG" "$OUT_DIR/partition-table.txt" "$OUT_DIR/image-manifest.txt" > "$OUT_DIR/SHA256SUMS"
+( cd "$OUT_DIR" && sha256sum rattle-ronin-uefi.img partition-table.txt image-manifest.txt > SHA256SUMS )
 echo "UEFI disk image created: $DISK_IMG"
