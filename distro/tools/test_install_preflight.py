@@ -1,0 +1,170 @@
+import unittest
+
+from rattle_install_preflight import (
+    DEFAULT_MINIMUM_SIZE_BYTES,
+    ESP_SIZE_BYTES,
+    PreflightError,
+    build_install_plan,
+)
+
+
+def sample_inventory():
+    return {
+        "schema": "rattle-ronin-readonly-disk-inventory-v1",
+        "read_only": True,
+        "destructive_operations_performed": False,
+        "root_backing_resolved": True,
+        "boot_backing_resolved": True,
+        "swap_backing_resolved": True,
+        "devices": [
+            {
+                "name": "vda",
+                "path": "/dev/vda",
+                "size_bytes": 8 * 1024 ** 3,
+                "read_only": False,
+                "removable": False,
+                "model": "Virtual system disk",
+                "serial": "SYS-001",
+                "wwid": None,
+                "transport": "virtio",
+                "mountpoints": [],
+                "active_swap": False,
+                "backs_root": True,
+                "backs_boot": True,
+                "mounted": True,
+                "has_active_swap": False,
+                "partitions": [],
+            },
+            {
+                "name": "vdb",
+                "path": "/dev/vdb",
+                "size_bytes": 16 * 1024 ** 3,
+                "read_only": False,
+                "removable": False,
+                "model": "Virtual target disk",
+                "serial": "TARGET-002",
+                "wwid": None,
+                "transport": "virtio",
+                "mountpoints": [],
+                "active_swap": False,
+                "backs_root": False,
+                "backs_boot": False,
+                "mounted": False,
+                "has_active_swap": False,
+                "partitions": [],
+            },
+        ],
+    }
+
+
+class InstallPreflightTests(unittest.TestCase):
+    def test_valid_target_returns_plan_only_and_exact_layout(self):
+        plan = build_install_plan(sample_inventory(), "/dev/vdb")
+        self.assertEqual(plan["status"], "PLAN_ONLY_REQUIRES_OPERATOR_CONFIRMATION")
+        self.assertTrue(plan["read_only"])
+        self.assertFalse(plan["writes_authorized"])
+        self.assertFalse(plan["destructive_operations_performed"])
+        self.assertEqual(plan["proposed_partition_table"], "GPT")
+        self.assertEqual(plan["proposed_partitions"][0]["size_bytes"], ESP_SIZE_BYTES)
+        self.assertEqual(
+            sum(p["size_bytes"] for p in plan["proposed_partitions"]),
+            16 * 1024 ** 3,
+        )
+        self.assertEqual(plan["target"]["serial"] if "serial" in plan["target"] else plan["target"]["stable_id"], "TARGET-002")
+
+    def test_confirmation_token_is_deterministic_for_same_identity(self):
+        inventory = sample_inventory()
+        first = build_install_plan(inventory, "/dev/vdb")
+        second = build_install_plan(inventory, "/dev/vdb")
+        self.assertEqual(first["target_confirmation_token"], second["target_confirmation_token"])
+
+    def test_confirmation_token_changes_when_device_identity_changes(self):
+        inventory = sample_inventory()
+        first = build_install_plan(inventory, "/dev/vdb")
+        inventory["devices"][1]["serial"] = "REPLACED-DEVICE"
+        second = build_install_plan(inventory, "/dev/vdb")
+        self.assertNotEqual(first["target_confirmation_token"], second["target_confirmation_token"])
+
+    def test_wwid_is_preferred_over_serial(self):
+        inventory = sample_inventory()
+        inventory["devices"][1]["wwid"] = "wwn-0x5000abc"
+        plan = build_install_plan(inventory, "/dev/vdb")
+        self.assertEqual(plan["target"]["stable_id_type"], "wwid")
+        self.assertEqual(plan["target"]["stable_id"], "wwn-0x5000abc")
+
+    def test_missing_target_is_refused(self):
+        with self.assertRaises(PreflightError):
+            build_install_plan(sample_inventory(), "/dev/vdc")
+
+    def test_running_root_or_boot_disk_is_refused(self):
+        for flag in ("backs_root", "backs_boot"):
+            inventory = sample_inventory()
+            inventory["devices"][1][flag] = True
+            with self.subTest(flag=flag), self.assertRaises(PreflightError):
+                build_install_plan(inventory, "/dev/vdb")
+
+    def test_mounted_disk_or_child_partition_is_refused(self):
+        inventory = sample_inventory()
+        inventory["devices"][1]["mounted"] = True
+        with self.assertRaises(PreflightError):
+            build_install_plan(inventory, "/dev/vdb")
+
+        inventory = sample_inventory()
+        inventory["devices"][1]["partitions"] = [
+            {"path": "/dev/vdb1", "mountpoints": ["/mnt/backup"], "active_swap": False}
+        ]
+        with self.assertRaises(PreflightError):
+            build_install_plan(inventory, "/dev/vdb")
+
+    def test_active_swap_on_disk_or_child_partition_is_refused(self):
+        inventory = sample_inventory()
+        inventory["devices"][1]["has_active_swap"] = True
+        with self.assertRaises(PreflightError):
+            build_install_plan(inventory, "/dev/vdb")
+
+        inventory = sample_inventory()
+        inventory["devices"][1]["partitions"] = [
+            {"path": "/dev/vdb1", "mountpoints": [], "active_swap": True}
+        ]
+        with self.assertRaises(PreflightError):
+            build_install_plan(inventory, "/dev/vdb")
+
+    def test_read_only_disk_is_refused(self):
+        inventory = sample_inventory()
+        inventory["devices"][1]["read_only"] = True
+        with self.assertRaises(PreflightError):
+            build_install_plan(inventory, "/dev/vdb")
+
+    def test_missing_stable_identity_is_refused(self):
+        inventory = sample_inventory()
+        inventory["devices"][1]["serial"] = None
+        with self.assertRaises(PreflightError):
+            build_install_plan(inventory, "/dev/vdb")
+
+    def test_unresolved_root_boot_or_swap_mapping_is_refused(self):
+        for flag in ("root_backing_resolved", "boot_backing_resolved", "swap_backing_resolved"):
+            inventory = sample_inventory()
+            inventory[flag] = False
+            with self.subTest(flag=flag), self.assertRaises(PreflightError):
+                build_install_plan(inventory, "/dev/vdb")
+
+    def test_undersized_disk_is_refused(self):
+        inventory = sample_inventory()
+        inventory["devices"][1]["size_bytes"] = DEFAULT_MINIMUM_SIZE_BYTES - 1
+        with self.assertRaises(PreflightError):
+            build_install_plan(inventory, "/dev/vdb")
+
+    def test_unknown_inventory_schema_or_write_state_is_refused(self):
+        inventory = sample_inventory()
+        inventory["schema"] = "unknown"
+        with self.assertRaises(PreflightError):
+            build_install_plan(inventory, "/dev/vdb")
+
+        inventory = sample_inventory()
+        inventory["read_only"] = False
+        with self.assertRaises(PreflightError):
+            build_install_plan(inventory, "/dev/vdb")
+
+
+if __name__ == "__main__":
+    unittest.main()
