@@ -2,6 +2,7 @@
 # Build the first Rattle Ronin Alpine/musl rootfs bootstrap, including RONIN Core.
 # Run inside Alpine 3.25 as root. This is a rootfs artifact, not a release image.
 set -eu
+[ "${TRACE:-0}" = "1" ] && set -x
 
 ALPINE_BRANCH="${ALPINE_BRANCH:-v3.25}"
 ROOTFS_DIR="${ROOTFS_DIR:-$PWD/out/rootfs}"
@@ -42,7 +43,7 @@ printf '%s\n' \
 
 apk --root "$ROOTFS_DIR" --initdb --arch "$ARCH" \
   --keys-dir /etc/apk/keys --repositories-file "$OUT_DIR/repositories" \
-  add alpine-base openrc linux-virt
+  add alpine-base openrc linux-virt evtest
 
 # Build the in-tree RONIN Core APK with an ephemeral CI signing key, trust its
 # public half inside the target rootfs, and install the signed local package.
@@ -60,12 +61,24 @@ APK_FILE="$(find "$REPO_ROOT" "$HOME" -type f -name 'ronin-core-*.apk' -print -q
 [ -n "$APK_FILE" ] && [ -f "$APK_FILE" ] || { echo "RONIN Core APK was not produced" >&2; exit 2; }
 apk --root "$ROOTFS_DIR" --repositories-file "$OUT_DIR/repositories" \
   --keys-dir "$ROOTFS_DIR/etc/apk/keys" add "$APK_FILE"
-chroot "$ROOTFS_DIR" /usr/bin/ronin-core --version > "$OUT_DIR/ronin-core-version.txt"
+if ! chroot "$ROOTFS_DIR" /usr/bin/ronin-core --version > "$OUT_DIR/ronin-core-version.txt"; then
+  echo "RONIN Core chroot version probe failed; inspecting loader and binary" >&2
+  ls -l "$ROOTFS_DIR/usr/bin/ronin-core" "$ROOTFS_DIR/lib/ld-musl-$ARCH.so.1" >&2 || true
+  ldd "$ROOTFS_DIR/usr/bin/ronin-core" >&2 || true
+  chroot "$ROOTFS_DIR" /bin/sh -c 'ldd /usr/bin/ronin-core; /usr/bin/ronin-core --version' >&2 || true
+  exit 1
+fi
+cat "$OUT_DIR/ronin-core-version.txt"
 grep -q '^RONIN ' "$OUT_DIR/ronin-core-version.txt"
 
 mkdir -p "$ROOTFS_DIR/etc/runlevels/sysinit" "$ROOTFS_DIR/etc/runlevels/boot" \
   "$ROOTFS_DIR/etc/runlevels/default" "$ROOTFS_DIR/etc/runlevels/shutdown"
-mkdir -p "$ROOTFS_DIR/etc/network" "$ROOTFS_DIR/root" "$ROOTFS_DIR/var/log"
+mkdir -p "$ROOTFS_DIR/etc/network" "$ROOTFS_DIR/etc/acpi" "$ROOTFS_DIR/root" "$ROOTFS_DIR/var/log"
+# linux-virt ships ACPI button and evdev as modules; load both before acpid.
+cat > "$ROOTFS_DIR/etc/modules" <<'EOF'
+button
+evdev
+EOF
 # Never ship Alpine's bootstrap root account with an empty password.
 if grep -q '^root::' "$ROOTFS_DIR/etc/shadow"; then
   sed -i 's/^root::/root:!:/' "$ROOTFS_DIR/etc/shadow"
@@ -75,6 +88,69 @@ if ! grep -q '^ttyS0:' "$ROOTFS_DIR/etc/inittab"; then
   printf '%s\n' 'ttyS0::respawn:/sbin/getty -L 115200 ttyS0 vt100' >> "$ROOTFS_DIR/etc/inittab"
 fi
 grep -q '^ttyS0::respawn:' "$ROOTFS_DIR/etc/inittab"
+
+# Run the RONIN Core CLI from the booted guest, not only in the build chroot.
+mkdir -p "$ROOTFS_DIR/etc/local.d"
+cat > "$ROOTFS_DIR/etc/local.d/ronin-core-smoke.start" <<'EOF'
+#!/bin/sh
+exec >/dev/ttyS0 2>&1
+echo "RONIN_ACPI_MODULE_DIAGNOSTICS"
+grep -E '^(button|evdev) ' /proc/modules || true
+ls -l /dev/input/event* 2>/dev/null || echo "RONIN_ACPI_INPUT_MISSING"
+echo "RONIN_INPUT_DEVICES_BEGIN"
+cat /proc/bus/input/devices 2>&1 || true
+echo "RONIN_INPUT_SYSFS_BEGIN"
+for event in /sys/class/input/event*; do
+  [ -e "$event" ] || continue
+  printf 'INPUT_EVENT=%s NAME=' "$event"
+  cat "$event/device/name" 2>/dev/null || true
+  readlink -f "$event/device" 2>/dev/null || true
+done
+echo "RONIN_ACPI_DEVICES_BEGIN"
+for device in /sys/bus/acpi/devices/*; do
+  [ -e "$device" ] || continue
+  case "$(basename "$device")" in PNP0C0C*|PNP0C0E*) echo "$device"; cat "$device/status" 2>/dev/null || true;; esac
+done
+echo "RONIN_ACPID_DIAGNOSTICS"
+POWER_EVENT="$(for event in /sys/class/input/event*; do [ -e "$event" ] || continue; [ "$(cat "$event/device/name" 2>/dev/null)" = "Power Button" ] && basename "$event"; done)"
+if [ -n "$POWER_EVENT" ]; then
+  echo "RONIN_EVTEST_DEVICE=/dev/input/$POWER_EVENT"
+  evtest "/dev/input/$POWER_EVENT" >/dev/ttyS0 2>&1 &
+else
+  echo "RONIN_EVTEST_DEVICE_MISSING"
+fi
+ACPID_PID="$(pidof acpid 2>/dev/null || true)"
+echo "ACPID_PID=$ACPID_PID"
+if [ -n "$ACPID_PID" ]; then
+  for fd in /proc/$ACPID_PID/fd/*; do
+    printf 'ACPID_FD '
+    readlink "$fd" || true
+  done
+fi
+# BusyBox acpid logs the action it dispatches here. Mirror new log lines to
+# serial so the smoke test can distinguish an absent evdev event from a bad handler.
+touch /var/log/acpid.log
+tail -n 0 -f /var/log/acpid.log >/dev/ttyS0 2>&1 &
+if ! grep -q 'Power Button' /proc/bus/input/devices; then
+  echo "RONIN_ACPI_BUTTON_MISSING"
+  exit 1
+fi
+if ! VERSION="$(/usr/bin/ronin-core --version 2>&1)"; then
+  echo "RONIN_CORE_SMOKE_FAIL"
+  exit 1
+fi
+case "$VERSION" in
+  "RONIN "*) ;;
+  *) echo "RONIN_CORE_SMOKE_FAIL: unexpected version output"; exit 1 ;;
+esac
+printf '%s\n' "$VERSION" "RONIN_CORE_SMOKE_OK"
+EOF
+chmod 0755 "$ROOTFS_DIR/etc/local.d/ronin-core-smoke.start"
+[ -x "$ROOTFS_DIR/etc/init.d/local" ] || {
+  echo "OpenRC local service is missing; cannot run guest-side smoke" >&2
+  exit 2
+}
+ln -sf /etc/init.d/local "$ROOTFS_DIR/etc/runlevels/default/local"
 printf '%s\n' 'rattle-ronin' > "$ROOTFS_DIR/etc/hostname"
 cat > "$ROOTFS_DIR/etc/os-release" <<'EOF'
 NAME="Rattle Ronin"
@@ -102,17 +178,35 @@ cat > "$ROOTFS_DIR/etc/motd" <<'EOF'
 Rattle Ronin bootstrap
 Laboratory image — not a production distribution.
 EOF
-
 # Enable only standard OpenRC services that are part of the installed package set.
 for service in devfs dmesg mdev; do
   [ -x "$ROOTFS_DIR/etc/init.d/$service" ] && ln -sf "/etc/init.d/$service" "$ROOTFS_DIR/etc/runlevels/sysinit/$service"
 done
-for service in hwdrivers hostname networking; do
+for service in modules hwdrivers hostname networking; do
   [ -x "$ROOTFS_DIR/etc/init.d/$service" ] && ln -sf "/etc/init.d/$service" "$ROOTFS_DIR/etc/runlevels/boot/$service"
 done
-for service in bootmisc syslog crond; do
+for service in bootmisc syslog crond acpid; do
   [ -x "$ROOTFS_DIR/etc/init.d/$service" ] && ln -sf "/etc/init.d/$service" "$ROOTFS_DIR/etc/runlevels/default/$service"
 done
+test -x "$ROOTFS_DIR/etc/init.d/modules"
+test -x "$ROOTFS_DIR/etc/init.d/acpid"
+grep -qx 'button' "$ROOTFS_DIR/etc/modules"
+grep -qx 'evdev' "$ROOTFS_DIR/etc/modules"
+# Alpine's BusyBox OpenRC profile provides the acpid daemon and its
+# compatibility event map. BusyBox dispatches PWRF to this exact action path;
+# do not mix it with acpid2's incompatible /etc/acpi/events syntax.
+mkdir -p "$ROOTFS_DIR/etc/acpi/PWRF"
+cat > "$ROOTFS_DIR/etc/acpi/PWRF/00000080" <<'EOF'
+#!/bin/sh
+printf '%s\n' 'RONIN_ACPI_POWER_EVENT' > /dev/ttyS0
+sync
+exec /sbin/poweroff
+EOF
+chmod 0755 "$ROOTFS_DIR/etc/acpi/PWRF/00000080"
+sh -n "$ROOTFS_DIR/etc/acpi/PWRF/00000080"
+grep -q 'RONIN_ACPI_POWER_EVENT' "$ROOTFS_DIR/etc/acpi/PWRF/00000080"
+grep -q '/sbin/poweroff' "$ROOTFS_DIR/etc/acpi/PWRF/00000080"
+
 
 # Capture package versions and the exact base repository configuration.
 apk --root "$ROOTFS_DIR" info -v | LC_ALL=C sort > "$OUT_DIR/packages.txt"
