@@ -169,48 +169,8 @@ grep -qx 'button' "$ROOTFS_DIR/etc/modules"
 grep -qx 'evdev' "$ROOTFS_DIR/etc/modules"
 # Alpine 3.25 ships acpid2: event regex rules live in /etc/acpi/events,
 # and the stock "anything" rule dispatches the event to handler.sh.
-grep -q '^event=\.\*
-
-# Capture package versions and the exact base repository configuration.
-apk --root "$ROOTFS_DIR" info -v | LC_ALL=C sort > "$OUT_DIR/packages.txt"
-cp "$OUT_DIR/repositories" "$ROOTFS_DIR/etc/apk/repositories"
-printf '%s\n' "schema=rattle-ronin-rootfs-manifest-v2" \
-  "alpine_branch=$ALPINE_BRANCH" "architecture=$ARCH" \
-  "kernel_package=linux-virt" "init=OpenRC" "libc=musl" \
-  "ronin_core=installed-from-in-tree-signed-apk" \
-  "ronin_core_version=$(cat "$OUT_DIR/ronin-core-version.txt")" \
-  "package_count=$(wc -l < "$OUT_DIR/packages.txt" | tr -d ' ')" \
-  > "$OUT_DIR/rootfs-manifest.txt"
-
-# Stable archive metadata. Package payload bytes remain those signed by Alpine.
-tar --sort=name --format=posix --numeric-owner --owner=0 --group=0 \
-  --mtime='UTC 2026-01-01' -C "$ROOTFS_DIR" -cf - . | gzip -n > "$OUT_DIR/rattle-ronin-rootfs.tar.gz"
-( cd "$OUT_DIR" && sha256sum rattle-ronin-rootfs.tar.gz packages.txt rootfs-manifest.txt ronin-core-version.txt > SHA256SUMS )
-
-echo "Rootfs created: $OUT_DIR/rattle-ronin-rootfs.tar.gz"
-cat "$OUT_DIR/rootfs-manifest.txt"
- "$ROOTFS_DIR/etc/acpi/events/anything"
-grep -q '^action=/etc/acpi/handler.sh %e
-
-# Capture package versions and the exact base repository configuration.
-apk --root "$ROOTFS_DIR" info -v | LC_ALL=C sort > "$OUT_DIR/packages.txt"
-cp "$OUT_DIR/repositories" "$ROOTFS_DIR/etc/apk/repositories"
-printf '%s\n' "schema=rattle-ronin-rootfs-manifest-v2" \
-  "alpine_branch=$ALPINE_BRANCH" "architecture=$ARCH" \
-  "kernel_package=linux-virt" "init=OpenRC" "libc=musl" \
-  "ronin_core=installed-from-in-tree-signed-apk" \
-  "ronin_core_version=$(cat "$OUT_DIR/ronin-core-version.txt")" \
-  "package_count=$(wc -l < "$OUT_DIR/packages.txt" | tr -d ' ')" \
-  > "$OUT_DIR/rootfs-manifest.txt"
-
-# Stable archive metadata. Package payload bytes remain those signed by Alpine.
-tar --sort=name --format=posix --numeric-owner --owner=0 --group=0 \
-  --mtime='UTC 2026-01-01' -C "$ROOTFS_DIR" -cf - . | gzip -n > "$OUT_DIR/rattle-ronin-rootfs.tar.gz"
-( cd "$OUT_DIR" && sha256sum rattle-ronin-rootfs.tar.gz packages.txt rootfs-manifest.txt ronin-core-version.txt > SHA256SUMS )
-
-echo "Rootfs created: $OUT_DIR/rattle-ronin-rootfs.tar.gz"
-cat "$OUT_DIR/rootfs-manifest.txt"
- "$ROOTFS_DIR/etc/acpi/events/anything"
+grep -Fqx 'event=.*' "$ROOTFS_DIR/etc/acpi/events/anything"
+grep -Fqx 'action=/etc/acpi/handler.sh %e' "$ROOTFS_DIR/etc/acpi/events/anything"
 grep -q 'button/power:PWRB:' "$ROOTFS_DIR/etc/acpi/handler.sh"
 
 # Capture package versions and the exact base repository configuration.
