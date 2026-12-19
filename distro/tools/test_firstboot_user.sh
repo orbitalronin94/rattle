@@ -83,7 +83,7 @@ run_firstboot() {
   root="$1"
   input="$2"
   log="$3"
-  printf '%s' "$input" | env \
+  printf '%b' "$input" | env \
     RATTLE_FIRSTBOOT_TEST_ROOT="$root" \
     RATTLE_FIRSTBOOT_TEST_PATH="$MOCK" \
     RATTLE_GETTY_BIN="$MOCK/getty" \
