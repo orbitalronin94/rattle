@@ -47,6 +47,8 @@ jobs:
           grep -qx './boot/vmlinuz-virt' out/rootfs-files.txt
           grep -qx './boot/initramfs-virt' out/rootfs-files.txt
           grep -qx './usr/bin/ronin-core' out/rootfs-files.txt
+          grep -qx './etc/local.d/ronin-core-smoke.start' out/rootfs-files.txt
+          grep -qx './etc/runlevels/default/local' out/rootfs-files.txt
           grep -q '^P:ronin-core$' <(tar -xOf out/rattle-ronin-rootfs.tar.gz ./lib/apk/db/installed)
           tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/shadow | grep -q '^root:!:'
           tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/inittab | grep -q '^ttyS0::respawn:'
