@@ -89,6 +89,18 @@ def cpu_model() -> str | None:
     return platform.processor() or None
 
 
+def record_stage(line: str, now: float, stage_started: dict[str, float],
+                 stage_durations: dict[str, float]) -> None:
+    """Record a stage marker from either the live stream or the final pipe drain."""
+    match = STAGE_RE.match(line.strip())
+    if not match:
+        return
+    stage = match.group(1)
+    if stage in stage_started:
+        stage_durations[stage] = now - stage_started[stage]
+    stage_started[stage] = now
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -115,7 +127,8 @@ def main() -> int:
     log_path = report_path.with_suffix(".log")
     command = ["bash", "./bootstrap.sh"]
     if args.compiler:
-        command.append(args.compiler)
+        # Resolve against the caller's directory before Popen changes cwd.
+        command.append(str(Path(args.compiler).expanduser().resolve()))
 
     disk_before = shutil.disk_usage(repo_root)
     metadata = {
@@ -131,7 +144,9 @@ def main() -> int:
         "memory_available_before_bytes": memory_available_bytes(),
         "rustc": command_version(["rustc", "--version"]),
         "cargo": command_version(["cargo", "--version"]),
-        "bazel": command_version(["bazel", "--version"]),
+        # Do not invoke Bazelisk here: "bazel --version" can trigger a network
+        # download and contaminate a supposedly observational benchmark.
+        "bazel_executable": shutil.which("bazel"),
         "disk_free_before_bytes": disk_before.free,
         "disk_total_bytes": disk_before.total,
     }
@@ -179,17 +194,14 @@ def main() -> int:
                 sys.stdout.flush()
                 log.write(line)
                 log.flush()
-                match = STAGE_RE.match(line.strip())
-                if match:
-                    stage = match.group(1)
-                    if stage in stage_started:
-                        stage_durations[stage] = now - stage_started[stage]
-                    stage_started[stage] = time.monotonic()
+                record_stage(line, time.monotonic(), stage_started, stage_durations)
 
         # Drain any output buffered immediately before process exit.
         for line in process.stdout:
             sys.stdout.write(line)
+            sys.stdout.flush()
             log.write(line)
+            record_stage(line, time.monotonic(), stage_started, stage_durations)
         return_code = process.wait()
         selector.close()
 
