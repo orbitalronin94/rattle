@@ -61,7 +61,7 @@ APK_FILE="$(find "$REPO_ROOT" "$HOME" -type f -name 'ronin-core-*.apk' -print -q
 apk --root "$ROOTFS_DIR" --repositories-file "$OUT_DIR/repositories" \
   --keys-dir "$ROOTFS_DIR/etc/apk/keys" add "$APK_FILE"
 chroot "$ROOTFS_DIR" /usr/bin/ronin-core --version > "$OUT_DIR/ronin-core-version.txt"
-grep -q 'ronin-core' "$OUT_DIR/ronin-core-version.txt"
+grep -q '^RONIN ' "$OUT_DIR/ronin-core-version.txt"
 
 mkdir -p "$ROOTFS_DIR/etc/runlevels/sysinit" "$ROOTFS_DIR/etc/runlevels/boot" \
   "$ROOTFS_DIR/etc/runlevels/default" "$ROOTFS_DIR/etc/runlevels/shutdown"
