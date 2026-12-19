@@ -90,7 +90,7 @@ case "$VERSION" in
   "RONIN "*) ;;
   *) echo "RONIN_CORE_SMOKE_FAIL: unexpected version output"; exit 1 ;;
 esac
-printf '%s\\n' "$VERSION" "RONIN_CORE_SMOKE_OK"
+printf '%s\n' "$VERSION" "RONIN_CORE_SMOKE_OK"
 EOF
 chmod 0755 "$ROOTFS_DIR/etc/local.d/ronin-core-smoke.start"
 if [ -x "$ROOTFS_DIR/etc/init.d/local" ]; then
