@@ -95,11 +95,15 @@ Este repositorio también contiene tecnologías de investigación que pueden apo
 - **Rattle:** lenguaje y toolchain orientados a programas con contratos y garantías formales.
 - **AnTT:** teoría de tipos dependiente y asistente de pruebas utilizado por el ecosistema Rattle.
 - **Modelo x86/Linux:** modelo formal ejecutable de procesadores x86 y procesos Linux.
-- **RONIN / ronin-lang:** línea de trabajo independiente para modelado y análisis; no es el kernel ni el scheduler de la distro.
+- **RONIN Core:** runtime Rust recuperado e integrado bajo `ronin-core/rust`, con parser, solver, simulador, diagnóstico, IR y CLI. Compila en Linux nativo y para `x86_64-unknown-linux-musl`.
+- **ronin-lang / Python oracle:** implementación Python original preservada en `ronin-core/oracle` exclusivamente para pruebas de conformidad; no se instala en la imagen de la distro.
+- **Especificación RONIN 1.1:** documento fuente y NOTICE preservados en `ronin-core/specification`, con su licencia documental independiente.
+
+RONIN Core es una herramienta de modelado matemático y análisis de sistemas finitos. **No es el kernel, init, gestor de paquetes ni scheduler de la distro.** La integración operativa y el empaquetado apk siguen pendientes; la paridad probada entre runtimes no equivale a una garantía de corrección matemática de todos los modelos.
 
 Estas piezas no deben confundirse con una distribución ya terminada. La integración será progresiva: primero herramientas y utilidades acotadas, después componentes más importantes si las pruebas demuestran equivalencia, seguridad y utilidad.
 
-Más información técnica: [Rattle](rattle/README.md) · [AnTT](antt/README.md) · [Modelo x86](x86-model/README.md).
+Más información técnica: [Rattle](rattle/README.md) · [AnTT](antt/README.md) · [Modelo x86](x86-model/README.md) · [RONIN Core](ronin-core/README.md).
 
 ## ◎ Filosofía de ingeniería: medir contra Alpine
 
