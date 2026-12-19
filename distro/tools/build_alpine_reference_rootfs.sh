@@ -49,13 +49,13 @@ RONIN_CORE_PUBKEY="$(cd "$(dirname "$RONIN_CORE_PUBKEY")" && pwd)/$(basename "$R
 EXPECTED_PACKAGES="$(cd "$(dirname "$EXPECTED_PACKAGES")" && pwd)/$(basename "$EXPECTED_PACKAGES")"
 
 mkdir -p "$ROOTFS_DIR/etc/apk/keys"
-install -m 0644 "$RONIN_CORE_PUBKEY" "$ROOTFS_DIR/etc/apk/keys/$(basename "$RONIN_CORE_PUBKEY")"
 
-# Install the same base package set and the exact same locally signed RONIN Core
-# APK as the candidate rootfs, but retain stock Alpine configuration files.
+# Install the same base package set first; alpine-keys initializes the target
+# trust store. Then add the ephemeral CI key before installing the local APK.
 apk --root "$ROOTFS_DIR" --initdb --arch "$ARCH" \
   --keys-dir /etc/apk/keys --repositories-file "$REPOSITORIES_FILE" \
   add alpine-base openrc linux-virt evtest
+install -m 0644 "$RONIN_CORE_PUBKEY" "$ROOTFS_DIR/etc/apk/keys/$(basename "$RONIN_CORE_PUBKEY")"
 apk --root "$ROOTFS_DIR" --repositories-file "$REPOSITORIES_FILE" \
   --keys-dir "$ROOTFS_DIR/etc/apk/keys" add "$RONIN_CORE_APK"
 
