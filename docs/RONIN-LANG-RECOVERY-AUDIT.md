@@ -304,3 +304,14 @@ El workflow de PR #13 ha completado con éxito los tests unitarios/conformance y
 **EN.** Following the audit, active recovery has started in [PR #13](https://github.com/orbitalronin94/rattle/pull/13). The original Rust crate (AST, parser, solver, simulator, diagnostics, IR, and CLI), the examples and fixtures required by its tests, and the code's MIT license have been integrated under `ronin-core/`. The `RONIN_1.1_Edicion_Familia.md` source specification has also been recovered under `ronin-core/specification/`, together with its `NOTICE.md`, preserving the document's original authorship statement and separate license. The rights holder authorized this copy; its license has not been replaced or mixed with the code's MIT license.
 
 PR #13's workflow has passed the unit/conformance tests and native build. A cross-build for `x86_64-unknown-linux-musl` has also been added and is being validated. The port is not yet merged, and full Python/Rust parity or apk packaging has not been demonstrated.
+
+
+## 9. Estado posterior / Current migration state — 2026-12-19
+
+**ES.** PR #13 se ha fusionado en `main` (merge squash `fbda064ed77fcec8cb3050d29df72ec4f0c5bc35`). El crate Rust de RONIN Core pasa los tests unitarios y fixtures, compila en release nativo y compila para `x86_64-unknown-linux-musl`. La especificación original RONIN 1.1 y su NOTICE están preservadas bajo `ronin-core/specification/`, con su licencia propia intacta.
+
+PR #14 añade el runtime Python original como oráculo temporal y cuatro comparadores de solver, parser, IR y trayectorias de simulación. Su CI está ejecutándose; hasta que termine no se afirma paridad. El Python no se instalará en la imagen de la distro.
+
+**EN.** PR #13 has been merged into `main` (squash merge `fbda064ed77fcec8cb3050d29df72ec4f0c5bc35`). RONIN Core's Rust crate passes its unit tests and fixtures, builds natively in release mode, and cross-builds for `x86_64-unknown-linux-musl`. The original RONIN 1.1 specification and its NOTICE are preserved under `ronin-core/specification/`, with their separate license intact.
+
+PR #14 adds the original Python runtime as a temporary oracle and four solver, parser, IR, and simulation-trajectory comparators. Its CI is running; parity is not claimed until it finishes. Python will not be installed in the distro image.
