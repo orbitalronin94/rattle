@@ -143,23 +143,6 @@ cat > "$ROOTFS_DIR/etc/motd" <<'EOF'
 Rattle Ronin bootstrap
 Laboratory image — not a production distribution.
 EOF
-# Alpine's upstream acpid daemon dispatches matching rules from
-# /etc/acpi/events; the default "anything" rule calls handler.sh.
-# Handle QEMU's PWRB as well as common PWRF/PBTN firmware events.
-cat > "$ROOTFS_DIR/etc/acpi/handler.sh" <<'EOF'
-#!/bin/sh
-case "$1:$2:$3:$4" in
-  button/power:PWRF:* | button/power:PWRB:* | button/power:PBTN:*)
-printf '%s\n' 'RONIN_ACPI_POWER_EVENT' > /dev/ttyS0
-    sync
-    exec /sbin/poweroff
-    ;;
-esac
-exit 0
-EOF
-chmod 0755 "$ROOTFS_DIR/etc/acpi/handler.sh"
-test -f "$ROOTFS_DIR/etc/acpi/events/anything"
-
 # Enable only standard OpenRC services that are part of the installed package set.
 for service in devfs dmesg mdev; do
   [ -x "$ROOTFS_DIR/etc/init.d/$service" ] && ln -sf "/etc/init.d/$service" "$ROOTFS_DIR/etc/runlevels/sysinit/$service"
@@ -180,7 +163,7 @@ grep -qx 'evdev' "$ROOTFS_DIR/etc/modules"
 mkdir -p "$ROOTFS_DIR/etc/acpi/PWRF"
 cat > "$ROOTFS_DIR/etc/acpi/PWRF/00000080" <<'EOF'
 #!/bin/sh
-printf '%s\\n' 'RONIN_ACPI_POWER_EVENT' > /dev/ttyS0
+printf '%s\n' 'RONIN_ACPI_POWER_EVENT' > /dev/ttyS0
 sync
 exec /sbin/poweroff
 EOF
