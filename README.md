@@ -92,7 +92,7 @@ La matriz completa [50483272297](https://github.com/orbitalronin94/rattle/action
 
 Mediana observada de arranque hasta la prueba de login: 59,887 s (rango 42,020–71,119 s); mediana de apagado: 5,880 s (rango 5,186–7,613 s). Son tiempos bajo QEMU/TCG en CI, no mediciones de hardware físico. C1 está superado e integrado en main.
 
-### C2 — primer usuario y privilegios / First user and privileges
+### C2 — primer usuario y privilegios
 
 La implementación de C2 está en la [PR #30](https://github.com/orbitalronin94/rattle/pull/30), todavía abierta para revisión. El run [50486092003](https://github.com/orbitalronin94/rattle/actions/runs/50486092003) probó el HEAD `7d1ed43824804cda9006f2af0cad7ca826d152ec`: cinco grupos × cuatro ciclos = **20/20**. En cada grupo el primer arranque creó el usuario; los tres siguientes omitieron el asistente mediante el marcador persistente. Los 20 ciclos validaron login no-root, elevación autenticada con doas, ausencia de contraseña en logs, DHCP, RONIN Core y apagado ACPI limpio. El harness unitario también pasó las pruebas de nombres inválidos, interrupción/reanudación y marcador manipulado.
 
@@ -279,6 +279,12 @@ The laboratory image has demonstrated UEFI/OVMF boot with the Linux kernel, ext4
 The complete matrix [50483272297](https://github.com/orbitalronin94/rattle/actions/runs/50483272297) finished with **20/20 valid cycles**: five groups, four independent boots per group. All five evidence JSON files confirm UEFI/OVMF, GPT, hostname/login, DHCP, RONIN Core execution, ACPI handler, `RONIN_ACPI_POWER_EVENT` marker, kernel `Power down`, and clean shutdown. The 20 individual serial logs confirm login, ACPI, and shutdown markers. This run tested the exact PR #24 HEAD (`42c35716bad481dda39d5d2bd8a7bb8ec3d1e053`), and all eight check runs concluded SUCCESS.
 
 Observed median boot-to-login-test time: 59.887 s (range 42.020–71.119 s); median shutdown: 5.880 s (range 5.186–7.613 s). These are QEMU/TCG CI timings, not physical-hardware measurements. C1 has passed and is integrated into main.
+
+### C2 — first user and privileges
+
+The C2 implementation is in [PR #30](https://github.com/orbitalronin94/rattle/pull/30), still open for review. Run [50486092003](https://github.com/orbitalronin94/rattle/actions/runs/50486092003) tested HEAD `7d1ed43824804cda9006f2af0cad7ca826d152ec`: five groups × four cycles = **20/20**. In each group the first boot provisioned the user; the next three bypassed the wizard using the persistent marker. All 20 cycles verified non-root login, authenticated doas elevation, no password in serial logs, DHCP, RONIN Core, and clean ACPI shutdown. The unit harness also passed invalid-name, interrupted-setup/resume, and tampered-marker tests.
+
+The policy is `permit :wheel as root`, without `nopass` or `persist`; root remains locked. The wrapper owns ttyS0, creates the local user, validates the account, writes the atomic marker, and then execs getty. Median boot-to-login-test was 64.380 s (54.201–87.419 s); median shutdown was 6.000 s (5.466–7.421 s), measured under QEMU/TCG rather than physical hardware. C2 is technically validated on PR #30's branch, pending review and merge.
 
 ## 5. Benchmarking and measurement rules
 
