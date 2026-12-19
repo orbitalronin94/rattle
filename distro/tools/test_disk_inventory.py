@@ -105,7 +105,7 @@ class DiskInventoryTests(unittest.TestCase):
 
     def test_swap_file_marks_the_filesystem_backing_disk(self):
         self.swaps.write_text(
-            "Filename Type Size Used Priority\\n/swapfile file 1024 0 -2\\n",
+            "Filename Type Size Used Priority\n/swapfile file 1024 0 -2\n",
             encoding="utf-8",
         )
         result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
@@ -117,7 +117,7 @@ class DiskInventoryTests(unittest.TestCase):
 
     def test_swap_file_on_data_mount_marks_data_disk(self):
         self.swaps.write_text(
-            "Filename Type Size Used Priority\\n/mnt/data/swapfile file 1024 0 -2\\n",
+            "Filename Type Size Used Priority\n/mnt/data/swapfile file 1024 0 -2\n",
             encoding="utf-8",
         )
         result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
