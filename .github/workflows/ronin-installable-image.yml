@@ -75,7 +75,7 @@ jobs:
           import re
           table = Path("out/install-partition-table.txt").read_text()
           manifest = Path("out/install-image-manifest.txt").read_text()
-          assert re.search(r"size=\\s*1048576\\b", table), f"Expected 512 MiB ESP partition in sfdisk dump:\\n{table}"
+          assert re.search(r"size=\s*1048576\b", table), f"Expected 512 MiB ESP partition in sfdisk dump:\n{table}"
           assert "root=ext4" in manifest, f"Missing ext4 root manifest entry:\\n{manifest}"
           assert "writes=regular image file only" in manifest, f"Unsafe write scope not recorded:\\n{manifest}"
           print("INSTALL_IMAGE_LAYOUT_ASSERTIONS_OK")
