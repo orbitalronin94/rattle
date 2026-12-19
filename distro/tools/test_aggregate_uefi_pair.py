@@ -97,6 +97,12 @@ class UefiAggregationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             MODULE.summarize(reports)
 
+    def test_missing_phase_timing_fails_closed(self):
+        reports = self.reports()
+        del reports[0]["pairs"][0]["phase_speedups"]
+        with self.assertRaises(ValueError):
+            MODULE.summarize(reports)
+
 
 if __name__ == "__main__":
     unittest.main()
