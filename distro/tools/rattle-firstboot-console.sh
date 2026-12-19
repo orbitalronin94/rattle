@@ -94,8 +94,8 @@ if [ -e "$MARKER" ] || [ -L "$MARKER" ]; then
   [ "$(stat -c '%a' "$MARKER")" = "600" ] || fail "first-boot marker permissions are not 0600"
   marker_schema="$(sed -n '1p' "$MARKER")"
   marker_user_line="$(sed -n '2p' "$MARKER")"
-  marker_extra="$(sed -n '3p' "$MARKER")"
-  if [ "$marker_schema" = "schema=1" ] && [ -z "$marker_extra" ]; then
+  marker_lines="$(wc -l < "$MARKER" | tr -d ' ')"
+  if [ "$marker_schema" = "schema=1" ] && [ "$marker_lines" = "2" ]; then
     case "$marker_user_line" in
       username=*) marker_user="${marker_user_line#username=}" ;;
       *) marker_user="" ;;
@@ -112,6 +112,8 @@ fi
 mkdir -p "$STATE_DIR"
 chown root:root "$STATE_DIR"
 chmod 0755 "$STATE_DIR"
+[ "$(stat -c '%u' "$STATE_DIR")" = "0" ] || fail "first-boot state directory is not root-owned"
+[ "$(stat -c '%a' "$STATE_DIR")" = "755" ] || fail "first-boot state directory permissions are not 0755"
 
 username=""
 attempt=0
@@ -167,8 +169,7 @@ if [ -e "$DOAS_FILE" ] || [ -L "$DOAS_FILE" ]; then
   [ "$(stat -c '%a' "$DOAS_FILE")" = "400" ] || fail "doas configuration permissions are not 0400"
   grep -qx 'permit :wheel as root' "$DOAS_FILE" || fail "unexpected doas policy; refusing to overwrite it"
 else
-  [ ! -e "$DOAS_FILE.tmp.$" ] && [ ! -L "$DOAS_FILE.tmp.$" ] || fail "temporary doas configuration path already exists"
-  doas_tmp="$DOAS_FILE.tmp.$"
+  doas_tmp="$(mktemp "$DOAS_FILE.tmp.XXXXXX")"
   printf '%s\n' 'permit :wheel as root' > "$doas_tmp"
   chown root:root "$doas_tmp"
   chmod 0400 "$doas_tmp"
@@ -180,8 +181,7 @@ doas -C "$DOAS_FILE" >/dev/null 2>&1 || fail "doas policy validation failed"
 
 validate_account "$username" || fail "account invariants failed after provisioning"
 
-[ ! -e "$MARKER.tmp.$" ] && [ ! -L "$MARKER.tmp.$" ] || fail "temporary marker path already exists"
-marker_tmp="$MARKER.tmp.$"
+marker_tmp="$(mktemp "$MARKER.tmp.XXXXXX")"
 {
   printf '%s\n' 'schema=1'
   printf 'username=%s\n' "$username"
