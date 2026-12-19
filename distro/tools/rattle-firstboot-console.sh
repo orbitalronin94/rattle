@@ -74,6 +74,14 @@ valid_username() {
 validate_account() {
   name="$1"
   user_exists "$name" || return 1
+  account_record="$(awk -F: -v name="$name" '$1 == name { print $3 ":" $6 ":" $7; exit }' "$PASSWD_FILE")"
+  uid="${account_record%%:*}"
+  account_tail="${account_record#*:}"
+  home="${account_tail%%:*}"
+  shell_path="${account_tail#*:}"
+  case "$uid" in ''|*[!0-9]*) return 1 ;; esac
+  [ "$uid" -ge 1000 ] 2>/dev/null || return 1
+  [ "$home" = "/home/$name" ] && [ "$shell_path" = "/bin/ash" ] || return 1
   hash="$(user_hash "$name")"
   case "$hash" in ''|'!'*|'*') return 1 ;; esac
   user_is_wheel "$name" || return 1
