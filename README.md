@@ -96,7 +96,9 @@ La primera plataforma objetivo está decidida:
 | Paquetes | apk |
 | Primer entorno | Imagen mínima arrancable, consola y red virtual |
 
-### Vista del sistema
+### Vista del sistema / System overview
+
+**EN.** The diagram shows the intended separation: userland and services sit on the upstream Linux kernel; apk manages packages; reproducible builds produce the image; Rattle and AnTT are integrated only as bounded, verified tools.
 
 ```mermaid
 flowchart TB
@@ -115,6 +117,8 @@ flowchart TB
 ```
 
 **¿Por qué esta base?** Porque queremos dedicar el esfuerzo a construir una distribución mejor, no mantener prematuramente un kernel, libc o gestor de paquetes propios. Alpine ofrece una base pequeña y musl mantiene una huella contenida. Si una sustitución propia aporta una ventaja medible y conserva el comportamiento requerido, la estudiaremos por separado.
+
+**EN.** This base lets us focus on improving the distribution instead of prematurely maintaining our own kernel, C library, or package manager. Alpine provides a small foundation and musl keeps the footprint contained. We will consider replacing an upstream component only when a measurable benefit and behavioral equivalence are demonstrated.
 
 ### Procedencia de componentes / Component provenance
 
@@ -143,7 +147,9 @@ Este repositorio también contiene tecnologías de investigación que pueden apo
 - **ronin-lang / Python oracle:** implementación Python original preservada en `ronin-core/oracle` exclusivamente para pruebas de conformidad; no se instala en la imagen de la distro.
 - **Especificación RONIN 1.1:** documento fuente y NOTICE preservados en `ronin-core/specification`, con su licencia documental independiente.
 
-RONIN Core es una herramienta de modelado matemático y análisis de sistemas finitos. **No es el kernel, init, gestor de paquetes ni scheduler de la distro.** La integración operativa y el empaquetado apk siguen pendientes; la paridad probada entre runtimes no equivale a una garantía de corrección matemática de todos los modelos.
+RONIN Core es una herramienta de modelado matemático y análisis de sistemas finitos. **No es el kernel, init, gestor de paquetes ni scheduler de la distro.** El paquete APK ya se construye, firma e instala en el rootfs de laboratorio; el CLI se ha ejecutado en el guest en la validación de PR #23. La fiabilidad repetida sigue en CI. La paridad entre runtimes no equivale a una garantía de corrección matemática de todos los modelos.
+
+**EN.** RONIN Core is a mathematical modelling and finite-system analysis tool. **It is not the distribution's kernel, init, package manager, or scheduler.** Its APK is now built, signed, and installed in the lab rootfs; the CLI was executed inside the guest in PR #23 validation. Repeated reliability remains under CI validation. Runtime parity does not prove mathematical correctness for every model.
 
 Estas piezas no deben confundirse con una distribución ya terminada. La integración será progresiva: primero herramientas y utilidades acotadas, después componentes más importantes si las pruebas demuestran equivalencia, seguridad y utilidad.
 
@@ -155,7 +161,20 @@ Más información técnica: [Rattle](rattle/README.md) · [AnTT](antt/README.md)
 
 Alpine es nuestra referencia principal. Cada cambio relevante se evaluará con un A/B bajo condiciones equivalentes.
 
-### Scorecard público
+### Scorecard público / Public scorecard
+
+| Dimension | What we measure |
+|---|---|
+| Boot | Firmware-to-login and ready services |
+| Performance | Latency and throughput on representative workloads |
+| Memory | Idle RSS and workload peak |
+| Size | Image, installed system, dependencies, and temporary space |
+| Updates | Time, bytes, success rate, and rollback |
+| Security | CVEs, hardening, attack surface, and supply chain |
+| Reliability | Boots, services, recovery, and data integrity |
+| Reproducibility | Source identity, hashes, and repeatable builds |
+| Compatibility | Hardware, peripherals, and application matrix |
+| Maintenance | Rebuild, update, and incident-resolution time |
 
 | Dimensión | Qué mediremos |
 |---|---|
@@ -213,6 +232,8 @@ We are not choosing between them now. Before claiming support, we must test ABI/
 
 El desarrollo está organizado en checkpoints con criterios de aceptación. No se marcará una fase como completada solo porque exista documentación o código sin ejecutar.
 
+**EN.** The project is organized into checkpoints with acceptance criteria. A phase is not complete just because documentation or unexecuted code exists.
+
 | Checkpoint | Entrega | Estado |
 |---|---|---|
 | **C0** | Baseline reproducible de Alpine | En preparación |
@@ -234,12 +255,14 @@ El roadmap detallado, las pruebas y las puertas de salida están en [Roadmap emp
 
 **Fase actual / Current phase: D0 de laboratorio construido y con arranque UEFI demostrado; fiabilidad repetida y apagado limpio siguen en validación. / Lab D0 has been built and UEFI boot has been demonstrated; repeated reliability and clean shutdown remain under validation.**
 
-Ya está decidido:
+Ya está decidido / Decided:
 - Alpine + musl como base de userland.
 - Kernel Linux upstream para x86-64.
 - QEMU/OVMF como primer entorno de validación.
 - OpenRC y apk como componentes iniciales.
 - Comparación empírica continua contra Alpine equivalente.
+
+**EN.** Decided: Alpine + musl for userland; upstream Linux for x86-64; QEMU/OVMF as the first validation environment; OpenRC and apk as initial components; and continuous empirical comparison against equivalent Alpine.
 
 **EN.** A 1 GiB GPT/UEFI laboratory disk has been built from an Alpine 3.25 rootfs and booted under OVMF/QEMU. The guest mounts its ext4 root, starts OpenRC, obtains virtual DHCP networking, reaches the serial login prompt, and includes the signed RONIN Core APK. PR #23 also validated the RONIN Core CLI in the booted guest. These results validate a lab image—not an installer, production system, or hardware-wide compatibility.
 
@@ -258,7 +281,9 @@ En preparación / In progress:
 
 
 
-**La primera entrega técnica será D0:** una imagen de laboratorio reproducible que arranque con UEFI en QEMU, llegue a login, tenga conectividad básica y se apague limpiamente. Después vendrán instalación, persistencia, actualizaciones y recuperación.
+**D0 ya existe como imagen de laboratorio:** se construye de forma automatizada y ha arrancado bajo UEFI/OVMF en QEMU. La aceptación completa todavía exige la matriz de fiabilidad, apagado limpio, usuario no privilegiado, persistencia, recuperación y pruebas adicionales. Después vendrán instalador, actualizaciones y rollback.
+
+**EN.** **Lab D0 now exists:** it is built automatically and has booted under UEFI/OVMF in QEMU. Full acceptance still requires the reliability matrix, clean shutdown, a non-root user, persistence, recovery, and additional tests. Installer, updates, and rollback come later.
 
 ## 🧰 Desarrollo / Development
 
