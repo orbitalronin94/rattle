@@ -56,6 +56,30 @@ class RootfsPairTests(unittest.TestCase):
         self.assertEqual(parsed["release"], "3.25.1")
         self.assertEqual(parsed["ronin_core"], "RONIN Core 0.1.0")
 
+    def test_strict_gate_passes_only_all_pair_and_size_wins(self):
+        gate = MODULE.strict_performance_gate(
+            [1.01] * 10, 10, 1000, 900, 100, 90
+        )
+        self.assertTrue(gate["passed"])
+        self.assertTrue(gate["time_passed"])
+        self.assertTrue(gate["image_size_passed"])
+        self.assertTrue(gate["rootfs_size_passed"])
+
+    def test_strict_gate_rejects_one_pair_loss(self):
+        gate = MODULE.strict_performance_gate(
+            [1.01] * 9 + [0.99], 10, 1000, 900, 100, 90
+        )
+        self.assertFalse(gate["passed"])
+        self.assertFalse(gate["time_passed"])
+
+    def test_strict_gate_rejects_larger_rootfs_even_when_time_wins(self):
+        gate = MODULE.strict_performance_gate(
+            [1.01] * 10, 10, 1000, 900, 100, 101
+        )
+        self.assertFalse(gate["passed"])
+        self.assertTrue(gate["time_passed"])
+        self.assertFalse(gate["rootfs_size_passed"])
+
 
 if __name__ == "__main__":
     unittest.main()
