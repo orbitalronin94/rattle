@@ -51,7 +51,7 @@ def main() -> int:
         "set -eu; "
         "printf 'release='; cat /etc/alpine-release; "
         "printf 'arch='; uname -m; "
-        "printf 'packages='; apk info | wc -l; "
+        "printf 'packages='; awk 'BEGIN{n=0} /^P:/{n++} END{print n}' /lib/apk/db/installed; "
         "printf 'musl='; apk info -e musl || true; "
         "printf 'busybox='; apk info -e busybox || true; "
         "printf 'openrc='; apk info -e openrc || true; "
