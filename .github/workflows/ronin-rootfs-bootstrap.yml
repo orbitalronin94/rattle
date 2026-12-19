@@ -43,10 +43,17 @@ jobs:
           test -s out/packages.txt
           test -s out/SHA256SUMS
           cat out/rootfs-manifest.txt
+          du -h out/rattle-ronin-rootfs.tar.gz
       - name: Upload rootfs and manifests
         uses: actions/upload-artifact@v4
         with:
           name: rattle-ronin-alpine-rootfs-bootstrap
-          path: out/*
+          path: |
+            out/rattle-ronin-rootfs.tar.gz
+            out/packages.txt
+            out/rootfs-manifest.txt
+            out/repositories
+            out/SHA256SUMS
+            out/rootfs-files.txt
           if-no-files-found: error
           retention-days: 30
