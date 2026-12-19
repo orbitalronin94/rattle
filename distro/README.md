@@ -139,11 +139,12 @@ El plan completo de ejecución, los gates de salida C0–C11, el scorecard frent
 ## 8. Próximo trabajo: D0 en incrementos verificables
 
 1. Fijar una versión estable concreta de Alpine y registrar checksum/firma de sus artefactos.
-2. Crear un rootfs mínimo x86-64 con `apk`, musl, BusyBox y OpenRC; registrar paquetes y versiones.
-3. Añadir kernel upstream y configuración de arranque UEFI; documentar cada componente y su procedencia.
-4. Arrancar la imagen en QEMU/OVMF con disco y red virtuales; conservar serial log, configuración y resultado.
-5. Automatizar login, conectividad básica y apagado; medir tamaño de imagen, tiempo de arranque y RAM.
-6. Repetir el build desde cero y comparar hashes/manifest para evaluar reproducibilidad.
+2. Ejecutar el baseline de contenedor y el smoke UEFI/OVMF de Alpine upstream; conservar JSON y logs.
+3. Crear un rootfs mínimo x86-64 con `apk`, musl, BusyBox y OpenRC; registrar paquetes y versiones.
+4. Añadir kernel upstream y configuración de arranque UEFI; documentar cada componente y su procedencia.
+5. Arrancar la imagen en QEMU/OVMF con disco y red virtuales; conservar serial log, configuración y resultado.
+6. Automatizar login, conectividad básica y apagado; medir tamaño de imagen, tiempo de arranque y RAM.
+7. Repetir el build desde cero y comparar hashes/manifest para evaluar reproducibilidad.
 
 Cada paso tendrá un artefacto y una prueba. No se anunciará D0 como completado hasta que la prueba automatizada arranque, permita login y apague limpiamente la VM.
 

@@ -159,7 +159,8 @@ Ya está decidido:
 
 En preparación:
 - Harness inicial para medir una imagen Alpine fijada por digest.
-- Workflow de GitHub Actions que conserva los resultados como artefactos.
+- Smoke test UEFI/OVMF en QEMU sobre la ISO oficial Alpine virt, con consola serie y artefactos.
+- Workflows de GitHub Actions para conservar resultados y logs.
 - Roadmap de C0 a 1.0 con criterios de aceptación.
 
 Todavía no afirmamos que exista:
