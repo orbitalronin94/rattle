@@ -20,7 +20,9 @@
 **Rattle Ronin es el proyecto de una distribución Linux.**  
 No es solamente un compilador, un kernel experimental ni un conjunto de scripts.
 
-[Arquitectura](#-arquitectura) · [Roadmap](#-roadmap) · [Medición](#-filosofía-de-ingeniería) · [Estado real](#-estado-del-proyecto) · [Contribuir](#-desarrollo)
+**EN.** Rattle Ronin is a Linux distribution project—not merely a compiler, experimental kernel, or set of scripts.
+
+[Arquitectura / Architecture](#-arquitectura--architecture) · [Roadmap](#-roadmap--roadmap) · [Medición / Benchmarks](#-filosofía-de-ingeniería-medir-contra-alpine--engineering-philosophy-measure-against-alpine) · [Estado / Status](#-estado-del-proyecto--project-status) · [Contribuir / Contributing](#-desarrollo-colaboración--contributing)
 
 </div>
 
@@ -34,7 +36,11 @@ Rattle Ronin busca ser una distribución Linux pequeña, rápida, segura, reprod
 
 La ambición es alta: construir una distro que pueda superar a Alpine en rendimiento, consumo de recursos, tamaño, tiempos de arranque, seguridad operativa, reproducibilidad y mantenimiento. Pero no publicaremos una victoria global por intuición: cada ventaja tendrá que estar respaldada por pruebas repetibles, datos brutos y condiciones públicas.
 
+**EN.** The ambition is to outperform Alpine in performance, resource use, size, boot time, operational security, reproducibility, and maintenance. We will not claim an overall win by intuition: every advantage must be backed by repeatable tests, raw data, and public conditions.
+
 > **Principio rector:** no optimizamos una gráfica; optimizamos un sistema completo que tiene que arrancar, actualizarse, recuperarse y seguir siendo fiable.
+>
+> **Guiding principle:** we do not optimize a chart; we optimize a complete system that must boot, update, recover, and remain reliable.
 
 
 ## ✦ Origen / Origin
@@ -249,9 +255,24 @@ El desarrollo está organizado en checkpoints con criterios de aceptación. No s
 | **C10** | Beta pública | Pendiente |
 | **C11** | Rattle Ronin 1.0 mantenible | Pendiente |
 
+| Checkpoint | Deliverable | Status |
+|---|---|---|
+| **C0** | Reproducible Alpine baseline | In preparation |
+| **C1** | Lab GPT/UEFI image; guest boot proven, reliability and shutdown under validation | In validation |
+| **C2** | Usable minimal system: users, networking, persistence, services | Pending |
+| **C3** | Installer and recovery mode | Pending |
+| **C4** | Authenticated updates and tested rollback | Pending |
+| **C5** | Security and supply chain | Pending |
+| **C6** | First utility integrated from Rattle/AnTT | Pending |
+| **C7** | Optional RONIN tools | Pending |
+| **C8** | Optimization tournament against Alpine | Pending |
+| **C9** | Real-hardware validation | Pending |
+| **C10** | Public beta | Pending |
+| **C11** | Maintainable Rattle Ronin 1.0 | Pending |
+
 El roadmap detallado, las pruebas y las puertas de salida están en [Roadmap empírico](distro/ROADMAP.md). La definición de arquitectura de la distro está en [Arquitectura de la distribución](distro/README.md).
 
-## ◉ Estado del proyecto
+## ◉ Estado del proyecto / Project status
 
 **Fase actual / Current phase: D0 de laboratorio construido y con arranque UEFI demostrado; fiabilidad repetida y apagado limpio siguen en validación. / Lab D0 has been built and UEFI boot has been demonstrated; repeated reliability and clean shutdown remain under validation.**
 
@@ -271,6 +292,8 @@ En preparación / In progress:
 - Smoke UEFI/OVMF completado en run [50461400398](https://github.com/orbitalronin94/rattle/actions/runs/50461400398): la ISO oficial Alpine 3.25.1 arranca con OVMF/QEMU, valida release, interfaz virtio eth0 y apagado del guest. Es una baseline upstream, no una imagen Ronin.
 - Workflows de GitHub Actions para conservar resultados y logs.
 - Roadmap de C0 a 1.0 con criterios de aceptación.
+
+**EN.** Current supporting work includes the Alpine 3.25.1 container baseline (ten samples; not a full-system boot benchmark), the upstream Alpine UEFI/OVMF smoke test, GitHub Actions artifact retention, and the C0–1.0 acceptance roadmap.
 
 **EN.** We do not yet claim:
 - a production-ready ISO or installable image;
@@ -332,7 +355,7 @@ Las contribuciones útiles en esta etapa incluyen:
 
 Antes de proponer una optimización, define qué métrica mejora, qué comportamiento debe permanecer igual y cómo se demostrará. Los cambios experimentales deben poder revertirse.
 
-## 📜 Licencia y procedencia
+## 📜 Licencia y procedencia / License and provenance
 
 **ES.** Este repositorio deriva parcialmente de [Anthropic Rattle](https://github.com/anthropics/rattle) e integra componentes derivados de **ronin-lang**. Conserva los avisos y licencias de cada componente. No asumas una licencia única para todo el árbol: el código de Rattle heredado se rige por los términos Apache-2.0 aplicables; los componentes recuperados de ronin-lang conservan sus avisos MIT cuando corresponda, y la especificación/documentación RONIN 1.1 mantiene su licencia documental independiente. Consulta los archivos [LICENSE](LICENSE), [NOTICE](NOTICE) y los avisos de cada subdirectorio.
 
