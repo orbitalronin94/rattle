@@ -44,7 +44,8 @@ jobs:
           tar -tzf "$apk_file" | grep -Eq '(^|/)usr/bin/ronin-core$'
           mkdir -p "$GITHUB_WORKSPACE/artifacts"
           cp "$apk_file" "$GITHUB_WORKSPACE/artifacts/"
-          sha256sum "$GITHUB_WORKSPACE/artifacts/"*.apk > "$GITHUB_WORKSPACE/artifacts/SHA256SUMS"
+          (cd "$GITHUB_WORKSPACE/artifacts" && sha256sum *.apk > SHA256SUMS)
+          (cd "$GITHUB_WORKSPACE/artifacts" && sha256sum -c SHA256SUMS)
         shell: sh
 
       - name: Upload APK smoke artifact
