@@ -38,7 +38,7 @@ The build requires the in-tree `ronin-core/rust/Cargo.toml` and `distro/packages
 - The private APK signing key is generated in the ephemeral CI environment and is not copied into the rootfs or uploaded; only its public key is installed.
 - Alpine package signatures are verified by apk. The local RONIN Core APK is signed and installed against the public key trusted by the target rootfs.
 - Package versions are recorded; repository snapshots and package archives are not vendored, so long-term bit-for-bit reproducibility is not claimed.
-- The rootfs is not by itself a disk image or installer. First-boot user creation, persistent updates/rollback and recovery remain separate gates.
+- The rootfs is not by itself a disk image or installer. C2 first-boot user provisioning has passed 20/20; installer, persistent updates/rollback, and full-system recovery remain separate gates.
 - Do not use this bootstrap artifact as a production system or expose a root login.
 
 ## C2 — primer usuario / First user
@@ -53,12 +53,12 @@ The build requires the in-tree `ronin-core/rust/Cargo.toml` and `distro/packages
 
 ## Next gate / Siguiente etapa
 
-**ES:** C1 está superado. El siguiente gate es implementar C2: primer usuario no-root, privilegios mínimos, configuración idempotente y recuperación tras interrupción. La implementación debe conservar root bloqueado y no registrar contraseñas ni secretos. Mantener el baseline upstream de Alpine separado.
+**ES:** C1 y C2 han superado sus gates. El siguiente gate es C3: diseñar instalador, particionado seguro y recuperación. C5 (threat model, SBOM, claves y política CVE) continúa en paralelo. Mantener el baseline upstream de Alpine separado.
 
-**EN:** C1 has passed. The next gate is C2 implementation: first non-root user, least-privilege administration, idempotent provisioning, and recovery after interruption. The implementation must keep root locked and never log passwords or secrets. Keep the upstream Alpine baseline separate.
+**EN:** C1 and C2 have passed their gates. The next gate is C3: design the installer, safe partitioning, and recovery. C5 (threat model, SBOM, keys, and CVE policy) continues in parallel. Keep the upstream Alpine baseline separate.
 
 ### Benchmark Docker más reciente / Latest Docker benchmark
 
-El run [50482613241](https://github.com/orbitalronin94/rattle/actions/runs/50482613241) ejecutó diez parejas alternadas con 2 vCPU, 1 GiB RAM y red desactivada. Medianas create/start/probe/stop: Alpine 156,347 ms; Rattle Ronin 157,933 ms. Mediana pareada relativa 0,9913; cinco victorias por lado. Es un empate práctico con ligera desventaja de Rattle, no una victoria. p95: Alpine 2.832,833 ms (outlier frío), Rattle 163,486 ms. Las imágenes no son equivalentes: 16 frente a 43 paquetes y rootfs 8.888 frente a 81.864 KiB; Rattle añade OpenRC, kernel/initramfs y RONIN Core 0.1.0. No mide arranque UEFI ni rendimiento global.
+El run [50486091982](https://github.com/orbitalronin94/rattle/actions/runs/50486091982) ejecutó diez parejas alternadas con 2 vCPU, 1 GiB RAM y red desactivada. Medianas create/start/probe/stop: Alpine 423,379 ms; Rattle Ronin 541,905 ms. Mediana pareada de speedup 0,9075; Rattle ganó 4/10 y Alpine 6/10. p95: Alpine 9.649,135 ms (outlier frío), Rattle 915,719 ms. Imágenes no equivalentes: 3,88 MB frente a 63,50 MB; 16 frente a 44 paquetes; rootfs 8.888 frente a 81.912 KiB. No mide arranque UEFI ni rendimiento global; no se declara una victoria.
 
-Run [50482613241](https://github.com/orbitalronin94/rattle/actions/runs/50482613241) ran ten alternating pairs with 2 vCPUs, 1 GiB RAM, and networking disabled. Median create/start/probe/stop: Alpine 156.347 ms; Rattle Ronin 157.933 ms. Paired median relative speedup 0.9913; five wins each. This is a practical tie with a slight Rattle disadvantage, not a win. p95: Alpine 2,832.833 ms (cold-start outlier), Rattle 163.486 ms. Images are not equivalent: 16 versus 43 packages and rootfs 8,888 versus 81,864 KiB; Rattle adds OpenRC, kernel/initramfs, and RONIN Core 0.1.0. This does not measure UEFI boot or overall performance.
+Run [50486091982](https://github.com/orbitalronin94/rattle/actions/runs/50486091982) ran ten alternating pairs with 2 vCPUs, 1 GiB RAM, and networking disabled. Median create/start/probe/stop: Alpine 423.379 ms; Rattle Ronin 541.905 ms. Median paired speedup 0.9075; Rattle won 4/10 and Alpine 6/10. p95: Alpine 9,649.135 ms (cold-start outlier), Rattle 915.719 ms. Images are not equivalent: 3.88 MB versus 63.50 MB; 16 versus 44 packages; rootfs 8,888 versus 81,912 KiB. This does not measure UEFI boot or overall performance; no victory is claimed.
