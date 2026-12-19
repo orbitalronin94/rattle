@@ -4,7 +4,7 @@
 
 **ES:** El builder crea un rootfs Alpine 3.25/musl con OpenRC, BusyBox, apk, kernel virt e initramfs. También construye el paquete APK de RONIN Core desde el crate Rust incluido en este repositorio, lo firma con una clave efímera de CI, instala la clave pública en el rootfs e instala el APK mediante apk. El builder ejecuta `ronin-core --version` dentro de un chroot antes de empaquetar el rootfs. Es un artefacto de laboratorio, no una release.
 
-**EN:** The builder creates an Alpine 3.25/musl rootfs with OpenRC, BusyBox, apk, the virt kernel and initramfs. It also builds the RONIN Core APK from the Rust crate in this repository, signs it with an ephemeral CI key, installs the public key into the rootfs, and installs the APK through apk. The builder runs `ronin-core --version` inside a chroot before archiving the rootfs. It also enables an OpenRC `local.d` hook that executes the CLI inside the booted guest and writes `RONIN_CORE_SMOKE_OK` to the serial console. It installs BusyBox `acpid`, enables its OpenRC service, and maps the `PWRB` and `PWRF` input events through `/etc/acpid.conf` to an executable `/etc/acpi/power-button` handler. This is BusyBox acpid's key-to-handler mechanism; acpid2-style files under `/etc/acpi/events` are not used by this applet. This is a laboratory artifact, not a release.
+**EN:** The builder creates an Alpine 3.25/musl rootfs with OpenRC, BusyBox, apk, the virt kernel and initramfs. It also builds the RONIN Core APK from the Rust crate in this repository, signs it with an ephemeral CI key, installs the public key into the rootfs, and installs the APK through apk. The builder runs `ronin-core --version` inside a chroot before archiving the rootfs. It also enables an OpenRC `local.d` hook that executes the CLI inside the booted guest and writes `RONIN_CORE_SMOKE_OK` to the serial console. It loads the `button` and `evdev` kernel modules through OpenRC before starting BusyBox `acpid`, maps `PWRB` and `PWRF` through `/etc/acpid.conf`, and routes them to an executable `/etc/acpi/power-button` handler. The guest smoke checks that the ACPI Power Button input device exists. This is BusyBox acpid's key-to-handler mechanism; acpid2-style files under `/etc/acpi/events` are not used by this applet. This is a laboratory artifact, not a release.
 
 ## Build / Construcción
 
@@ -30,7 +30,7 @@ The build requires the in-tree `ronin-core/rust/Cargo.toml` and `distro/packages
 
 ## Security and scope / Seguridad y alcance
 
-- The inherited empty-password root hash is replaced with a locked hash. BusyBox `acpid` maps `PWRB`/`PWRF` to the power-button handler, which requests a normal OpenRC poweroff.
+- The inherited empty-password root hash is replaced with a locked hash. The `button` and `evdev` modules are loaded before BusyBox `acpid`; `PWRB`/`PWRF` map to the power-button handler, which requests a normal OpenRC poweroff.
 - The private APK signing key is generated in the ephemeral CI environment and is not copied into the rootfs or uploaded; only its public key is installed.
 - Alpine package signatures are verified by apk. The local RONIN Core APK is signed and installed against the public key trusted by the target rootfs.
 - Package versions are recorded; repository snapshots and package archives are not vendored, so long-term bit-for-bit reproducibility is not claimed.
