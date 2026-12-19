@@ -78,6 +78,8 @@ The paired runner is integrated into `main` through PR #18. Its syntax and unit-
 
 **Checkpoint ejecutado / Executed checkpoint (2026-12-19):** se ha generado un rootfs Alpine 3.25 x86-64 con OpenRC, musl, BusyBox, kernel `linux-virt` e initramfs. CI verificó el contenido y publicó un artefacto comprimido. La inspección del artefacto reveló checksums con rutas absolutas y un hash vacío en la cuenta root de Alpine; ambos problemas se han corregido y CI ahora exige root bloqueado y checksums relocatables. Esto sigue siendo un rootfs de laboratorio, no una imagen arrancable UEFI. / An Alpine 3.25 x86-64 rootfs with OpenRC, musl, BusyBox, `linux-virt`, and initramfs has been generated. CI inspected and uploaded the compressed artifact. Artifact inspection exposed absolute checksum paths and an empty Alpine root password hash; both have been fixed, and CI now requires a locked root account and relocatable checksums. This remains a laboratory rootfs, not a UEFI-bootable image.
 
+**Prueba de arranque propia / First Rattle Ronin boot test (2026-12-19):** el run 50467657285 construyó una imagen GPT de 1 GiB, arrancó el disco bajo OVMF/QEMU (TCG), montó la raíz ext4 por UUID, inició OpenRC, obtuvo DHCP en `eth0` y llegó al prompt de login por consola serie. JSON y transcript serie están publicados como artefacto `rattle-ronin-uefi-boot-evidence`. Es un primer smoke positivo, no el gate C1 completo: faltan 20 arranques consecutivos, creación de usuario no privilegiado, apagado limpio y pruebas adicionales de almacenamiento/recuperación.
+
 ## 1. Checkpoints
 
 ### C0 — Inventario y baseline de Alpine
@@ -302,7 +304,7 @@ La 1.0 no requiere ganar en absolutamente cada métrica. Sí exige demostrar ven
 | Arquitectura Alpine + musl + Linux upstream | decidido |
 | PR de definición de distro | consolidado en main |
 | C0 baseline de Alpine | parcial: container-level (10 muestras) y smoke UEFI/QEMU (release, eth0 y poweroff) pasan; falta baseline del sistema con OpenRC y perfiles adicionales |
-| C1 D0 imagen arrancable | rootfs bootstrap Alpine 3.25 creado y CI validada; aún no es imagen arrancable ni supera gate UEFI |
+| C1 D0 imagen arrancable | primer disco GPT/UEFI construido; smoke OVMF/QEMU pasó (run 50467657285: login serie + DHCP); faltan 20 arranques consecutivos y primer usuario no privilegiado |
 | C2 sistema utilizable | pendiente |
 | C3 instalador y recovery | pendiente |
 | C4 updates y rollback | pendiente |
