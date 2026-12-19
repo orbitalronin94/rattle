@@ -269,6 +269,22 @@ Trabajo:
 
 La 1.0 no requiere ganar en absolutamente cada métrica. Sí exige demostrar ventajas concretas, no esconder las derrotas y mantener la base segura.
 
+## 1.1 Android como objetivo opcional de 1.0 / Android as an optional 1.0 target
+
+**ES.** Android se evaluará como posible entorno de despliegue para Rattle Ronin 1.0, después de estabilizar la base Linux y el runtime. No se compromete soporte Android durante D0–C10 ni se elige todavía una vía:
+
+- **Termux + proot, sin root:** ejecutar el rootfs Alpine en espacio de usuario, con aislamiento y acceso a dispositivos limitados por Android y proot.
+- **chroot con root:** ejecutar el mismo rootfs junto a Android con mayor acceso al kernel y a dispositivos, sujeto a compatibilidad, permisos y un análisis de seguridad específico.
+
+La decisión se tomará con pruebas en dispositivos reales. Gate mínimo: ARM64/ABI, almacenamiento, red, terminal, consumo de memoria, ciclo de vida en segundo plano, permisos y acceso a aceleradores. No se asumirá que una imagen x86-64 UEFI puede arrancar directamente en Android. El tamaño del rootfs se medirá en el artefacto exacto y se publicará indicando si la cifra es comprimida o instalada.
+
+**EN.** Android will be evaluated as a possible deployment environment for Rattle Ronin 1.0, after the Linux base and runtime are stable. Android support is not committed during D0–C10, and no deployment route is selected yet:
+
+- **Termux + proot, no root:** run the Alpine rootfs in user space, with device access and isolation constrained by Android and proot.
+- **Rooted chroot:** run the same rootfs alongside Android with broader kernel/device access, subject to compatibility, permissions, and a dedicated security review.
+
+The decision will be based on tests on real devices. Minimum gates: ARM64/ABI, storage, networking, terminal use, memory footprint, background lifecycle, permissions, and accelerator access. An x86-64 UEFI image is not assumed to boot directly on Android. Rootfs size will be measured from the exact artifact and clearly labeled as compressed or installed size.
+
 ## 2. Matriz de pruebas obligatoria por checkpoint
 
 | Dominio | Prueba automatizada | Evidencia |
