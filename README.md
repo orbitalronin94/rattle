@@ -81,6 +81,9 @@ Los siguientes hitos corresponden a código integrado o pruebas ejecutadas. Un h
 | PR #23: RONIN Core en la imagen | Integración del APK en el rootfs y ejecución de la CLI desde el guest arrancado. |
 | PR #24: matriz C1 | Harness de arranque y apagado ACPI repetido, con logs por ciclo y validación de marcador del handler, Power down del kernel y salida de QEMU. La aceptación 20/20 está superada en el run 50483272297: cinco grupos, cuatro ciclos por grupo, todos los checks completos. |
 | PR #26 → PR #30: C2 | El diseño inicial de #26 se implementa en #30: wrapper ttyS0, usuario interactivo, root bloqueado, OpenDoas/wheel, marcador atómico y matriz QEMU 20/20. La PR #30 sigue abierta para revisión. |
+| PR #32: inventario C3 | Inventario read-only de discos, particiones, montajes, swap y backing mapper; 7/7 tests CI. |
+| PR #33: preflight C3 | Plan dry-run con disco explícito, WWID/serie, GPT alineado y token ligado a identidad; 13/13 tests; sin modo apply ni escrituras. |
+| PR #34: SBOM C5 | SPDX 2.3 del rootfs real con 44 paquetes, 44 relaciones, digest del tar y SHA-256 verificados en run 50489184819. |
 
 ### Evidencia de arranque
 
@@ -268,6 +271,9 @@ The milestones below refer to integrated code or executed tests. An engineering 
 | PR #23: RONIN Core in the image | Integrated the APK into the rootfs and ran the CLI from the booted guest. |
 | PR #24: C1 matrix | Repeated ACPI boot/shutdown harness, with per-cycle logs and validation of the handler marker, kernel Power down, and QEMU exit. The 20/20 acceptance gate remains open. |
 | PR #26 → PR #30: C2 | The initial #26 design is implemented in #30: ttyS0 wrapper, interactive user, locked root, OpenDoas/wheel, atomic marker, and a 20/20 QEMU matrix. PR #30 remains open for review. |
+| PR #32: C3 inventory | Read-only disk, partition, mount, swap, and mapper-backing inventory; 7/7 CI tests. |
+| PR #33: C3 preflight | Dry-run plan with explicit disk, WWID/serial, aligned GPT, and identity-bound token; 13/13 tests; no apply mode or writes. |
+| PR #34: C5 SBOM | SPDX 2.3 for the actual rootfs with 44 packages, 44 relationships, archive digest, and verified SHA-256 hashes in run 50489184819. |
 
 ### Boot evidence
 
