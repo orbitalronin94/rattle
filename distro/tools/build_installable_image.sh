@@ -25,7 +25,18 @@ for tool in grub-mkstandalone mkfs.fat mmd mcopy mkfs.ext4 sfdisk dd truncate sh
 done
 
 mkdir -p "$OUT_DIR"
+OUT_DIR="$(cd "$OUT_DIR" && pwd -P)"
+case "$DISK_IMG" in
+  /*) ;;
+  *) DISK_IMG="$OUT_DIR/$DISK_IMG" ;;
+esac
 mkdir -p "$(dirname "$DISK_IMG")"
+DISK_PARENT="$(cd "$(dirname "$DISK_IMG")" && pwd -P)"
+[ "$DISK_PARENT" = "$OUT_DIR" ] || {
+  echo "Output image must be created directly inside OUT_DIR" >&2
+  exit 2
+}
+DISK_IMG="$OUT_DIR/$(basename "$DISK_IMG")"
 case "$DISK_IMG" in
   /dev/*) echo "Refusing block-device namespace; output must be a new regular image file" >&2; exit 2 ;;
 esac
@@ -52,7 +63,7 @@ mkdir -p "$STAGE"
   cd "$ROOTFS_DIR"
   sha256sum -c SHA256SUMS
 )
-grep -q '^root:!:' <(tar -xOf "$ROOTFS_DIR/rattle-ronin-rootfs.tar.gz" ./etc/shadow) 2>/dev/null || {
+tar -xOf "$ROOTFS_DIR/rattle-ronin-rootfs.tar.gz" ./etc/shadow | grep -q '^root:!:' || {
   echo "Root account in rootfs archive is not locked" >&2
   exit 2
 }
