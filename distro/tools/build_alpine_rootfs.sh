@@ -202,13 +202,7 @@ sysfs /sys   sysfs defaults  0 0
 devpts /dev/pts devpts gid=5,mode=620 0 0
 tmpfs /run   tmpfs mode=0755,nosuid,nodev 0 0
 EOF
-cat > "$ROOTFS_DIR/etc/network/interfaces" <<'EOF'
-auto lo
-iface lo inet loopback
-
-auto eth0
-iface eth0 inet dhcp
-EOF
+# DHCP is requested by the UEFI kernel command line (ip=dhcp); do not duplicate it in ifupdown config.
 cat > "$ROOTFS_DIR/etc/motd" <<'EOF'
 Rattle Ronin bootstrap
 Laboratory image — not a production distribution.
@@ -253,6 +247,7 @@ printf '%s\n' "schema=rattle-ronin-rootfs-manifest-v2" \
   "firstboot_console=local-interactive-user-provisioning" \
   "privilege_tool=doas" "admin_group=wheel" "doas_requires_password=yes" \
   "root_account=locked" \
+  "network_config=kernel-ip-dhcp" \
   "ronin_core_version=$(cat "$OUT_DIR/ronin-core-version.txt")" \
   "ronin_core_smoke=$RONIN_CORE_SMOKE" \
   "package_count=$(wc -l < "$OUT_DIR/packages.txt" | tr -d ' ')" \
