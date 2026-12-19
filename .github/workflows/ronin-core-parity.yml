@@ -1,0 +1,41 @@
+name: RONIN Core Python-Rust parity
+
+on:
+  pull_request:
+    paths:
+      - "ronin-core/**"
+      - ".github/workflows/ronin-core-parity.yml"
+  push:
+    branches: [main]
+    paths:
+      - "ronin-core/**"
+      - ".github/workflows/ronin-core-parity.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  parity:
+    name: Python oracle vs Rust runtime
+    runs-on: ubuntu-latest
+    env:
+      PYTHONPATH: ronin-core/oracle/python
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run Rust unit and conformance tests
+        run: cargo test --manifest-path ronin-core/rust/Cargo.toml
+      - name: Compare numerical solver results
+        run: python3 ronin-core/oracle/scripts/check_runtime_parity.py
+      - name: Compare parser acceptance
+        run: python3 ronin-core/oracle/scripts/check_parser_parity.py
+      - name: Compare JSON IR
+        run: python3 ronin-core/oracle/scripts/check_ir_parity.py
+      - name: Compare seeded simulation trajectories
+        run: python3 ronin-core/oracle/scripts/check_simulation_contracts.py
