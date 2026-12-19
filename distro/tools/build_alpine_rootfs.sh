@@ -136,20 +136,22 @@ cat > "$ROOTFS_DIR/etc/motd" <<'EOF'
 Rattle Ronin bootstrap
 Laboratory image — not a production distribution.
 EOF
-# Alpine's acpid applet is BusyBox acpid, not acpid2: it uses the
-# /etc/acpid.conf key-to-handler map and executes /etc/acpi/<handler>.
-# The event key can be PWRB (QEMU) or PWRF (firmware-dependent).
-cat > "$ROOTFS_DIR/etc/acpid.conf" <<'EOF'
-PWRB power-button
-PWRF power-button
-EOF
-cat > "$ROOTFS_DIR/etc/acpi/power-button" <<'EOF'
+# Alpine's upstream acpid daemon dispatches matching rules from
+# /etc/acpi/events; the default "anything" rule calls handler.sh.
+# Handle QEMU's PWRB as well as common PWRF/PBTN firmware events.
+cat > "$ROOTFS_DIR/etc/acpi/handler.sh" <<'EOF'
 #!/bin/sh
-printf '%s\n' 'RONIN_ACPI_POWER_EVENT' > /dev/ttyS0
-sync
-exec /sbin/poweroff
+case "$1:$2:$3:$4" in
+  button/power:PWRF:* | button/power:PWRB:* | button/power:PBTN:*)
+    printf '%s\n' 'RONIN_ACPI_POWER_EVENT' > /dev/ttyS0
+    sync
+    exec /sbin/poweroff
+    ;;
+esac
+exit 0
 EOF
-chmod 0755 "$ROOTFS_DIR/etc/acpi/power-button"
+chmod 0755 "$ROOTFS_DIR/etc/acpi/handler.sh"
+test -f "$ROOTFS_DIR/etc/acpi/events/anything"
 
 # Enable only standard OpenRC services that are part of the installed package set.
 for service in devfs dmesg mdev; do
