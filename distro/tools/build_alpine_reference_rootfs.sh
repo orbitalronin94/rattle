@@ -10,7 +10,7 @@ OUT_DIR="${OUT_DIR:-$PWD/out}"
 ARCH="${APK_ARCH:-x86_64}"
 REPOSITORIES_FILE="${REPOSITORIES_FILE:-$OUT_DIR/repositories}"
 RONIN_CORE_APK="${RONIN_CORE_APK:-$OUT_DIR/ronin-core.apk}"
-RONIN_CORE_PUBKEY="${RONIN_CORE_PUBKEY:-$OUT_DIR/ronin-core.rsa.pub}"
+RONIN_CORE_PUBKEY="${RONIN_CORE_PUBKEY:-$(find "$OUT_DIR" -maxdepth 1 -type f -name '*.rsa.pub' -print -quit)}"
 EXPECTED_PACKAGES="${EXPECTED_PACKAGES:-$OUT_DIR/packages.txt}"
 
 case "$ROOTFS_DIR" in ""|"/"|"/." ) echo "Refusing unsafe ROOTFS_DIR: $ROOTFS_DIR" >&2; exit 2 ;; esac
