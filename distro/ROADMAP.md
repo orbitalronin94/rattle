@@ -67,7 +67,11 @@ Una mejora de rendimiento no compensa un fallo de arranque, una actualización i
 
 **Referencia inicial fijada:** Alpine 3.25.1 x86-64, publicado el 15-12-2026; el tag se resolverá y registrará como digest antes de cada medición. La selección se basa en la rama estable actual y su ciclo de soporte publicado por Alpine. (Fuentes: https://alpinelinux.org/posts/alpine-3.25.1-released/ y https://alpinelinux.org/releases/.)
 
-**Instrumentos creados:** `distro/tools/alpine_baseline.py` mide únicamente arranque/huella de contenedor Docker; no equivale a arranque de kernel/VM. `distro/tools/alpine_uefi_smoke.py` prueba la ISO oficial Alpine virt 3.25.1 a través de OVMF/QEMU, consola serie, detección de virtio-net y apagado. Este último es una prueba de referencia upstream, no una imagen Ronin. Ambos workflows conservan JSON/logs como artefactos; sus ejecuciones siguen pendientes de resultado.
+**Instrumentos creados:** `distro/tools/alpine_baseline.py` mide únicamente arranque/huella de contenedor Docker; no equivale a arranque de kernel/VM. `distro/tools/alpine_uefi_smoke.py` prueba la ISO oficial Alpine virt 3.25.1 a través de OVMF/QEMU, consola serie, detección de virtio-net y apagado. Este último es una prueba de referencia upstream, no una imagen Ronin.
+
+**Primera ejecución container-level (run 50460773962):** CI y artefacto completados, pero la latencia se descartó porque `apk info` intentó refrescar índices por red dentro de cada repetición. Se corrigió el probe para contar paquetes desde `/lib/apk/db/installed`.
+
+**Repetición corregida (run 50461004597):** 10 muestras en GitHub Actions, Alpine `alpine@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e`, imagen Docker no comprimida 8,464,433 bytes, rootfs 8,888 KiB, 16 paquetes, musl y BusyBox presentes, OpenRC ausente en la imagen mínima. Tiempo create/start/probe/stop: mediana 94.809 ms, p95 nearest-rank 3,398.536 ms, mínimo 90.244 ms. El primer arranque fue un outlier frío; se conserva en p95 y no se oculta. Host: 4 vCPU, Intel Xeon 6975P-C, Docker 28.0.4. Es una baseline de contenedor mínimo, no del sistema instalado ni del arranque del kernel. La prueba UEFI/QEMU sigue en ejecución. Los JSON/logs quedan en artefactos de Actions.
 
 Trabajo:
 - fijar versión estable exacta de Alpine y snapshot de repositorios;
@@ -278,7 +282,7 @@ La 1.0 no requiere ganar en absolutamente cada métrica. Sí exige demostrar ven
 |---|---|
 | Arquitectura Alpine + musl + Linux upstream | decidido |
 | PR de definición de distro | abierto; pendiente de merge |
-| C0 baseline de Alpine | en preparación: Alpine 3.25.1 fijado; harness container-level y smoke UEFI/OVMF añadidos; resultados empíricos pendientes |
+| C0 baseline de Alpine | parcial: baseline container-level repetida y válida con 10 muestras; UEFI/QEMU pendiente; falta baseline del sistema con OpenRC y perfiles adicionales |
 | C1 D0 imagen arrancable | pendiente |
 | C2 sistema utilizable | pendiente |
 | C3 instalador y recovery | pendiente |
