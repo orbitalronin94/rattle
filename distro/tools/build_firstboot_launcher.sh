@@ -7,8 +7,8 @@ OUTPUT=$2
 mkdir -p "$(dirname "$OUTPUT")"
 TMP_PAYLOAD="${OUTPUT}.payload.tmp.$$"
 TMP_HEADER="${OUTPUT}.header.tmp.$$"
-TMP_FINAL="${OUTPUT}.header.tmp.$"
-TMP_FINAL_OUTPUT="${OUTPUT}.final.tmp.$"
+TMP_FINAL="${OUTPUT}.header.tmp.$$"
+TMP_FINAL_OUTPUT="${OUTPUT}.final.tmp.$$"
 trap 'rm -f "$TMP_PAYLOAD" "$TMP_HEADER" "$TMP_FINAL" "$TMP_FINAL_OUTPUT"' EXIT HUP INT TERM
 
 gzip -9 -n -c "$SOURCE" > "$TMP_PAYLOAD"
