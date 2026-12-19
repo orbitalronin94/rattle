@@ -13,6 +13,10 @@ Rattle is a Rust-like, dependently-typed language with the following goals:
 
 We built Rattle to enable the development of high-performance, general-purpose programs with strong correctness guarantees and a relatively small trusted codebase. Our design of Rattle is intended to scale to large codebases and with increasing model intelligence, where smarter models can assist with mechanizing the proofs for increasingly complex implementations. We believe formal verification of programs is a critical technology for enabling the correct and secure development of software when LLMs write most code.
 
+## Rattle Ronin distribution work
+
+This fork also hosts the experimental **Rattle Ronin** Linux distribution project. The distribution is a larger product than the Rattle compiler: it needs a bootable system image, Linux kernel, root filesystem, init/services, package and update strategy, installer/recovery path, and release engineering. The current repository is still the Rattle language/toolchain research preview; no installable Rattle Ronin image exists yet. See [the distribution architecture and milestones](distro/README.md).
+
 This repository contains several major artifacts:
 
 | Folder | Contents |
