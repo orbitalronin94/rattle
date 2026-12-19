@@ -6,6 +6,7 @@ on:
       - "distro/tools/build_alpine_rootfs.sh"
       - "distro/tools/build_uefi_disk.sh"
       - "distro/tools/rattle_uefi_smoke.py"
+      - "distro/tools/rattle_uefi_repeated_smoke.py"
       - "distro/packages/ronin-core/**"
       - "ronin-core/rust/**"
       - ".github/workflows/ronin-uefi-image.yml"
@@ -37,7 +38,7 @@ jobs:
         run: |
           sh -n distro/tools/build_alpine_rootfs.sh
           sh -n distro/tools/build_uefi_disk.sh
-          python3 -m py_compile distro/tools/rattle_uefi_smoke.py
+          python3 -m py_compile distro/tools/rattle_uefi_smoke.py distro/tools/rattle_uefi_repeated_smoke.py
       - name: Build rootfs with RONIN Core
         run: |
           ROOTFS_DIR="$GITHUB_WORKSPACE/out/rootfs" \
@@ -88,17 +89,16 @@ jobs:
       - name: Boot image and verify serial login
         env:
           RONIN_DISK_IMAGE: image/rattle-ronin-uefi.img
-          SERIAL_LOG: artifacts/ronin-uefi-serial.log
-          QEMU_LOG: artifacts/ronin-uefi-qemu.log
-        run: python3 distro/tools/rattle_uefi_smoke.py
+          RONIN_BOOT_CYCLES: "20"
+          RONIN_EVIDENCE_DIR: artifacts/ronin-repeated-boots
+        run: python3 distro/tools/rattle_uefi_repeated_smoke.py
       - name: Upload boot evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: rattle-ronin-uefi-boot-evidence
           path: |
-            ronin-uefi-smoke.json
-            artifacts/ronin-uefi-serial.log
-            artifacts/ronin-uefi-qemu.log
+            ronin-uefi-repeated-smoke.json
+            artifacts/ronin-repeated-boots/
           if-no-files-found: warn
           retention-days: 30
