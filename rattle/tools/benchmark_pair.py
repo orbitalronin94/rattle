@@ -229,9 +229,9 @@ def main() -> int:
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     output_path = args.output.expanduser().resolve()
+    output_path.parent.mkdir(parents=True, exist_ok=True)
     output_dir = output_path.parent / f"{output_path.stem}-logs-{stamp}"
     output_dir.mkdir(parents=True, exist_ok=True)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
 
     metadata = {
         "schema": "rattle-ronin-paired-benchmark-v1",
