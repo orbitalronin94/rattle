@@ -15,6 +15,7 @@ from pathlib import Path
 
 
 def wait_serial(sock: socket.socket, log, pattern: bytes, timeout: int) -> bytes:
+    wait_serial._dsr_answered = False
     sock.settimeout(1)
     data = bytearray()
     deadline = time.monotonic() + timeout
@@ -32,8 +33,8 @@ def wait_serial(sock: socket.socket, log, pattern: bytes, timeout: int) -> bytes
         # A raw QEMU serial console has no terminal emulator. BusyBox ash may
         # issue a VT100 cursor-position query after drawing its prompt; answer
         # Device Status Report so readline can proceed instead of hanging.
-        if b"\\x1b[6n" in data and not getattr(wait_serial, "_dsr_answered", False):
-            sock.sendall(b"\\x1b[1;1R")
+        if b"\x1b[6n" in data and not getattr(wait_serial, "_dsr_answered", False):
+            sock.sendall(b"\x1b[1;1R")
             wait_serial._dsr_answered = True
         if re.search(pattern, bytes(data), re.MULTILINE):
             wait_serial._dsr_answered = False
