@@ -3,6 +3,8 @@ import unittest
 from rattle_install_preflight import (
     DEFAULT_MINIMUM_SIZE_BYTES,
     ESP_SIZE_BYTES,
+    GPT_BACKUP_RESERVE_BYTES,
+    MIB,
     PreflightError,
     build_install_plan,
 )
@@ -66,10 +68,16 @@ class InstallPreflightTests(unittest.TestCase):
         self.assertFalse(plan["destructive_operations_performed"])
         self.assertEqual(plan["proposed_partition_table"], "GPT")
         self.assertEqual(plan["proposed_partitions"][0]["size_bytes"], ESP_SIZE_BYTES)
-        self.assertEqual(
-            sum(p["size_bytes"] for p in plan["proposed_partitions"]),
-            16 * 1024 ** 3,
+        esp, root = plan["proposed_partitions"]
+        self.assertEqual(esp["start_offset_bytes"], MIB)
+        self.assertEqual(esp["end_offset_exclusive_bytes"], root["start_offset_bytes"])
+        self.assertEqual(root["end_offset_exclusive_bytes"] % MIB, 0)
+        self.assertEqual(root["size_bytes"], root["end_offset_exclusive_bytes"] - root["start_offset_bytes"])
+        self.assertLessEqual(
+            root["end_offset_exclusive_bytes"],
+            16 * 1024 ** 3 - GPT_BACKUP_RESERVE_BYTES,
         )
+        self.assertGreaterEqual(root["size_bytes"], 3 * GIB)
         self.assertEqual(plan["target"]["serial"] if "serial" in plan["target"] else plan["target"]["stable_id"], "TARGET-002")
 
     def test_confirmation_token_is_deterministic_for_same_identity(self):
