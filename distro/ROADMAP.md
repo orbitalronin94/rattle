@@ -114,7 +114,7 @@ Nunca se mezclarán resultados de A y B. / Results from A and B must never be mi
 
 **Aceptación / Acceptance:** actualización autenticada y rollback probado tras interrupción inducida. / Authenticated update and rollback proven after an induced interruption.
 
-**Estado / Status: PENDIENTE / PENDING.**
+**Estado / Status: DISEÑO EN PR #31; INVENTARIO READ-ONLY EN PR #32; INSTALADOR PENDIENTE / DESIGN IN PR #31; READ-ONLY INVENTORY IN PR #32; INSTALLER PENDING.** El prototipo enumera discos, particiones, montajes, swap de bloque y backing de swapfiles, y resuelve dispositivos mapper; siete tests CI pasan en run [50488003053](https://github.com/orbitalronin94/rattle/actions/runs/50488003053). No selecciona destino ni escribe discos. / The prototype inventories disks, partitions, mounts, block swap and swap-file backing, and resolves mapper devices; seven CI tests pass in run [50488003053](https://github.com/orbitalronin94/rattle/actions/runs/50488003053). It selects no target and writes no disks. Ver [C3-INSTALLER-RECOVERY.md](C3-INSTALLER-RECOVERY.md). / See [C3-INSTALLER-RECOVERY.md](C3-INSTALLER-RECOVERY.md).
 
 ### C5 — Seguridad y cadena de suministro / Security and supply chain
 
@@ -154,7 +154,7 @@ Nunca se mezclarán resultados de A y B. / Results from A and B must never be mi
 
 **Aceptación / Acceptance:** mejoras repetibles en al menos tres workloads de alto valor, sin regresiones en puertas de calidad; publicar también pérdidas. / Repeatable improvements on at least three high-value workloads, with no quality-gate regressions; publish losses too.
 
-**Estado / Status: PENDIENTE / PENDING.** El benchmark Docker más reciente es diagnóstico limitado, no una victoria de rendimiento. Run [50483272269](https://github.com/orbitalronin94/rattle/actions/runs/50483272269): diez parejas; mediana independiente Alpine 164,615 ms y Rattle 162,715 ms, pero razón pareada mediana 0,9558; Rattle ganó 4 parejas y Alpine 6. La mediana simple favorece levemente a Rattle, mientras que la comparación pareada favorece a Alpine: resultado mixto, sin ganador concluyente. Imágenes no equivalentes (16 vs 43 paquetes; 8.888 vs 81.864 KiB de rootfs). / The latest Docker benchmark is limited diagnostic evidence, not a performance win. Run [50483272269](https://github.com/orbitalronin94/rattle/actions/runs/50483272269): ten pairs; independent Alpine median 164.615 ms and Rattle 162.715 ms, but paired median ratio 0.9558; Rattle won 4 pairs and Alpine 6. The simple median slightly favours Rattle, while the paired comparison favours Alpine: mixed result, with no conclusive winner. Images are not equivalent (16 vs 43 packages; 8,888 vs 81,864 KiB rootfs).
+**Estado / Status: PENDIENTE / PENDING.** El benchmark Docker más reciente es diagnóstico limitado, no una victoria de rendimiento. Run [50486091982](https://github.com/orbitalronin94/rattle/actions/runs/50486091982): diez parejas; mediana independiente Alpine 423,379 ms y Rattle 541,905 ms; speedup pareado Rattle/Alpine 0,9075; Rattle ganó 4 parejas y Alpine 6. p95 Alpine 9.649,135 ms (outlier frío) y Rattle 915,719 ms. Imágenes no equivalentes: 3,88 MB vs 63,50 MB; 16 vs 44 paquetes; 8.888 vs 81.912 KiB de rootfs. Solo mide ciclo Docker, no boot UEFI ni rendimiento global. / The latest Docker benchmark is limited diagnostic evidence, not a performance win. Run [50486091982](https://github.com/orbitalronin94/rattle/actions/runs/50486091982): ten pairs; independent Alpine median 423.379 ms and Rattle 541.905 ms; paired Rattle/Alpine speedup 0.9075; Rattle won 4 pairs and Alpine 6. p95 Alpine 9,649.135 ms (cold-start outlier) and Rattle 915.719 ms. Images are not equivalent: 3.88 MB vs 63.50 MB; 16 vs 44 packages; 8,888 vs 81,912 KiB rootfs. This measures Docker lifecycle only, not UEFI boot or overall performance.
 
 ### C9 — Compatibilidad y hardware real / Real hardware and compatibility
 
@@ -279,7 +279,7 @@ C5 continúa como trabajo transversal: no se pospone hasta el final. C6 y C7 pue
 - Preparar diseños, threat model, test plans y prototipos aislados en ramas separadas. / Prepare designs, threat models, test plans, and isolated prototypes on separate branches.
 - Cada PR debe tener alcance pequeño, criterio de aceptación, pruebas y rollback claro. / Each PR must have a small scope, acceptance criteria, tests, and a clear rollback.
 - No ejecutar dos cambios que modifiquen el mismo rootfs/workflow a la vez. / Do not run two changes that modify the same rootfs/workflow concurrently.
-- Integrar C2 solo tras C1; C3 tras estabilizar C2; C4 tras definir el estado instalable y las claves de C5. / Integrate C2 only after C1; C3 after C2 stabilises; C4 after installable state and C5 keys are defined.
+- C2 ya ha superado C1 y su matriz 20/20; C3 avanza sobre esa base; C4 espera al estado instalable de C3 y a las claves de C5. / C2 has passed C1 and its 20/20 matrix; C3 builds on that base; C4 waits for C3's installable state and C5 keys.
 
 ## 2. Matriz de pruebas obligatoria / Mandatory test matrix
 
