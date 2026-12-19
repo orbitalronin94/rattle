@@ -84,8 +84,8 @@ jobs:
           sh distro/tools/build_uefi_disk.sh
           (cd out/rattle && sha256sum -c SHA256SUMS)
           (cd out/alpine && sha256sum -c SHA256SUMS)
-          sed -E 's#/.*/rattle-ronin-uefi.img#IMAGE#g' out/rattle/partition-table.txt > out/rattle/partition-table.normalized.txt
-          sed -E 's#/.*/rattle-ronin-uefi.img#IMAGE#g' out/alpine/partition-table.txt > out/alpine/partition-table.normalized.txt
+          sed -E 's#/.*/rattle-ronin-uefi.img#IMAGE#g; s#uuid=[0-9A-Fa-f-]+#uuid=PARTUUID#g' out/rattle/partition-table.txt > out/rattle/partition-table.normalized.txt
+          sed -E 's#/.*/rattle-ronin-uefi.img#IMAGE#g; s#uuid=[0-9A-Fa-f-]+#uuid=PARTUUID#g' out/alpine/partition-table.txt > out/alpine/partition-table.normalized.txt
           cmp out/rattle/partition-table.normalized.txt out/alpine/partition-table.normalized.txt
           sfdisk --verify out/rattle/rattle-ronin-uefi.img
           sfdisk --verify out/alpine/rattle-ronin-uefi.img
