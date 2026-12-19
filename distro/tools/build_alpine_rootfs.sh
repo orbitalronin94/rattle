@@ -143,7 +143,7 @@ cat > "$ROOTFS_DIR/etc/acpi/handler.sh" <<'EOF'
 #!/bin/sh
 case "$1:$2:$3:$4" in
   button/power:PWRF:* | button/power:PWRB:* | button/power:PBTN:*)
-    printf '%s\n' 'RONIN_ACPI_POWER_EVENT' > /dev/ttyS0
+printf '%s\n' 'RONIN_ACPI_POWER_EVENT' > /dev/ttyS0
     sync
     exec /sbin/poweroff
     ;;
