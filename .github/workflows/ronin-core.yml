@@ -1,0 +1,29 @@
+name: RONIN Core Rust
+
+on:
+  pull_request:
+    paths:
+      - "ronin-core/**"
+      - ".github/workflows/ronin-core.yml"
+  push:
+    branches: [main]
+    paths:
+      - "ronin-core/**"
+      - ".github/workflows/ronin-core.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  rust-core:
+    name: Build and test RONIN Core
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Run unit and conformance tests
+        run: cargo test --manifest-path ronin-core/rust/Cargo.toml
+      - name: Build release binary
+        run: cargo build --release --manifest-path ronin-core/rust/Cargo.toml
