@@ -37,7 +37,14 @@ class RootfsSbomTests(unittest.TestCase):
         self.assertEqual(packages[0]["L"], "GPL-2.0-only")
 
     def test_repeated_apk_file_ownership_fields_are_ignored(self):
-        text = "P:sample\nV:1.0-r0\nA:x86_64\nF:etc\nR:sample.conf\nF:usr\nR:bin/sample\n"
+        text = """P:sample
+V:1.0-r0
+A:x86_64
+F:etc
+R:sample.conf
+F:usr
+R:bin/sample
+"""
         packages = parse_apk_installed(text)
         self.assertEqual(len(packages), 1)
         self.assertEqual(packages[0]["P"], "sample")
