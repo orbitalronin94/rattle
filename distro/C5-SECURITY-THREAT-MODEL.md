@@ -110,11 +110,21 @@
 - Se verifican firmas APK; el APK local de RONIN Core se firma e instala usando su clave pública.
 - La clave de firma APK CI es efímera y no se copia al rootfs.
 
+## Rootfs SBOM prototype / Prototipo SBOM del rootfs
+
+**ES — PR #34:** el workflow de bootstrap genera un documento SPDX 2.3 desde `/lib/apk/db/installed` dentro del tar rootfs real. El run [50489184819](https://github.com/orbitalronin94/rattle/actions/runs/50489184819) terminó correctamente: 44 paquetes, 44 relaciones `DESCRIBES`, PURLs por paquete, arquitectura y versión, metadatos APK de licencia conservados como comentario sin reinterpretarlos, digest SHA-256 del rootfs incluido en el documento y verificación SHA-256 de los cinco artefactos publicados. El artefacto SBOM se conserva junto al rootfs y manifiestos.
+
+Límites: es un inventario de paquetes instalados, no un análisis de archivos ni un grafo completo de dependencias de código fuente. Las licencias SPDX declaradas permanecen en `NOASSERTION`; los campos APK originales se conservan para revisión. No demuestra procedencia SLSA, no firma releases y no sustituye una auditoría de vulnerabilidades.
+
+**EN — PR #34:** the bootstrap workflow generates an SPDX 2.3 document from `/lib/apk/db/installed` inside the actual rootfs tarball. Run [50489184819](https://github.com/orbitalronin94/rattle/actions/runs/50489184819) completed successfully: 44 packages, 44 `DESCRIBES` relationships, per-package PURLs, architecture and version, raw APK license metadata retained as comments without reinterpretation, the rootfs SHA-256 digest embedded in the document, and SHA-256 verification of all five published artifacts. The SBOM artifact is retained alongside the rootfs and manifests.
+
+Limitations: this is an installed-package inventory, not file analysis or a complete source-code dependency graph. SPDX declared licenses remain `NOASSERTION`; original APK fields are preserved for review. It does not establish SLSA provenance, sign releases, or replace vulnerability auditing.
+
 ## Open controls and decisions / Controles y decisiones pendientes
 
 - **Release signing:** design an offline root key and delegated release/repository keys. Do not reuse the ephemeral CI APK key.
 - **Key custody:** define storage, access approval, rotation, revocation, compromise response, and recovery ceremony.
-- **SBOM:** generate SPDX or CycloneDX for each release artifact and retain it with source commit, package versions, hashes, and build workflow.
+- **SBOM:** rootfs bootstrap now emits a package-level SPDX 2.3 document (PR #34); extend coverage to every release artifact and source dependency graph, and review raw license metadata before making license-compliance claims.
 - **Provenance:** record source commits, Alpine repository snapshot, package versions, toolchain versions, build parameters, and artifact digests.
 - **CVE policy:** define severity thresholds, affected-package tracking, response owners, exception expiry, and disclosure process. Suggested response targets are proposals only until maintainers approve them.
 - **Secure Boot:** not implemented or tested. Do not claim measured boot or firmware trust.
@@ -125,7 +135,7 @@
 
 - **Firma de release:** diseñar clave raíz offline y claves delegadas de release/repositorio. No reutilizar la clave efímera APK de CI.
 - **Custodia de claves:** definir almacenamiento, aprobación de acceso, rotación, revocación, respuesta a compromiso y ceremonia de recuperación.
-- **SBOM:** generar SPDX o CycloneDX para cada artefacto de release y conservarlo con commit fuente, versiones de paquetes, hashes y workflow.
+- **SBOM:** el bootstrap rootfs ya genera un documento SPDX 2.3 a nivel de paquetes (PR #34); ampliar cobertura a cada artefacto de release y al grafo de dependencias fuente, y revisar metadatos de licencia antes de afirmar cumplimiento.
 - **Procedencia:** registrar commits fuente, snapshot del repositorio Alpine, versiones de paquetes, toolchain, parámetros de build y digests.
 - **Política CVE:** definir umbrales de severidad, seguimiento de paquetes afectados, responsables, caducidad de excepciones y divulgación. Los plazos sugeridos son propuestas hasta que los mantenedores los aprueben.
 - **Secure Boot:** no implementado ni probado. No afirmar measured boot ni confianza del firmware.
