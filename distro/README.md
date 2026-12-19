@@ -36,16 +36,13 @@ Una ISO que simplemente arranque un kernel no basta para considerar terminada la
 
 ## 3. Arquitectura propuesta para la primera versión
 
-### Decisión recomendada: Linux upstream primero, kernel propio no
+### Decisión adoptada: Alpine + musl + Linux upstream
 
-La primera versión debe usar un kernel Linux upstream. Rattle no tiene todavía target freestanding, modelo de arranque de hardware físico ni stubs de ensamblador para desarrollar un kernel propio. Intentar escribir un kernel ahora multiplicaría el alcance y bloquearía la primera distribución.
+La primera versión usará **Alpine Linux como base, musl como libc y un kernel Linux upstream x86-64**. No desarrollaremos un kernel propio en D0: Rattle no tiene todavía target freestanding, modelo de arranque de hardware físico ni stubs de ensamblador para ello. Intentarlo ahora multiplicaría el alcance y bloquearía la primera distribución.
 
-La primera base debe ser **musl + userland mínimo**. Dos rutas a evaluar con un prototipo:
+Alpine aporta un userland musl y un gestor de paquetes real (`apk`), lo que permite concentrar el trabajo en construir una distribución arrancable y mantenible. La compatibilidad concreta de las herramientas Rattle se probará; no asumiremos que todo el userland Alpine se compila con Rattle. Buildroot queda como herramienta auxiliar posible para initramfs o imágenes de rescate, no como base paralela del MVP.
 
-- **Alpine Linux como base inicial:** ofrece musl y un gestor de paquetes real (`apk`), lo que reduce el trabajo para tener una distro mantenible. La compatibilidad concreta de las herramientas Rattle debe probarse; no asumir que todo el userland Alpine se compila con Rattle.
-- **Buildroot para una imagen mínima reproducible:** útil para una primera imagen de laboratorio y un sistema de rescate pequeño. No sustituye por sí solo el diseño de un repositorio/gestor de paquetes de una distro general.
-
-No se debe crear un gestor de paquetes propio antes de demostrar una necesidad que no cubran las opciones existentes.
+**D0 queda fijado así:** x86-64, arranque UEFI en QEMU, kernel Alpine/Linux upstream, root filesystem Alpine/musl, OpenRC para servicios y `apk` para paquetes. La primera entrega será una imagen de laboratorio reproducible, no una ISO de producción. No se creará un gestor de paquetes propio antes de demostrar una necesidad que `apk` no cubra.
 
 ### Capas
 
@@ -56,7 +53,7 @@ No se debe crear un gestor de paquetes propio antes de demostrar una necesidad q
 | Initramfs | herramientas mínimas y montaje raíz | verificación de integridad |
 | PID 1 / init | init existente y mantenido | servicios y dependencias declarativas |
 | Userland | musl, BusyBox y utilidades seleccionadas | sustituir componentes con programas Rattle cuando sea viable |
-| Paquetes | apk si se elige Alpine; Buildroot para prototipo mínimo | repositorio Ronin firmado y políticas de actualización |
+| Paquetes | apk de Alpine | repositorio Ronin firmado y políticas de actualización |
 | Seguridad | usuarios sin privilegios, permisos mínimos, actualizaciones verificadas | hardening, SBOM, builds reproducibles |
 | Herramientas Ronin | Rattle compiler + AnTT + CLI RONIN | herramientas del sistema verificadas por etapas |
 | Experiencia | consola, instalador y documentación | escritorio opcional, no requisito del MVP |
@@ -135,8 +132,15 @@ Es un proyecto independiente de inferencia de modelos. No debe confundirse con r
 - Mantener la compatibilidad x86-64 como primer objetivo; ARM64 será un objetivo posterior, no una promesa.
 - Mantener el sistema base pequeño; entornos gráficos, runtimes ML y herramientas pesadas serán extras.
 
-## 7. Decisión pendiente que condiciona el prototipo
+## 7. Próximo trabajo: D0 en incrementos verificables
 
-La elección de base afecta al formato de imagen, el sistema de paquetes, el init, la política de actualizaciones y la compatibilidad de binarios. La recomendación inicial es probar Alpine/musl para la distro general y Buildroot para una imagen mínima de laboratorio, medir ambos y decidir con una prueba de arranque y actualización, no por intuición.
+1. Fijar una versión estable concreta de Alpine y registrar checksum/firma de sus artefactos.
+2. Crear un rootfs mínimo x86-64 con `apk`, musl, BusyBox y OpenRC; registrar paquetes y versiones.
+3. Añadir kernel upstream y configuración de arranque UEFI; documentar cada componente y su procedencia.
+4. Arrancar la imagen en QEMU/OVMF con disco y red virtuales; conservar serial log, configuración y resultado.
+5. Automatizar login, conectividad básica y apagado; medir tamaño de imagen, tiempo de arranque y RAM.
+6. Repetir el build desde cero y comparar hashes/manifest para evaluar reproducibilidad.
 
-Hasta completar D0, Rattle Ronin es el diseño de una distribución en construcción, no una ISO lista para instalar.
+Cada paso tendrá un artefacto y una prueba. No se anunciará D0 como completado hasta que la prueba automatizada arranque, permita login y apague limpiamente la VM.
+
+Hasta completar D0, Rattle Ronin sigue siendo una distribución en construcción, no una ISO lista para instalar.
