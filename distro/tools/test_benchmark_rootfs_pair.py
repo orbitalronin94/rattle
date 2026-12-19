@@ -61,6 +61,23 @@ class RootfsPairTests(unittest.TestCase):
         mismatches = MODULE.feature_mismatches(fields, dict(fields))
         self.assertIn("c2_firstboot", mismatches)
 
+    def test_matching_extra_shutdown_service_is_allowed(self):
+        left = {
+            "release": "3.25.1",
+            "arch": "x86_64",
+            "packages": "44",
+            "package_manifest_sha256": "a" * 64,
+            "openrc": "present",
+            "kernel": "linux-virt-present",
+            "ronin_core": "RONIN Core 0.1.0",
+            "sysinit_services": "devfs,dmesg,mdev",
+            "boot_services": "hostname,hwdrivers,modules,networking",
+            "default_services": "acpid,bootmisc,crond,syslog,extra",
+            "shutdown_services": "killprocs,mount-ro,savecache,extra",
+        }
+        right = dict(left)
+        self.assertEqual(MODULE.feature_mismatches(left, right), {})
+
     def test_shutdown_runlevel_mismatch_is_not_comparable(self):
         left = {
             "release": "3.25.1",
