@@ -75,6 +75,24 @@ jobs:
           grep -qx 'rattle-ronin' out/alpine/rootfs/etc/hostname
           test -x out/alpine/rootfs/etc/local.d/ronin-core-smoke.start
           cmp out/rattle/rootfs/etc/local.d/ronin-core-smoke.start out/alpine/rootfs/etc/local.d/ronin-core-smoke.start
+      - name: Verify identical OpenRC runlevel services
+        run: |
+          set -eu
+          for level in sysinit boot default shutdown; do
+            for side in rattle alpine; do
+              directory="out/$side/rootfs/etc/runlevels/$level"
+              test -d "$directory"
+              (
+                for link in "$directory"/*; do
+                  [ -L "$link" ] && printf '%s\\n' "${link##*/}"
+                done
+              ) | LC_ALL=C sort > "out/$side/$level-services.txt"
+            done
+            cmp "out/rattle/$level-services.txt" "out/alpine/$level-services.txt"
+          done
+          printf '%s\\n' killprocs mount-ro savecache > out/expected-shutdown-services.txt
+          cmp out/expected-shutdown-services.txt out/rattle/shutdown-services.txt
+          cmp out/expected-shutdown-services.txt out/alpine/shutdown-services.txt
       - name: Build identical-layout UEFI disk images
         run: |
           set -eu
