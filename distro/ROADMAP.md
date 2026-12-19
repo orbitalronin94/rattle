@@ -1,6 +1,6 @@
 # Rattle Ronin — roadmap empírico de la distribución
 
-**Estado: roadmap aprobado; D0 todavía no está implementado.**  
+**Estado: D0 de laboratorio parcialmente implementado; primer disco UEFI arranca en QEMU. La integración de RONIN Core en el rootfs está en validación CI.**  
 **Plataforma inicial:** x86-64, Alpine + musl, kernel Linux upstream, UEFI/OVMF, OpenRC y apk.
 
 Este plan convierte Rattle Ronin en una distribución Linux instalable, actualizable, recuperable y mantenible. La meta es superar a Alpine en los ejes donde podamos demostrarlo, sin rebajar seguridad, compatibilidad ni estabilidad para ganar una gráfica.
@@ -78,7 +78,7 @@ The paired runner is integrated into `main` through PR #18. Its syntax and unit-
 
 **Checkpoint ejecutado / Executed checkpoint (2026-12-19):** se ha generado un rootfs Alpine 3.25 x86-64 con OpenRC, musl, BusyBox, kernel `linux-virt` e initramfs. CI verificó el contenido y publicó un artefacto comprimido. La inspección del artefacto reveló checksums con rutas absolutas y un hash vacío en la cuenta root de Alpine; ambos problemas se han corregido y CI ahora exige root bloqueado y checksums relocatables. Esto sigue siendo un rootfs de laboratorio, no una imagen arrancable UEFI. / An Alpine 3.25 x86-64 rootfs with OpenRC, musl, BusyBox, `linux-virt`, and initramfs has been generated. CI inspected and uploaded the compressed artifact. Artifact inspection exposed absolute checksum paths and an empty Alpine root password hash; both have been fixed, and CI now requires a locked root account and relocatable checksums. This remains a laboratory rootfs, not a UEFI-bootable image.
 
-**Prueba de arranque propia / First Rattle Ronin boot test (2026-12-19):** el run 50467657285 construyó una imagen GPT de 1 GiB, arrancó el disco bajo OVMF/QEMU (TCG), montó la raíz ext4 por UUID, inició OpenRC, obtuvo DHCP en `eth0` y llegó al prompt de login por consola serie. JSON y transcript serie están publicados como artefacto `rattle-ronin-uefi-boot-evidence`. Es un primer smoke positivo, no el gate C1 completo: faltan 20 arranques consecutivos, creación de usuario no privilegiado, apagado limpio y pruebas adicionales de almacenamiento/recuperación.
+**Prueba de arranque propia / First Rattle Ronin boot test (2026-12-19):** el run 50468018008 construyó una imagen GPT de 1 GiB y arrancó el disco bajo OVMF/QEMU (TCG). El root ext4 se montó por UUID, OpenRC inició, `eth0` obtuvo DHCP y apareció el prompt `rattle-ronin login:`. Los cinco checks del JSON pasaron, incluido el hostname. La revisión de integración actual añade RONIN Core al rootfs como APK firmado con clave efímera de CI; exige verificar el paquete instalado y ejecutar `ronin-core --version` dentro de chroot antes de construir el disco. / Run 50468018008 built a 1 GiB GPT disk and booted it under OVMF/QEMU (TCG). The ext4 root mounted by UUID, OpenRC started, `eth0` obtained DHCP, and the `rattle-ronin login:` prompt appeared. All five JSON checks passed, including hostname. The current integration revision adds RONIN Core to the rootfs as an APK signed with an ephemeral CI key; it verifies the installed package and runs `ronin-core --version` in chroot before building the disk.
 
 ## 1. Checkpoints
 
@@ -304,13 +304,13 @@ La 1.0 no requiere ganar en absolutamente cada métrica. Sí exige demostrar ven
 | Arquitectura Alpine + musl + Linux upstream | decidido |
 | PR de definición de distro | consolidado en main |
 | C0 baseline de Alpine | parcial: container-level (10 muestras) y smoke UEFI/QEMU (release, eth0 y poweroff) pasan; falta baseline del sistema con OpenRC y perfiles adicionales |
-| C1 D0 imagen arrancable | primer disco GPT/UEFI construido; smoke OVMF/QEMU pasó (run 50467657285: login serie + DHCP); faltan 20 arranques consecutivos y primer usuario no privilegiado |
+| C1 D0 imagen arrancable | disco GPT/UEFI propio arranca con hostname, login serie y DHCP (run 50468018008); integración de RONIN Core en rootfs en validación; faltan 20 arranques consecutivos, primer usuario no privilegiado y apagado limpio |
 | C2 sistema utilizable | pendiente |
 | C3 instalador y recovery | pendiente |
 | C4 updates y rollback | pendiente |
 | C5 seguridad/cadena de suministro | pendiente |
 | C6 integración Rattle/AnTT | pendiente |
-| C7 herramienta RONIN | runtime Rust integrado; APK bootstrap build/test/artefacto verificados en PR #19; pendiente instalación en rootfs e integración funcional |
+| C7 herramienta RONIN | runtime Rust integrado y APK bootstrap verificado (PR #19); instalación en rootfs como APK firmado y ejecución CLI bajo chroot añadidas en PR de integración, pendientes de CI |
 | C8 torneo de rendimiento | pendiente |
 | C9 hardware real | pendiente |
 | C10 beta | pendiente |
