@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Boot the Rattle Ronin GPT disk under OVMF/QEMU and inspect serial output."""
+"""Boot Rattle Ronin under OVMF/QEMU and require a clean ACPI poweroff."""
 from __future__ import annotations
 
 import hashlib
@@ -31,13 +31,148 @@ def wait_serial(sock: socket.socket, log, pattern: bytes, timeout: int) -> bytes
         data.extend(chunk)
         if re.search(pattern, bytes(data), re.MULTILINE):
             return bytes(data)
-    raise TimeoutError(f"serial pattern not seen within {timeout}s: {pattern!r}; tail={bytes(data[-4000:])!r}")
+    raise TimeoutError(
+        f"serial pattern not seen within {timeout}s: {pattern!r}; "
+        f"tail={bytes(data[-4000:])!r}"
+    )
+
+
+def connect_unix(path: Path, proc: subprocess.Popen, timeout: int = 30) -> socket.socket:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline and proc.poll() is None:
+        client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            client.connect(str(path))
+            return client
+        except OSError:
+            client.close()
+            time.sleep(0.2)
+    raise RuntimeError(f"QEMU socket did not become available: {path}")
+
+
+def request_clean_poweroff(
+    proc: subprocess.Popen,
+    serial: socket.socket,
+    serial_log,
+    monitor_path: Path,
+    timeout: int = 60,
+) -> tuple[bytes, float]:
+    monitor = connect_unix(monitor_path, proc, timeout=10)
+    with monitor:
+        monitor.settimeout(2)
+        try:
+            monitor.recv(4096)
+        except TimeoutError:
+            pass
+        monitor.sendall(b"system_powerdown\n")
+
+    shutdown_data = bytearray()
+    deadline = time.monotonic() + timeout
+    started = time.monotonic()
+    serial.settimeout(1)
+    while time.monotonic() < deadline and proc.poll() is None:
+        try:
+            chunk = serial.recv(4096)
+        except TimeoutError:
+            continue
+        if not chunk:
+            time.sleep(0.1)
+            continue
+        serial_log.write(chunk)
+        serial_log.flush()
+        shutdown_data.extend(chunk)
+
+    if proc.poll() is None:
+        raise TimeoutError(
+            f"guest did not power off after ACPI request within {timeout}s; "
+            f"serial tail={bytes(shutdown_data[-4000:])!r}"
+        )
+    exit_code = proc.wait(timeout=5)
+    if exit_code != 0:
+        raise RuntimeError(f"QEMU exited with status {exit_code}")
+    if b"Power down" not in shutdown_data:
+        raise RuntimeError(
+            "QEMU exited but guest serial log did not prove kernel poweroff; "
+            f"tail={bytes(shutdown_data[-4000:])!r}"
+        )
+    return bytes(shutdown_data), time.monotonic() - started
+
+
+def run_one_boot(
+    qemu: str,
+    code: Path,
+    vars_template: Path,
+    image: Path,
+    serial_log_path: Path,
+    qemu_log_path: Path,
+    boot_index: int,
+) -> dict:
+    with tempfile.TemporaryDirectory(prefix=f"ronin-uefi-{boot_index:02d}-") as tmp:
+        work = Path(tmp)
+        vars_copy = work / "OVMF_VARS.fd"
+        shutil.copyfile(vars_template, vars_copy)
+        serial_path = work / "serial.sock"
+        monitor_path = work / "monitor.sock"
+        serial_log_path.parent.mkdir(parents=True, exist_ok=True)
+        qemu_log_path.parent.mkdir(parents=True, exist_ok=True)
+        cmd = [
+            qemu, "-machine", "pc,accel=tcg", "-m", "1024", "-smp", "2",
+            "-drive", f"if=pflash,format=raw,readonly=on,file={code}",
+            "-drive", f"if=pflash,format=raw,file={vars_copy}",
+            "-drive", f"if=none,id=disk,format=raw,file={image}",
+            "-device", "virtio-blk-pci,drive=disk",
+            "-netdev", "user,id=net0",
+            "-device", "virtio-net-pci,netdev=net0",
+            "-display", "none", "-monitor", f"unix:{monitor_path},server=on,wait=off",
+            "-serial", f"unix:{serial_path},server=on,wait=off",
+            "-no-reboot",
+        ]
+        boot_started = time.monotonic()
+        with qemu_log_path.open("wb") as qemu_log, serial_log_path.open("wb") as serial_log:
+            proc = subprocess.Popen(cmd, stdout=qemu_log, stderr=subprocess.STDOUT)
+            try:
+                serial = connect_unix(serial_path, proc, timeout=30)
+                with serial:
+                    serial_data = wait_serial(
+                        serial, serial_log, rb"rattle-ronin login:\\s*$", 240
+                    )
+                    if b"lease of " not in serial_data and b"Obtaining IP via DHCP" not in serial_data:
+                        raise RuntimeError(
+                            f"initramfs did not report DHCP; serial tail={serial_data[-4000:]!r}"
+                        )
+                    boot_seconds = time.monotonic() - boot_started
+                    shutdown_data, shutdown_seconds = request_clean_poweroff(
+                        proc, serial, serial_log, monitor_path
+                    )
+                return {
+                    "boot": boot_index,
+                    "boot_seconds": round(boot_seconds, 3),
+                    "clean_shutdown": True,
+                    "shutdown_seconds": round(shutdown_seconds, 3),
+                    "serial_log": str(serial_log_path),
+                    "qemu_log": str(qemu_log_path),
+                    "hostname": b"rattle-ronin login:" in serial_data,
+                    "dhcp": b"lease of " in serial_data or b"Obtaining IP via DHCP" in serial_data,
+                    "kernel_powerdown": b"Power down" in shutdown_data,
+                }
+            finally:
+                if proc.poll() is None:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        proc.wait(timeout=5)
 
 
 def main() -> int:
     image = Path(os.environ.get("RONIN_DISK_IMAGE", "rattle-ronin-uefi.img")).resolve()
     if not image.is_file():
         raise SystemExit(f"disk image not found: {image}")
+    boot_count = int(os.environ.get("RONIN_BOOT_COUNT", "1"))
+    if boot_count < 1 or boot_count > 20:
+        raise SystemExit("RONIN_BOOT_COUNT must be between 1 and 20")
+    boot_group = os.environ.get("RONIN_BOOT_GROUP", "single")
     hasher = hashlib.sha256()
     with image.open("rb") as stream:
         for chunk in iter(lambda: stream.read(8 * 1024 * 1024), b""):
@@ -59,97 +194,22 @@ def main() -> int:
     qemu = shutil.which("qemu-system-x86_64")
     if not qemu:
         raise SystemExit("qemu-system-x86_64 is not installed")
-    qemu_version = subprocess.run([qemu, "--version"], check=True, text=True,
-                                  stdout=subprocess.PIPE).stdout.splitlines()[0]
+    qemu_version = subprocess.run(
+        [qemu, "--version"], check=True, text=True, stdout=subprocess.PIPE
+    ).stdout.splitlines()[0]
 
-    with tempfile.TemporaryDirectory(prefix="ronin-uefi-") as tmp:
-        work = Path(tmp)
-        vars_copy = work / "OVMF_VARS.fd"
-        shutil.copyfile(vars_template, vars_copy)
-        serial_path = work / "serial.sock"
-        monitor_path = work / "monitor.sock"
-        serial_log_path = Path(os.environ.get("SERIAL_LOG", "artifacts/ronin-uefi-serial.log")).resolve()
-        qemu_log_path = Path(os.environ.get("QEMU_LOG", "artifacts/ronin-uefi-qemu.log")).resolve()
-        serial_log_path.parent.mkdir(parents=True, exist_ok=True)
-        qemu_log_path.parent.mkdir(parents=True, exist_ok=True)
-
-        cmd = [
-            qemu, "-machine", "pc,accel=tcg", "-m", "1024", "-smp", "2",
-            "-drive", f"if=pflash,format=raw,readonly=on,file={code}",
-            "-drive", f"if=pflash,format=raw,file={vars_copy}",
-            "-drive", f"if=none,id=disk,format=raw,file={image}",
-            "-device", "virtio-blk-pci,drive=disk",
-            "-netdev", "user,id=net0",
-            "-device", "virtio-net-pci,netdev=net0",
-            "-display", "none", "-monitor", f"unix:{monitor_path},server=on,wait=off",
-            "-serial", f"unix:{serial_path},server=on,wait=off",
-            "-no-reboot",
-        ]
-
-        with qemu_log_path.open("wb") as qemu_log, serial_log_path.open("wb") as serial_log:
-            proc = subprocess.Popen(cmd, stdout=qemu_log, stderr=subprocess.STDOUT)
-            serial_data = b""
-            try:
-                deadline = time.monotonic() + 30
-                client = None
-                while time.monotonic() < deadline and proc.poll() is None:
-                    try:
-                        client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-                        client.connect(str(serial_path))
-                        break
-                    except OSError:
-                        if client:
-                            client.close()
-                        client = None
-                        time.sleep(0.2)
-                if client is None:
-                    raise RuntimeError("QEMU serial socket did not become available")
-
-                with client:
-                    serial_data = wait_serial(client, serial_log, rb"rattle-ronin login:\s*$", 240)
-                    if b"lease of " not in serial_data and b"Obtaining IP via DHCP" not in serial_data:
-                        # Keep DHCP as an explicit acceptance check; the initramfs uses ip=dhcp.
-                        raise RuntimeError(f"initramfs did not report DHCP; serial tail={serial_data[-4000:]!r}")
-
-                # Quit QEMU through its monitor after the guest reaches the login prompt.
-                deadline = time.monotonic() + 10
-                monitor = None
-                while time.monotonic() < deadline and proc.poll() is None:
-                    try:
-                        monitor = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-                        monitor.connect(str(monitor_path))
-                        break
-                    except OSError:
-                        if monitor:
-                            monitor.close()
-                        monitor = None
-                        time.sleep(0.1)
-                if monitor is not None:
-                    with monitor:
-                        monitor.settimeout(2)
-                        try:
-                            monitor.recv(1024)
-                        except TimeoutError:
-                            pass
-                        monitor.sendall(b"quit\n")
-                try:
-                    exit_code = proc.wait(timeout=20)
-                except subprocess.TimeoutExpired:
-                    proc.terminate()
-                    exit_code = proc.wait(timeout=10)
-                if exit_code != 0:
-                    raise RuntimeError(f"QEMU exited with status {exit_code}")
-            finally:
-                if proc.poll() is None:
-                    proc.terminate()
-                    try:
-                        proc.wait(timeout=5)
-                    except subprocess.TimeoutExpired:
-                        proc.kill()
-                        proc.wait(timeout=5)
+    serial_base = Path(os.environ.get("SERIAL_LOG", "artifacts/ronin-uefi-serial.log")).resolve()
+    qemu_base = Path(os.environ.get("QEMU_LOG", "artifacts/ronin-uefi-qemu.log")).resolve()
+    runs = []
+    for index in range(1, boot_count + 1):
+        serial_path = serial_base.with_name(f"{serial_base.stem}-{index:02d}{serial_base.suffix}")
+        qemu_path = qemu_base.with_name(f"{qemu_base.stem}-{index:02d}{qemu_base.suffix}")
+        runs.append(
+            run_one_boot(qemu, code, vars_template, image, serial_path, qemu_path, index)
+        )
 
     result = {
-        "schema": "rattle-ronin-uefi-smoke-v1",
+        "schema": "rattle-ronin-uefi-reliability-v2",
         "scope": "rattle-ronin-lab-disk-not-release",
         "disk_image": image.name,
         "disk_sha256": digest,
@@ -158,16 +218,22 @@ def main() -> int:
         "machine": "pc + OVMF + TCG",
         "memory_mib": 1024,
         "vcpus": 2,
+        "boot_group": boot_group,
+        "boot_count": boot_count,
+        "successful_boots": len(runs),
         "checks": {
             "uefi_firmware": True,
             "gpt_disk_boot": True,
-            "rootfs_login_prompt": True,
-            "guest_hostname": True,
-            "initramfs_dhcp": True,
+            "rootfs_login_prompt": all(item["hostname"] for item in runs),
+            "guest_hostname": all(item["hostname"] for item in runs),
+            "initramfs_dhcp": all(item["dhcp"] for item in runs),
+            "clean_guest_shutdown": all(item["clean_shutdown"] for item in runs),
+            "kernel_powerdown": all(item["kernel_powerdown"] for item in runs),
         },
-        "serial_log": str(serial_log_path),
+        "runs": runs,
     }
-    Path("ronin-uefi-smoke.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    output = Path(f"ronin-uefi-smoke-{boot_group}.json")
+    output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result, indent=2))
     return 0
 
