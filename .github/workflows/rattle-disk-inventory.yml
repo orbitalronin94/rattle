@@ -1,0 +1,53 @@
+name: Rattle Ronin — read-only disk inventory
+
+on:
+  pull_request:
+    paths:
+      - "distro/tools/rattle_disk_inventory.py"
+      - "distro/tools/test_disk_inventory.py"
+      - ".github/workflows/rattle-disk-inventory.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "distro/tools/rattle_disk_inventory.py"
+      - "distro/tools/test_disk_inventory.py"
+      - ".github/workflows/rattle-disk-inventory.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rattle-disk-inventory-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  read-only-inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compile tools
+        run: |
+          python -m py_compile \
+            distro/tools/rattle_disk_inventory.py \
+            distro/tools/test_disk_inventory.py
+
+      - name: Unit tests
+        run: |
+          python -m unittest discover \
+            -s distro/tools \
+            -p 'test_disk_inventory.py' \
+            -v
+
+      - name: Inspect runner without modifying disks
+        run: |
+          python distro/tools/rattle_disk_inventory.py --json \
+            | python -c 'import json,sys; d=json.load(sys.stdin); assert d["read_only"] is True; assert d["destructive_operations_performed"] is False; print("READ_ONLY_INVENTORY_OK devices=" + str(len(d["devices"])))'
