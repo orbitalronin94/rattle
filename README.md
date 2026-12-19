@@ -223,14 +223,14 @@ No compararemos una instalación mínima con otra cargada de servicios, ni confu
 1. **Vía sin root — Termux/proot:** ejecutar el rootfs Alpine como entorno de usuario dentro de Android. Es la ruta de menor fricción y no requiere sustituir el sistema Android ni obtener privilegios root. El acceso a hardware y servicios queda limitado por Android, Termux y proot.
 2. **Vía con root — chroot:** ejecutar el rootfs junto a Android con mayor acceso al kernel y a dispositivos, sujeto a permisos, compatibilidad del dispositivo y riesgos de seguridad.
 
-No elegimos ahora entre ambas. Antes de anunciar soporte habrá que probar ABI/arquitectura (incluido ARM64), almacenamiento, red, terminal, consumo de memoria, ciclo de vida en segundo plano y acceso real a aceleradores. La cifra de tamaño del rootfs se publicará solo a partir de un artefacto medido y con su método de compresión claramente indicado.
+No elegimos ahora entre ambas. Antes de anunciar soporte habrá que probar ABI/arquitectura (incluido ARM64), almacenamiento, red, terminal, consumo de memoria, ciclo de vida en segundo plano y acceso real a aceleradores. El último archivo rootfs de CI (run [50472105142](https://github.com/orbitalronin94/rattle/actions/runs/50472105142)) midió 63.507.617 bytes (60,56 MiB, aproximadamente 63,5 MB decimales) como tar comprimido con gzip; no es el tamaño del sistema instalado. Las cifras futuras identificarán el artefacto exacto y el método de compresión.
 
 **EN.** Android is a possible Rattle Ronin 1.0 deployment target, not a platform committed for development or support at this stage. We will keep the Alpine rootfs and RONIN Core as independent of the current UEFI/x86 boot path as practical, then evaluate two routes when the time comes:
 
 1. **No-root route — Termux/proot:** run the Alpine rootfs as a user-space environment inside Android. This is the lower-friction option and does not require replacing Android or obtaining root. Hardware and service access remain constrained by Android, Termux, and proot.
 2. **Rooted route — chroot:** run the rootfs alongside Android with broader access to the kernel and devices, subject to permissions, device compatibility, and security risks.
 
-We are not choosing between them now. Before claiming support, we must test ABI/architecture (including ARM64), storage, networking, terminal use, memory footprint, background lifecycle, and real accelerator access. Rootfs size figures will be published only from a measured artifact with the compression method stated.
+We are not choosing between them now. Before claiming support, we must test ABI/architecture (including ARM64), storage, networking, terminal use, memory footprint, background lifecycle, and real accelerator access. The latest CI rootfs archive (run [50472105142](https://github.com/orbitalronin94/rattle/actions/runs/50472105142)) measured 63,507,617 bytes (60.56 MiB, approximately 63.5 MB decimal) as a gzip-compressed tar file; this is not the installed filesystem size. Future size figures will identify the exact artifact and compression method.
 
 ## ⛳ Roadmap / Roadmap
 
