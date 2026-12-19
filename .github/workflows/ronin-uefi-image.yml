@@ -69,9 +69,13 @@ jobs:
           retention-days: 30
 
   boot-test:
-    name: Boot Rattle Ronin under OVMF/QEMU
+    name: Boot Rattle Ronin under OVMF/QEMU — group ${{ matrix.boot_group }}
     runs-on: ubuntu-24.04
     needs: build-disk
+    strategy:
+      fail-fast: false
+      matrix:
+        boot_group: [1, 2, 3, 4, 5]
     timeout-minutes: 15
     steps:
       - name: Checkout
@@ -85,9 +89,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf
-      - name: Boot image and verify serial login
+      - name: Run four clean UEFI boot/poweroff cycles
         env:
           RONIN_DISK_IMAGE: image/rattle-ronin-uefi.img
+          RONIN_BOOT_COUNT: "4"
+          RONIN_BOOT_GROUP: group-${{ matrix.boot_group }}
           SERIAL_LOG: artifacts/ronin-uefi-serial.log
           QEMU_LOG: artifacts/ronin-uefi-qemu.log
         run: python3 distro/tools/rattle_uefi_smoke.py
@@ -95,10 +101,10 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rattle-ronin-uefi-boot-evidence
+          name: rattle-ronin-uefi-boot-evidence-${{ matrix.boot_group }}
           path: |
-            ronin-uefi-smoke.json
-            artifacts/ronin-uefi-serial.log
-            artifacts/ronin-uefi-qemu.log
+            ronin-uefi-smoke-*.json
+            artifacts/ronin-uefi-serial-*.log
+            artifacts/ronin-uefi-qemu-*.log
           if-no-files-found: warn
           retention-days: 30
