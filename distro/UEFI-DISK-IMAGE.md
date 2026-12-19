@@ -4,7 +4,7 @@
 
 **ES:** Este checkpoint construye una imagen de laboratorio GPT/UEFI a partir del rootfs Alpine 3.25. No es un instalador ni una release. La prueba QEMU debe demostrar que OVMF encuentra GRUB, que GRUB carga kernel e initramfs, que el initramfs monta el rootfs ext4 y que aparece el prompt de login por consola serie. También se exige evidencia DHCP del initramfs.
 
-**EN:** This checkpoint builds a GPT/UEFI laboratory disk from the Alpine 3.25 rootfs. It is not an installer or release. The QEMU test must prove that OVMF finds GRUB, GRUB loads the kernel and initramfs, initramfs mounts the ext4 rootfs, and the serial login prompt appears. DHCP evidence from initramfs is also required.
+**EN:** This checkpoint builds a GPT/UEFI laboratory disk from the Alpine 3.25 rootfs. It is not an installer or release. The QEMU test proves that OVMF finds GRUB, GRUB loads the kernel and initramfs, initramfs mounts the ext4 rootfs, and the serial login prompt appears. DHCP evidence is required. The reliability gate additionally sends an ACPI power-button event and requires the guest kernel's `Power down` marker and a clean QEMU exit.
 
 ## Layout
 
@@ -23,7 +23,7 @@ The workflow rebuilds the rootfs, builds and installs the in-tree RONIN Core APK
 ## Security / Seguridad
 
 - Root remains locked; no password or private signing key is embedded. The RONIN Core APK signing key is ephemeral in CI; only the public key is included in the rootfs.
-- The QEMU reliability test requests ACPI poweroff through `acpid`; a QEMU monitor `quit` is not counted as a clean guest shutdown.
+- The QEMU reliability test requests ACPI poweroff through BusyBox `acpid` using `/etc/acpid.conf` mappings for `PWRB` and `PWRF`; a QEMU monitor `quit` is not counted as a clean guest shutdown.
 - The image is a development artifact and must not be exposed as a production service.
 - No installer, first-boot user creation, persistent upgrade/rollback or recovery path is claimed.
 - The root filesystem uses a pinned Alpine branch but not a vendored repository snapshot; bit-for-bit reproducibility is not yet claimed.
