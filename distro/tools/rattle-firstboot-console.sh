@@ -15,6 +15,13 @@ root_path() {
   printf '%s%s' "$ROOT" "$1"
 }
 
+cleanup_runtime_payload() {
+  [ -n "${RATTLE_FIRSTBOOT_TEMP_SCRIPT:-}" ] || return 0
+  [ "$0" = "$RATTLE_FIRSTBOOT_TEMP_SCRIPT" ] || fail "runtime payload path changed unexpectedly"
+  [ -f "$0" ] && [ ! -L "$0" ] || fail "runtime payload is not a regular file"
+  rm -f -- "$0"
+}
+
 PASSWD_FILE="$(root_path /etc/passwd)"
 SHADOW_FILE="$(root_path /etc/shadow)"
 GROUP_FILE="$(root_path /etc/group)"
@@ -115,6 +122,7 @@ if [ -e "$MARKER" ] || [ -L "$MARKER" ]; then
     esac
     valid_username "$marker_user" || fail "first-boot marker contains an invalid username"
     validate_account "$marker_user" || fail "first-boot account invariants failed; use recovery media"
+    cleanup_runtime_payload
     exec "$GETTY_BIN" -L 115200 ttyS0 vt100
   fi
   printf '%s\n' "RATTLE_FIRSTBOOT_MARKER_INVALID: entering safe repair flow"
@@ -208,4 +216,5 @@ sync
 
 validate_account "$username" || fail "final account validation failed"
 printf '%s\n' 'RATTLE_FIRSTBOOT_COMPLETE'
+cleanup_runtime_payload
 exec "$GETTY_BIN" -L 115200 ttyS0 vt100
