@@ -19,6 +19,7 @@ PASSWD_FILE="$(root_path /etc/passwd)"
 SHADOW_FILE="$(root_path /etc/shadow)"
 GROUP_FILE="$(root_path /etc/group)"
 DOAS_FILE="$(root_path /etc/doas.conf)"
+DOAS_DIR="$(root_path /etc/doas.d)"
 STATE_DIR="$(root_path /var/lib/rattle-ronin)"
 MARKER="$STATE_DIR/firstboot-v1"
 
@@ -86,6 +87,7 @@ validate_account() {
   case "$hash" in ''|'!'*|'*') return 1 ;; esac
   user_is_wheel "$name" || return 1
   root_is_locked || return 1
+  [ ! -e "$DOAS_DIR" ] && [ ! -L "$DOAS_DIR" ] || return 1
   [ -f "$DOAS_FILE" ] && [ ! -L "$DOAS_FILE" ] || return 1
   [ "$(stat -c '%u' "$DOAS_FILE")" = "0" ] || return 1
   [ "$(stat -c '%a' "$DOAS_FILE")" = "400" ] || return 1
@@ -174,6 +176,7 @@ if ! user_is_wheel "$username"; then
   addgroup "$username" wheel || fail "could not add the account to wheel"
 fi
 
+[ ! -e "$DOAS_DIR" ] && [ ! -L "$DOAS_DIR" ] || fail "doas drop-in directory is not permitted"
 if [ -e "$DOAS_FILE" ] || [ -L "$DOAS_FILE" ]; then
   [ -f "$DOAS_FILE" ] && [ ! -L "$DOAS_FILE" ] || fail "doas configuration is not a regular file"
   [ "$(stat -c '%u' "$DOAS_FILE")" = "0" ] || fail "doas configuration is not root-owned"
