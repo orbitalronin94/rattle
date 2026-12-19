@@ -91,7 +91,13 @@ install -Dm755 "$REPO_ROOT/distro/tools/rattle-firstboot-console.sh" \
   "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console"
 sh -n "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console"
 printf '%s\n' 'ttyS0::respawn:/usr/sbin/rattle-firstboot-console' >> "$ROOTFS_DIR/etc/inittab"
-grep -q '^ttyS0::respawn:/usr/sbin/rattle-firstboot-console
+grep -q 'rattle-firstboot-console' "$ROOTFS_DIR/etc/inittab"
+test -x "$ROOTFS_DIR/usr/bin/doas"
+if ! grep -q '^wheel:' "$ROOTFS_DIR/etc/group"; then
+  chroot "$ROOTFS_DIR" addgroup -S wheel
+fi
+grep -q '^wheel:' "$ROOTFS_DIR/etc/group"
+test ! -e "$ROOTFS_DIR/etc/doas.conf"
 # Run the RONIN Core CLI from the booted guest, not only in the build chroot.
 mkdir -p "$ROOTFS_DIR/etc/local.d"
 cat > "$ROOTFS_DIR/etc/local.d/ronin-core-smoke.start" <<'EOF'
