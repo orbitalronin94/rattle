@@ -72,9 +72,9 @@ This comparison is independent from the distribution scorecard. It measures the 
 
 **Gate:** paired A/B with identical workloads, commits, host, toolchain, and configuration; at least 10 pairs; cold and warm caches kept separate; JSON/logs per run. No improvement claim is allowed if tests or guarantees are skipped.
 
-El runner pareado está implementado en `rattle/tools/benchmark_pair.py` y se ha añadido a la CI junto con tests unitarios. Calcula speedup y razón de memoria por pareja, además de victorias/empates/derrotas, sin contar parejas incompletas como éxitos. La CI de esta revisión aún debe quedar confirmada antes de fusionar; después se ejecutará una ronda real de al menos 10 pares con commits fijados. Hasta entonces no existe una cifra válida de ventaja frente a upstream.
+El runner pareado está integrado en `main` mediante PR #18. Su CI de sintaxis y tests unitarios pasó (run 50464359396). Calcula speedup y razón de memoria por pareja, además de victorias/empates/derrotas, sin contar parejas incompletas como éxitos. Sigue pendiente ejecutar una ronda real de al menos 10 pares con commits fijados; no existe todavía una cifra válida de ventaja frente a upstream.
 
-The paired runner is implemented in `rattle/tools/benchmark_pair.py` and added to CI with unit tests. It computes per-pair speedup and memory ratio, plus wins/ties/losses, without counting incomplete pairs as successes. CI for this revision still needs confirmation before merge; after that, a real round of at least 10 pairs will run with pinned commits. Until then, there is no valid measured performance claim against upstream.
+The paired runner is integrated into `main` through PR #18. Its syntax and unit-test CI passed (run 50464359396). It computes per-pair speedup and memory ratio, plus wins/ties/losses, without counting incomplete pairs as successes. A real round of at least 10 pairs with pinned commits remains pending; there is still no valid measured performance claim against upstream.
 
 ## 1. Checkpoints
 
