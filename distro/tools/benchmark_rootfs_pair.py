@@ -107,6 +107,34 @@ def feature_mismatches(left: dict[str, str], right: dict[str, str]) -> dict[str,
     return mismatches
 
 
+def strict_performance_gate(
+    paired_speedups: list[float],
+    repeats: int,
+    alpine_image_bytes: int,
+    ronin_image_bytes: int,
+    alpine_rootfs_kib: int,
+    ronin_rootfs_kib: int,
+) -> dict:
+    time_passed = (
+        len(paired_speedups) >= max(10, repeats)
+        and all(value > 1.0 for value in paired_speedups)
+    )
+    image_size_passed = ronin_image_bytes < alpine_image_bytes
+    rootfs_size_passed = ronin_rootfs_kib < alpine_rootfs_kib
+    return {
+        "passed": time_passed and image_size_passed and rootfs_size_passed,
+        "time_passed": time_passed,
+        "image_size_passed": image_size_passed,
+        "rootfs_size_passed": rootfs_size_passed,
+        "rule": "at least 10 pairs, Rattle wins every time pair, and both Docker image and installed rootfs are smaller",
+        "rattle_pair_wins": sum(value > 1.0 for value in paired_speedups),
+        "ties": sum(value == 1.0 for value in paired_speedups),
+        "rattle_pair_losses": sum(value < 1.0 for value in paired_speedups),
+        "image_size_delta_bytes": ronin_image_bytes - alpine_image_bytes,
+        "rootfs_size_delta_kib": ronin_rootfs_kib - alpine_rootfs_kib,
+    }
+
+
 def image_info(ref: str) -> dict:
     item = json.loads(run(["docker", "image", "inspect", ref]))[0]
     return {
@@ -187,6 +215,13 @@ def main() -> int:
         })
     paired_speedups = [item["rattle_speedup"] for item in paired_samples]
     paired_deltas = [item["rattle_minus_alpine_ms"] for item in paired_samples]
+    alpine_rootfs_kib = int(alpine_fields["rootfs_kib"])
+    ronin_rootfs_kib = int(ronin_fields["rootfs_kib"])
+    performance_gate = strict_performance_gate(
+        paired_speedups, REPEATS,
+        alpine_info["size_bytes"], ronin_info["size_bytes"],
+        alpine_rootfs_kib, ronin_rootfs_kib,
+    )
     result = {
         "schema": "rattle-ronin-alpine-paired-container-v2",
         "comparison_status": "package-equivalent",
@@ -215,6 +250,7 @@ def main() -> int:
             "median_speedup_alpine_over_rattle": round(alpine_median / ronin_median, 4),
             "interpretation": "value > 1 means Rattle Ronin was faster; < 1 means Rattle Ronin took longer",
         },
+        "strict_v1_performance_gate": performance_gate,
         "paired_analysis": {
             "pair_order": "alternating Alpine-first and Rattle-first; same iteration index is one pair",
             "samples": paired_samples,
