@@ -104,7 +104,7 @@ Nunca se mezclarán resultados de A y B. / Results from A and B must never be mi
 
 **Aceptación / Acceptance:** instalación limpia y recuperación demostradas en VM y hardware de prueba; sin tocar discos no seleccionados. / Clean installation and recovery demonstrated in a VM and test hardware; no unselected disk may be modified.
 
-**Estado / Status: DISEÑO EN PR #31; IMPLEMENTACIÓN PENDIENTE / DESIGN IN PR #31; IMPLEMENTATION PENDING.** Ver [C3-INSTALLER-RECOVERY.md](C3-INSTALLER-RECOVERY.md). / See [C3-INSTALLER-RECOVERY.md](C3-INSTALLER-RECOVERY.md).
+**Estado / Status: DISEÑO PR #31; INVENTARIO READ-ONLY PR #32 (7 TESTS); PREFLIGHT DRY-RUN PR #33 (13 TESTS); ESCRITURA PENDIENTE / PR #31 DESIGN; PR #32 READ-ONLY INVENTORY (7 TESTS); PR #33 DRY-RUN PREFLIGHT (13 TESTS); INSTALL WRITES PENDING.** Estos prototipos están en ramas/PR separadas apiladas sobre este diseño; no forman todavía un instalador integrado. / These prototypes live in separate PR branches stacked on this design; they do not yet constitute an integrated installer. Ver [C3-INSTALLER-RECOVERY.md](C3-INSTALLER-RECOVERY.md). / See [C3-INSTALLER-RECOVERY.md](C3-INSTALLER-RECOVERY.md).
 
 ### C4 — Actualizaciones seguras y rollback / Safe updates and rollback
 
