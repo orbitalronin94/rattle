@@ -42,6 +42,7 @@ jobs:
           grep -qx './boot/vmlinuz-virt' out/rootfs-files.txt
           grep -qx './boot/initramfs-virt' out/rootfs-files.txt
           tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/shadow | grep -q '^root:!:'
+          tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/inittab | grep -q '^ttyS0::respawn:'
           test -s out/packages.txt
           test -s out/SHA256SUMS
           (cd out && sha256sum -c SHA256SUMS)
