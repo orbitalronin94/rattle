@@ -1,0 +1,142 @@
+#!/bin/sh
+# Root-only hermetic tests for the first-boot account state machine.
+set -eu
+[ "$(id -u)" -eq 0 ] || { echo "Run this test as root (Alpine CI container)." >&2; exit 2; }
+SCRIPT="${SCRIPT:-distro/tools/rattle-firstboot-console.sh}"
+SCRIPT="$(CDPATH= cd -- "$(dirname -- "$SCRIPT")" && pwd)/$(basename -- "$SCRIPT")"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT HUP INT TERM
+MOCK="$TMP/mock-bin"
+mkdir -p "$MOCK"
+
+cat > "$MOCK/adduser" <<'MOCK'
+#!/bin/sh
+set -eu
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -D) shift ;;
+    -h|-s) shift 2 ;;
+    *) name="$1"; shift ;;
+  esac
+done
+root="$RATTLE_FIRSTBOOT_TEST_ROOT"
+printf '%s:x:1000:1000::/home/%s:/bin/ash\n' "$name" "$name" >> "$root/etc/passwd"
+printf '%s:!:20600:0:99999:7:::\n' "$name" >> "$root/etc/shadow"
+MOCK
+cat > "$MOCK/passwd" <<'MOCK'
+#!/bin/sh
+set -eu
+name="$1"
+if [ -e "$RATTLE_FIRSTBOOT_TEST_ROOT/fail-passwd-once" ]; then
+  rm -f "$RATTLE_FIRSTBOOT_TEST_ROOT/fail-passwd-once"
+  exit 1
+fi
+IFS= read -r first || exit 1
+IFS= read -r second || exit 1
+[ "$first" = "$second" ] || exit 1
+tmp="$RATTLE_FIRSTBOOT_TEST_ROOT/etc/shadow.tmp"
+awk -F: -v name="$name" -v hash='$6$test-only-hash' 'BEGIN { OFS=":" } $1 == name { $2=hash } { print }' "$RATTLE_FIRSTBOOT_TEST_ROOT/etc/shadow" > "$tmp"
+mv "$tmp" "$RATTLE_FIRSTBOOT_TEST_ROOT/etc/shadow"
+MOCK
+cat > "$MOCK/addgroup" <<'MOCK'
+#!/bin/sh
+set -eu
+root="$RATTLE_FIRSTBOOT_TEST_ROOT"
+if [ "$1" = "-S" ]; then
+  grep -q '^wheel:' "$root/etc/group" || printf '%s\n' 'wheel:x:10:' >> "$root/etc/group"
+  exit 0
+fi
+name="$1"
+group="$2"
+tmp="$root/etc/group.tmp"
+awk -F: -v group="$group" -v name="$name" '
+  BEGIN { OFS=":" }
+  $1 == group {
+    if ($4 == "") $4=name
+    else if (("," $4 ",") !~ ("," name ",")) $4=$4 "," name
+  }
+  { print }
+' "$root/etc/group" > "$tmp"
+mv "$tmp" "$root/etc/group"
+MOCK
+cat > "$MOCK/doas" <<'MOCK'
+#!/bin/sh
+set -eu
+[ "$1" = "-C" ]
+grep -qx 'permit :wheel as root' "$2"
+MOCK
+cat > "$MOCK/getty" <<'MOCK'
+#!/bin/sh
+printf '%s\n' RONIN_GETTY_EXECUTED
+MOCK
+chmod 0755 "$MOCK/"*
+
+new_root() {
+  root="$1"
+  mkdir -p "$root/etc" "$root/var/lib"
+  printf '%s\n' 'root:x:0:0:root:/root:/bin/ash' > "$root/etc/passwd"
+  printf '%s\n' 'root:!:20600:0:99999:7:::' > "$root/etc/shadow"
+  printf '%s\n' 'root:x:0:' 'wheel:x:10:root' > "$root/etc/group"
+}
+
+run_firstboot() {
+  root="$1"
+  input="$2"
+  log="$3"
+  printf '%s' "$input" | env \
+    RATTLE_FIRSTBOOT_TEST_ROOT="$root" \
+    RATTLE_FIRSTBOOT_TEST_PATH="$MOCK" \
+    RATTLE_GETTY_BIN="$MOCK/getty" \
+    "$SCRIPT" > "$log" 2>&1
+}
+
+ROOT1="$TMP/fresh"
+new_root "$ROOT1"
+run_firstboot "$ROOT1" 'Root\nronintest\ncorrect-horse\ncorrect-horse\n' "$TMP/fresh.log"
+grep -q 'Invalid username' "$TMP/fresh.log"
+grep -q 'RATTLE_FIRSTBOOT_COMPLETE' "$TMP/fresh.log"
+grep -q 'RONIN_GETTY_EXECUTED' "$TMP/fresh.log"
+! grep -q 'correct-horse' "$TMP/fresh.log"
+grep -qx 'schema=1' "$ROOT1/var/lib/rattle-ronin/firstboot-v1"
+grep -qx 'username=ronintest' "$ROOT1/var/lib/rattle-ronin/firstboot-v1"
+grep -qx 'permit :wheel as root' "$ROOT1/etc/doas.conf"
+[ "$(stat -c '%a' "$ROOT1/etc/doas.conf")" = 400 ]
+[ "$(stat -c '%a' "$ROOT1/var/lib/rattle-ronin/firstboot-v1")" = 600 ]
+grep -q '^root:!:' "$ROOT1/etc/shadow"
+grep -q '^ronintest:\$6\$test-only-hash:' "$ROOT1/etc/shadow"
+grep -q '^wheel:x:10:root,ronintest$' "$ROOT1/etc/group"
+
+# A valid marker must bypass the wizard on subsequent boots.
+run_firstboot "$ROOT1" '' "$TMP/reboot.log"
+! grep -q 'RATTLE_FIRSTBOOT_USERNAME' "$TMP/reboot.log"
+grep -q 'RONIN_GETTY_EXECUTED' "$TMP/reboot.log"
+
+# A password interruption leaves the account locked and no completion marker;
+# a second boot resumes without duplicating the account.
+ROOT2="$TMP/interrupted"
+new_root "$ROOT2"
+: > "$ROOT2/fail-passwd-once"
+if run_firstboot "$ROOT2" 'resumeuser\nunused\nunused\n' "$TMP/interrupted.log"; then
+  echo "expected simulated passwd interruption to fail" >&2
+  exit 1
+fi
+grep -q '^resumeuser:!:' "$ROOT2/etc/shadow"
+[ ! -e "$ROOT2/var/lib/rattle-ronin/firstboot-v1" ]
+run_firstboot "$ROOT2" 'resumeuser\nresume-pass\nresume-pass\n' "$TMP/resume.log"
+[ "$(grep -c '^resumeuser:' "$ROOT2/etc/passwd")" -eq 1 ]
+grep -q '^resumeuser:\$6\$test-only-hash:' "$ROOT2/etc/shadow"
+grep -q 'RATTLE_FIRSTBOOT_COMPLETE' "$TMP/resume.log"
+! grep -q 'resume-pass' "$TMP/resume.log"
+
+# A malformed marker enters safe repair; it never silently reaches getty
+# without completing the account invariants again.
+printf '%s\n' 'tampered' > "$ROOT1/var/lib/rattle-ronin/firstboot-v1"
+if run_firstboot "$ROOT1" '' "$TMP/tamper.log"; then
+  echo "expected malformed marker repair to require console input" >&2
+  exit 1
+fi
+grep -q 'RATTLE_FIRSTBOOT_MARKER_INVALID' "$TMP/tamper.log"
+! grep -q 'RONIN_GETTY_EXECUTED' "$TMP/tamper.log"
+grep -q '^root:!:' "$ROOT1/etc/shadow"
+
+echo "RATTLE_C2_FIRSTBOOT_TESTS_OK"
