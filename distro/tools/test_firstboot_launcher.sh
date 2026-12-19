@@ -19,6 +19,14 @@ runtime_payload="$(find "$TMP/runtime" -maxdepth 1 -type f -name 'rattle-firstbo
 [ "$(stat -c '%a' "$runtime_payload")" = 600 ]
 grep -q 'RATTLE_FIRSTBOOT_LAUNCHER_OK' "$runtime_payload"
 rm -f "$runtime_payload"
+mkdir -p "$TMP/unsafe-runtime"
+chmod 0777 "$TMP/unsafe-runtime"
+if RATTLE_FIRSTBOOT_RUNTIME_DIR="$TMP/unsafe-runtime" sh "$TMP/launcher" > "$TMP/unsafe-runtime.log" 2>&1; then
+  echo "launcher accepted an unsafe runtime directory" >&2
+  exit 1
+fi
+grep -q 'writable by group or others' "$TMP/unsafe-runtime.log"
+[ -z "$(find "$TMP/unsafe-runtime" -maxdepth 1 -type f -print -quit)" ]
 printf '%s\n' 'IFS= read -r username; printf "TTY_INPUT=%s\\n" "$username"' > "$TMP/interactive.sh"
 sh "$REPO_ROOT/distro/tools/build_firstboot_launcher.sh" "$TMP/interactive.sh" "$TMP/interactive-launcher"
 interactive_offset="$(sed -n 's/^PAYLOAD_OFFSET=//p' "$TMP/interactive-launcher" | head -n 1)"
