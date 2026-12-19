@@ -72,9 +72,11 @@ This comparison is independent from the distribution scorecard. It measures the 
 
 **Gate:** paired A/B with identical workloads, commits, host, toolchain, and configuration; at least 10 pairs; cold and warm caches kept separate; JSON/logs per run. No improvement claim is allowed if tests or guarantees are skipped.
 
-El runner pareado está implementado en `rattle/tools/benchmark_pair.py` y se ha añadido a la CI junto con tests unitarios. Calcula speedup y razón de memoria por pareja, además de victorias/empates/derrotas, sin contar parejas incompletas como éxitos. La CI de esta revisión aún debe quedar confirmada antes de fusionar; después se ejecutará una ronda real de al menos 10 pares con commits fijados. Hasta entonces no existe una cifra válida de ventaja frente a upstream.
+El runner pareado está integrado en `main` mediante PR #18. Su CI de sintaxis y tests unitarios pasó (run 50464359396). Calcula speedup y razón de memoria por pareja, además de victorias/empates/derrotas, sin contar parejas incompletas como éxitos. Sigue pendiente ejecutar una ronda real de al menos 10 pares con commits fijados; no existe todavía una cifra válida de ventaja frente a upstream.
 
-The paired runner is implemented in `rattle/tools/benchmark_pair.py` and added to CI with unit tests. It computes per-pair speedup and memory ratio, plus wins/ties/losses, without counting incomplete pairs as successes. CI for this revision still needs confirmation before merge; after that, a real round of at least 10 pairs will run with pinned commits. Until then, there is no valid measured performance claim against upstream.
+The paired runner is integrated into `main` through PR #18. Its syntax and unit-test CI passed (run 50464359396). It computes per-pair speedup and memory ratio, plus wins/ties/losses, without counting incomplete pairs as successes. A real round of at least 10 pairs with pinned commits remains pending; there is still no valid measured performance claim against upstream.
+
+**Checkpoint ejecutado / Executed checkpoint (2026-12-19):** se ha generado un rootfs Alpine 3.25 x86-64 con OpenRC, musl, BusyBox, kernel `linux-virt` e initramfs. CI verificó el contenido y publicó un artefacto comprimido. El artefacto inicial reveló que el checksum usaba rutas absolutas y que el usuario root de Alpine tenía hash vacío; ambos problemas se han corregido en la rama del checkpoint y ahora se exige root bloqueado y checksums relocatables. Esto sigue siendo un rootfs de laboratorio, no una imagen arrancable UEFI. / An Alpine 3.25 x86-64 rootfs with OpenRC, musl, BusyBox, `linux-virt`, and initramfs has been generated. CI inspected and uploaded the compressed artifact. Inspection exposed absolute checksum paths and an empty Alpine root password hash; the checkpoint branch now fixes both and requires a locked root account plus relocatable checksums. This remains a laboratory rootfs, not a UEFI-bootable image.
 
 ## 1. Checkpoints
 
@@ -300,13 +302,13 @@ La 1.0 no requiere ganar en absolutamente cada métrica. Sí exige demostrar ven
 | Arquitectura Alpine + musl + Linux upstream | decidido |
 | PR de definición de distro | consolidado en main |
 | C0 baseline de Alpine | parcial: container-level (10 muestras) y smoke UEFI/QEMU (release, eth0 y poweroff) pasan; falta baseline del sistema con OpenRC y perfiles adicionales |
-| C1 D0 imagen arrancable | pendiente |
+| C1 D0 imagen arrancable | rootfs bootstrap Alpine 3.25 creado y CI validada; aún no es imagen arrancable ni supera gate UEFI |
 | C2 sistema utilizable | pendiente |
 | C3 instalador y recovery | pendiente |
 | C4 updates y rollback | pendiente |
 | C5 seguridad/cadena de suministro | pendiente |
 | C6 integración Rattle/AnTT | pendiente |
-| C7 herramienta RONIN | pendiente |
+| C7 herramienta RONIN | runtime Rust integrado; APK bootstrap build/test/artefacto verificados en PR #19; pendiente instalación en rootfs e integración funcional |
 | C8 torneo de rendimiento | pendiente |
 | C9 hardware real | pendiente |
 | C10 beta | pendiente |
