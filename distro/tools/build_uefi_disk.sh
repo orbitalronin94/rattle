@@ -17,7 +17,7 @@ DISK_SIZE=1G
 [ -f "$ROOTFS_DIR/boot/vmlinuz-virt" ] || { echo "Missing kernel" >&2; exit 2; }
 [ -f "$ROOTFS_DIR/boot/initramfs-virt" ] || { echo "Missing initramfs" >&2; exit 2; }
 grep -q '^root:!:' "$ROOTFS_DIR/etc/shadow" || { echo "Root account is not locked" >&2; exit 2; }
-for tool in grub-mkstandalone mkfs.fat mmd mcopy mkfs.ext4 sgdisk dd truncate sha256sum; do
+for tool in grub-mkstandalone mkfs.fat mmd mcopy mkfs.ext4 sfdisk dd truncate sha256sum; do
   command -v "$tool" >/dev/null 2>&1 || { echo "Missing required tool: $tool" >&2; exit 2; }
 done
 
@@ -60,14 +60,18 @@ mkfs.ext4 -F -q -U "$ROOT_UUID" -L RONIN_ROOT -d "$ROOTFS_DIR" "$ROOT_IMG"
 # Compose a sparse GPT disk. ESP: sectors 2048..133119; root: 133120 onward.
 rm -f "$DISK_IMG"
 truncate -s "$DISK_SIZE" "$DISK_IMG"
-sgdisk --clear \
-  --new=1:$ESP_START:133119 --typecode=1:EF00 --change-name=1:RONIN_EFI \
-  --new=2:$ROOT_START:1771519 --typecode=2:8300 --change-name=2:RONIN_ROOT \
-  "$DISK_IMG"
+cat > "$WORK_DIR/partition-table.sfdisk" <<EOF
+label: gpt
+label-id: 01234567-89ab-cdef-0123-456789abcdef
+unit: sectors
+start=$ESP_START, size=131072, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B, name="RONIN_EFI"
+start=$ROOT_START, size=1638400, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name="RONIN_ROOT"
+EOF
+sfdisk "$DISK_IMG" < "$WORK_DIR/partition-table.sfdisk"
 dd if="$ESP_IMG" of="$DISK_IMG" bs=512 seek="$ESP_START" conv=notrunc status=none
 dd if="$ROOT_IMG" of="$DISK_IMG" bs=512 seek="$ROOT_START" conv=notrunc status=none
-sgdisk --verify "$DISK_IMG"
-sgdisk --print "$DISK_IMG" > "$OUT_DIR/partition-table.txt"
+sfdisk --verify "$DISK_IMG"
+sfdisk --dump "$DISK_IMG" > "$OUT_DIR/partition-table.txt"
 
 printf '%s\n' \
   "schema=rattle-ronin-uefi-disk-v1" \
