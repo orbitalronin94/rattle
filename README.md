@@ -26,7 +26,9 @@ No es solamente un compilador, un kernel experimental ni un conjunto de scripts.
 
 ---
 
-## ¿Qué estamos construyendo?
+## ¿Qué estamos construyendo? / What are we building?
+
+**EN.** Rattle Ronin is a Linux distribution project. It is not merely a compiler, experimental kernel, or collection of scripts. The goal is a lightweight, secure, reproducible operating system assembled from a known upstream base and improved through measured, reversible changes.
 
 Rattle Ronin busca ser una distribución Linux pequeña, rápida, segura, reproducible y agradable de mantener. Partimos de una base conocida —**Alpine Linux + musl + kernel Linux upstream**— y mejoramos el sistema por capas, conservando compatibilidad y midiendo cada decisión frente a una instalación Alpine equivalente.
 
@@ -128,7 +130,9 @@ flowchart TB
 
 **EN.** “Derived from ronin-lang” does not mean the whole repository is ronin-lang or that every component shares one license. Provenance is documented per component. The RONIN 1.1 documentary specification must not be copied or relicensed as if it were MIT or Apache-2.0 code.
 
-### El papel de Rattle, AnTT y RONIN
+### El papel de Rattle, AnTT y RONIN / The role of Rattle, AnTT, and RONIN
+
+**EN.** This repository contains research technologies that may contribute to the distribution, but they have distinct roles. Rattle is the compiler/toolchain, AnTT is its proof assistant/type-theory ecosystem, and RONIN Core is an optional finite-system modelling and analysis tool. None of them replaces the Linux kernel, init system, package manager, or scheduler. Integration is incremental and depends on component-level evidence.
 
 Este repositorio también contiene tecnologías de investigación que pueden aportar valor al sistema:
 
@@ -145,7 +149,9 @@ Estas piezas no deben confundirse con una distribución ya terminada. La integra
 
 Más información técnica: [Rattle](rattle/README.md) · [AnTT](antt/README.md) · [Modelo x86](x86-model/README.md) · [RONIN Core](ronin-core/README.md).
 
-## ◎ Filosofía de ingeniería: medir contra Alpine
+## ◎ Filosofía de ingeniería: medir contra Alpine / Engineering philosophy: measure against Alpine
+
+**EN.** Alpine is the primary reference. Each relevant change is evaluated through an A/B test under equivalent conditions. We report the metric that improved, the conditions, and any regressions; no single composite score hides trade-offs.
 
 Alpine es nuestra referencia principal. Cada cambio relevante se evaluará con un A/B bajo condiciones equivalentes.
 
@@ -164,7 +170,9 @@ Alpine es nuestra referencia principal. Cada cambio relevante se evaluará con u
 | Compatibilidad | Matriz de hardware, periféricos y aplicaciones |
 | Mantenimiento | Tiempo de rebuild, actualización y resolución de incidencias |
 
-### Reglas de benchmark
+### Reglas de benchmark / Benchmark rules
+
+**EN.** Benchmark rules: same machine, architecture, workload, configuration, and reference version; at least ten alternating A/B repetitions; publish median, p95, spread, and individual results; retain logs, commands, commits, manifests, and raw JSON; repeat on more than one hardware profile before generalizing; reject changes that harm security, essential compatibility, or recovery. A difference within measurement noise is a tie, not a win.
 
 1. Misma máquina, arquitectura, carga, configuración y versión de referencia.
 2. Diez o más repeticiones por variante; orden A/B alternado.
@@ -199,14 +207,16 @@ No elegimos ahora entre ambas. Antes de anunciar soporte habrá que probar ABI/a
 
 We are not choosing between them now. Before claiming support, we must test ABI/architecture (including ARM64), storage, networking, terminal use, memory footprint, background lifecycle, and real accelerator access. Rootfs size figures will be published only from a measured artifact with the compression method stated.
 
-## ⛳ Roadmap
+## ⛳ Roadmap / Roadmap
+
+**EN.** Development is organized into checkpoints with explicit acceptance criteria. A phase is not complete merely because documentation or unexecuted code exists. The detailed empirical roadmap and release gates are maintained in [`distro/ROADMAP.md`](distro/ROADMAP.md).
 
 El desarrollo está organizado en checkpoints con criterios de aceptación. No se marcará una fase como completada solo porque exista documentación o código sin ejecutar.
 
 | Checkpoint | Entrega | Estado |
 |---|---|---|
 | **C0** | Baseline reproducible de Alpine | En preparación |
-| **C1** | D0: primera imagen UEFI que arranca en QEMU | Pendiente |
+| **C1** | D0: imagen GPT/UEFI de laboratorio; guest boot probado, fiabilidad y apagado en validación | En validación |
 | **C2** | Sistema mínimo utilizable: usuarios, red, persistencia y servicios | Pendiente |
 | **C3** | Instalador y modo de recuperación | Pendiente |
 | **C4** | Actualizaciones autenticadas y rollback probado | Pendiente |
@@ -250,7 +260,9 @@ En preparación / In progress:
 
 **La primera entrega técnica será D0:** una imagen de laboratorio reproducible que arranque con UEFI en QEMU, llegue a login, tenga conectividad básica y se apague limpiamente. Después vendrán instalación, persistencia, actualizaciones y recuperación.
 
-## 🧰 Desarrollo
+## 🧰 Desarrollo / Development
+
+**EN.** Current work focuses on architecture, automation, tests, and incremental image construction. There is no installer for physical machines yet. Contributors can build and inspect the existing Rattle, AnTT, x86 model, and RONIN Core components using the linked component guides. Distribution build dependencies, reproducible commands, artifacts, and QEMU procedures will be documented as those workflows stabilize.
 
 En esta etapa, el trabajo se centra en arquitectura, automatización, pruebas y construcción incremental de la imagen. No hay todavía un comando de instalación de Rattle Ronin para equipos reales.
 
@@ -263,7 +275,9 @@ Para explorar las tecnologías que ya existen en el repositorio:
 
 Cuando se incorpore el builder de la distro, esta sección documentará dependencias exactas, comandos reproducibles, artefactos y cómo ejecutar las pruebas en QEMU.
 
-## 🔐 Seguridad y alcance de las garantías
+## 🔐 Seguridad y alcance de las garantías / Security and scope of guarantees
+
+**EN.** Rattle Ronin is early-stage software and must not be used as a production system or to run untrusted workloads. The presence of Rattle or AnTT does not automatically verify the kernel, bootloader, Alpine, packages, or complete image. Every claim is limited to the exact component, version, configuration, and assumptions covered by its tests.
 
 Rattle Ronin está en desarrollo temprano. **No debe utilizarse como sistema de producción ni para ejecutar cargas no confiables.**
 
@@ -279,7 +293,9 @@ La política del proyecto es:
 
 Consulta también el [modelo de amenazas de Rattle](rattle/docs/THREAT_MODEL.md) y el [trusted base de AnTT](antt/README.md#trusted-base).
 
-## 🤝 Desarrollo y colaboración
+## 🤝 Desarrollo y colaboración / Contributing
+
+**EN.** Useful contributions include architecture and threat-model reviews; reproducible build and benchmark scripts; boot, networking, storage, and recovery tests; dependency and supply-chain audits; controlled comparisons against Alpine; and minimal reproductions of failures. Every proposed optimization should state its target metric, invariants, and verification method, and experimental changes must be reversible.
 
 Las contribuciones útiles en esta etapa incluyen:
 - revisión de arquitectura y threat model;
