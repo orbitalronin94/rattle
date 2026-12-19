@@ -15,6 +15,7 @@ from typing import Any
 GIB = 1024 ** 3
 MIB = 1024 ** 2
 ESP_SIZE_BYTES = 512 * MIB
+GPT_BACKUP_RESERVE_BYTES = 34 * 512
 DEFAULT_MINIMUM_SIZE_BYTES = 4 * GIB
 
 
@@ -64,8 +65,8 @@ def build_install_plan(
     size_bytes = target.get("size_bytes")
     if not isinstance(size_bytes, int) or isinstance(size_bytes, bool) or size_bytes <= 0:
         raise PreflightError("Target disk size is missing or invalid.")
-    if minimum_size_bytes < ESP_SIZE_BYTES + MIB:
-        raise PreflightError("Configured minimum is too small for the proposed EFI/root layout.")
+    if minimum_size_bytes < ESP_SIZE_BYTES + 2 * MIB + GPT_BACKUP_RESERVE_BYTES:
+        raise PreflightError("Configured minimum is too small for the proposed aligned EFI/root GPT layout.")
     if size_bytes < minimum_size_bytes:
         raise PreflightError(
             f"Target is too small: {size_bytes} bytes available; {minimum_size_bytes} required."
@@ -85,7 +86,14 @@ def build_install_plan(
     }
     token_payload = json.dumps(identity, sort_keys=True, separators=(",", ":")).encode("utf-8")
     confirmation_token = hashlib.sha256(token_payload).hexdigest()[:12].upper()
-    root_size_bytes = size_bytes - ESP_SIZE_BYTES
+    esp_start_bytes = MIB
+    root_start_bytes = esp_start_bytes + ESP_SIZE_BYTES
+    # Leave room for the backup GPT header and 128-entry partition array,
+    # then align the final partition end down to a 1 MiB boundary.
+    root_end_bytes = ((size_bytes - GPT_BACKUP_RESERVE_BYTES) // MIB) * MIB
+    root_size_bytes = root_end_bytes - root_start_bytes
+    if root_size_bytes <= 0:
+        raise PreflightError("Target has no usable space after GPT metadata and alignment reserves.")
 
     return {
         "schema": "rattle-ronin-install-preflight-v1",
@@ -100,14 +108,18 @@ def build_install_plan(
         "proposed_partitions": [
             {
                 "number": 1,
+                "start_offset_bytes": esp_start_bytes,
                 "size_bytes": ESP_SIZE_BYTES,
+                "end_offset_exclusive_bytes": root_start_bytes,
                 "type": "EFI System Partition",
                 "filesystem": "FAT32",
                 "mountpoint": "/boot/efi",
             },
             {
                 "number": 2,
+                "start_offset_bytes": root_start_bytes,
                 "size_bytes": root_size_bytes,
+                "end_offset_exclusive_bytes": root_end_bytes,
                 "type": "Linux filesystem",
                 "filesystem": "ext4",
                 "mountpoint": "/",
