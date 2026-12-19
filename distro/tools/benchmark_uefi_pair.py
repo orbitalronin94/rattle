@@ -133,7 +133,7 @@ def main() -> int:
         })
     gate = strict_boot_gate(samples)
     result = {
-        "schema": "rattle-ronin-alpine-c2-paired-uefi-v1",
+        "schema": "rattle-ronin-alpine-c2-paired-uefi-v2",
         "scope": "first-boot-to-authenticated-user-and-clean-acpi-shutdown",
         "comparison": "same Alpine 3.25 package set, same RONIN Core APK, same C2 source, same kernel/initramfs, same GPT geometry, same QEMU/OVMF host",
         "host_runner": os.environ.get("RUNNER_NAME", "unknown"),
