@@ -27,3 +27,10 @@ jobs:
         run: cargo test --manifest-path ronin-core/rust/Cargo.toml
       - name: Build release binary
         run: cargo build --release --manifest-path ronin-core/rust/Cargo.toml
+      - name: Install musl target and linker
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes musl-tools
+          rustup target add x86_64-unknown-linux-musl
+      - name: Build Alpine-compatible musl binary
+        run: cargo build --release --target x86_64-unknown-linux-musl --manifest-path ronin-core/rust/Cargo.toml
