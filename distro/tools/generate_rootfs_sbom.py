@@ -9,6 +9,7 @@ import tarfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 
 class SbomError(ValueError):
@@ -99,7 +100,7 @@ def create_spdx_document(
     for index, package in enumerate(packages, start=1):
         name, version, arch = package["P"], package["V"], package["A"]
         package_id = f"SPDXRef-Package-{index}"
-        purl = f"pkg:apk/alpine/{name}@{version}?arch={arch}"
+        purl = f"pkg:apk/alpine/{quote(name, safe='-._')}@{quote(version, safe='-._')}?arch={quote(arch, safe='-._')}"
         record: dict[str, Any] = {
             "name": name,
             "SPDXID": package_id,
