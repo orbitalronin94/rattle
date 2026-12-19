@@ -8,6 +8,7 @@ ALPINE_BRANCH="${ALPINE_BRANCH:-v3.25}"
 ROOTFS_DIR="${ROOTFS_DIR:-$PWD/out/rootfs}"
 OUT_DIR="${OUT_DIR:-$PWD/out}"
 ARCH="${APK_ARCH:-x86_64}"
+RONIN_CORE_SMOKE="${RONIN_CORE_SMOKE:-0}"
 REPOSITORIES_FILE="${REPOSITORIES_FILE:-/etc/apk/repositories}"
 REPO_ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)"
 
@@ -22,6 +23,10 @@ esac
 case "$(cat /etc/alpine-release)" in
   3.25*) ;;
   *) echo "Expected Alpine 3.25, got $(cat /etc/alpine-release)" >&2; exit 2 ;;
+esac
+case "$RONIN_CORE_SMOKE" in
+  0|1) ;;
+  *) echo "RONIN_CORE_SMOKE must be 0 or 1" >&2; exit 2 ;;
 esac
 [ -f "$REPOSITORIES_FILE" ] || { echo "Missing repositories file: $REPOSITORIES_FILE" >&2; exit 2; }
 for tool in abuild abuild-keygen cargo rustc; do
@@ -59,6 +64,10 @@ install -m 0644 "$PUBKEY" "$ROOTFS_DIR/etc/apk/keys/$(basename "$PUBKEY")"
 )
 APK_FILE="$(find "$REPO_ROOT" "$HOME" -type f -name 'ronin-core-*.apk' -print -quit 2>/dev/null || true)"
 [ -n "$APK_FILE" ] && [ -f "$APK_FILE" ] || { echo "RONIN Core APK was not produced" >&2; exit 2; }
+# Preserve the exact CI-signed package and its original key filename for the
+# package-equivalent Alpine reference rootfs.
+install -m 0644 "$APK_FILE" "$OUT_DIR/ronin-core.apk"
+install -m 0644 "$PUBKEY" "$OUT_DIR/$(basename "$PUBKEY")"
 apk --root "$ROOTFS_DIR" --repositories-file "$OUT_DIR/repositories" \
   --keys-dir "$ROOTFS_DIR/etc/apk/keys" add "$APK_FILE"
 # Remove Alpine's disabled sample policy and any drop-ins. C2 creates the
@@ -103,9 +112,10 @@ grep -q '^wheel:' "$ROOTFS_DIR/etc/group"
 test ! -e "$ROOTFS_DIR/etc/doas.conf"
 test ! -e "$ROOTFS_DIR/etc/doas.d"
 
-# Run the RONIN Core CLI from the booted guest, not only in the build chroot.
-mkdir -p "$ROOTFS_DIR/etc/local.d"
-cat > "$ROOTFS_DIR/etc/local.d/ronin-core-smoke.start" <<'EOF'
+if [ "$RONIN_CORE_SMOKE" = "1" ]; then
+  # Run the RONIN Core CLI from the booted guest, not only in the build chroot.
+  mkdir -p "$ROOTFS_DIR/etc/local.d"
+  cat > "$ROOTFS_DIR/etc/local.d/ronin-core-smoke.start" <<'EOF'
 #!/bin/sh
 exec >/dev/ttyS0 2>&1
 echo "RONIN_ACPI_MODULE_DIAGNOSTICS"
@@ -159,12 +169,18 @@ case "$VERSION" in
 esac
 printf '%s\n' "$VERSION" "RONIN_CORE_SMOKE_OK"
 EOF
-chmod 0755 "$ROOTFS_DIR/etc/local.d/ronin-core-smoke.start"
-[ -x "$ROOTFS_DIR/etc/init.d/local" ] || {
-  echo "OpenRC local service is missing; cannot run guest-side smoke" >&2
-  exit 2
-}
-ln -sf /etc/init.d/local "$ROOTFS_DIR/etc/runlevels/default/local"
+  chmod 0755 "$ROOTFS_DIR/etc/local.d/ronin-core-smoke.start"
+  [ -x "$ROOTFS_DIR/etc/init.d/local" ] || {
+    echo "OpenRC local service is missing; cannot run guest-side smoke" >&2
+    exit 2
+  }
+  ln -sf /etc/init.d/local "$ROOTFS_DIR/etc/runlevels/default/local"
+
+else
+  # Guest-side diagnostic smoke is CI-only: keep evtest/tail off normal boots.
+  rm -f "$ROOTFS_DIR/etc/local.d/ronin-core-smoke.start"
+  rm -f "$ROOTFS_DIR/etc/runlevels/default/local"
+fi
 printf '%s\n' 'rattle-ronin' > "$ROOTFS_DIR/etc/hostname"
 cat > "$ROOTFS_DIR/etc/os-release" <<'EOF'
 NAME="Rattle Ronin"
@@ -233,13 +249,14 @@ printf '%s\n' "schema=rattle-ronin-rootfs-manifest-v2" \
   "privilege_tool=doas" "admin_group=wheel" "doas_requires_password=yes" \
   "root_account=locked" \
   "ronin_core_version=$(cat "$OUT_DIR/ronin-core-version.txt")" \
+  "ronin_core_smoke=$RONIN_CORE_SMOKE" \
   "package_count=$(wc -l < "$OUT_DIR/packages.txt" | tr -d ' ')" \
   > "$OUT_DIR/rootfs-manifest.txt"
 
 # Stable archive metadata. Package payload bytes remain those signed by Alpine.
 tar --sort=name --format=posix --numeric-owner --owner=0 --group=0 \
   --mtime='UTC 2026-01-01' -C "$ROOTFS_DIR" -cf - . | gzip -n > "$OUT_DIR/rattle-ronin-rootfs.tar.gz"
-( cd "$OUT_DIR" && sha256sum rattle-ronin-rootfs.tar.gz packages.txt rootfs-manifest.txt ronin-core-version.txt > SHA256SUMS )
+( cd "$OUT_DIR" && sha256sum -- rattle-ronin-rootfs.tar.gz packages.txt rootfs-manifest.txt ronin-core-version.txt ronin-core.apk "$(basename "$PUBKEY")" > SHA256SUMS )
 
 echo "Rootfs created: $OUT_DIR/rattle-ronin-rootfs.tar.gz"
 cat "$OUT_DIR/rootfs-manifest.txt"
