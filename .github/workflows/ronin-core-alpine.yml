@@ -32,3 +32,12 @@ jobs:
       - name: Build release binary on musl
         run: cargo build --locked --release --manifest-path ronin-core/rust/Cargo.toml
         shell: sh
+      - name: Smoke test RONIN CLI inside Alpine
+        run: |
+          ./ronin-core/rust/target/release/ronin-core --version
+          ./ronin-core/rust/target/release/ronin-core list ronin-core/examples/maquinas.ronin
+          ./ronin-core/rust/target/release/ronin-core check ronin-core/examples/maquinas.ronin
+          ./ronin-core/rust/target/release/ronin-core run ronin-core/examples/maquinas.ronin
+          ./ronin-core/rust/target/release/ronin-core compile ronin-core/examples/maquinas.ronin > /tmp/ronin-ir.json
+          grep -q '"format":"ronin-ir"' /tmp/ronin-ir.json
+        shell: sh
