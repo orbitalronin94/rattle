@@ -34,6 +34,13 @@ La ambición es alta: construir una distro que pueda superar a Alpine en rendimi
 
 > **Principio rector:** no optimizamos una gráfica; optimizamos un sistema completo que tiene que arrancar, actualizarse, recuperarse y seguir siendo fiable.
 
+
+## ✦ Origen / Origin
+
+**ES.** Rattle Ronin nace al detectar el potencial de Rattle, publicado por Anthropic. Su README lo presenta como una *research preview*, indica que no está mantenido y que no acepta contribuciones. Al no existir una vía práctica para contribuir upstream y necesitar un ritmo de evolución distinto, estudié su arquitectura y empecé a desarrollar desde un fork una distribución Linux que integrase esas ideas con soluciones que ya había construido en **ronin-lang**. Conservamos la atribución, licencias y avisos del proyecto original; distinguimos el trabajo heredado de nuestras modificaciones y desarrollos propios.
+
+**EN.** Rattle Ronin began after identifying the potential of Anthropic's Rattle. Its README describes it as a *research preview*, says it is not maintained, and states that it is not accepting contributions. With no practical upstream contribution path and a need for a different development pace, I studied its architecture and started building from a fork toward a Linux distribution that combines those ideas with solutions I had already developed in **ronin-lang**. We preserve the original project's attribution, licenses, and notices, and distinguish inherited work from our own changes and development.
+
 ## ✦ Objetivos de diseño
 
 | Objetivo | Qué significa en la práctica |
@@ -125,6 +132,13 @@ Alpine es nuestra referencia principal. Cada cambio relevante se evaluará con u
 
 No compararemos una instalación mínima con otra cargada de servicios, ni confundiremos el arranque de un contenedor con el arranque real de una máquina. Cada métrica tendrá su protocolo.
 
+
+## ◎ Dos líneas de medición / Two benchmark tracks
+
+**ES.** Mantenemos dos comparaciones independientes: (A) **Rattle upstream vs Rattle Ronin**, para medir compilación, memoria, pruebas, obligaciones de verificación, compatibilidad e integración de ronin-lang; y (B) **Rattle Ronin vs Alpine**, para medir la distribución Linux completa. No mezclaremos los resultados. La baseline upstream inicial está fijada en el commit `3237c1496bb7566637d2bacf51c67d8c984d4e56`; el protocolo bilingüe está en [UPSTREAM-RATTLE-COMPARISON.md](docs/UPSTREAM-RATTLE-COMPARISON.md).
+
+**EN.** We maintain two independent comparisons: (A) **upstream Rattle vs Rattle Ronin**, measuring compilation, memory, tests, verification obligations, compatibility, and ronin-lang integration; and (B) **Rattle Ronin vs Alpine**, measuring the complete Linux distribution. Results will never be mixed. The initial upstream baseline is pinned to commit `3237c1496bb7566637d2bacf51c67d8c984d4e56`; the bilingual protocol is documented in [UPSTREAM-RATTLE-COMPARISON.md](docs/UPSTREAM-RATTLE-COMPARISON.md).
+
 ## ⛳ Roadmap
 
 El desarrollo está organizado en checkpoints con criterios de aceptación. No se marcará una fase como completada solo porque exista documentación o código sin ejecutar.
@@ -148,7 +162,7 @@ El roadmap detallado, las pruebas y las puertas de salida están en [Roadmap emp
 
 ## ◉ Estado del proyecto
 
-**Fase actual: arquitectura y preparación de la baseline.**
+**Fase actual: baseline upstream de Alpine validada parcialmente; construcción de D0 pendiente.**
 
 Ya está decidido:
 - Alpine + musl como base de userland.
@@ -159,7 +173,7 @@ Ya está decidido:
 
 En preparación:
 - Baseline container-level de Alpine 3.25.1 obtenida: mediana 94,809 ms en 10 muestras; p95 3.398,536 ms por un primer arranque frío. Es una medición de contenedor mínimo, no de arranque del sistema.
-- El primer smoke UEFI/OVMF ya alcanza GRUB, kernel Alpine 3.25 y login root en QEMU; el probe de comandos serie falló y estamos corrigiéndolo para validar red y apagado.
+- Smoke UEFI/OVMF completado en run [50461400398](https://github.com/orbitalronin94/rattle/actions/runs/50461400398): la ISO oficial Alpine 3.25.1 arranca con OVMF/QEMU, valida release, interfaz virtio eth0 y apagado del guest. Es una baseline upstream, no una imagen Ronin.
 - Workflows de GitHub Actions para conservar resultados y logs.
 - Roadmap de C0 a 1.0 con criterios de aceptación.
 
@@ -228,3 +242,10 @@ Este repositorio deriva de [Anthropic Rattle](https://github.com/anthropics/ratt
 <sub>Un sistema no es mejor porque lo digamos. Es mejor cuando cualquiera puede reproducir la prueba.</sub>
 
 </div>
+
+
+## 🌐 Política documental / Documentation policy
+
+**ES.** Toda documentación nueva o modificada debe estar disponible en castellano e inglés. La migración de documentos históricos se realizará progresivamente; no se considerará terminada mientras queden guías activas monolingües.
+
+**EN.** All new or modified documentation must be available in both Spanish and English. Historical documents will be migrated progressively; the documentation migration is not complete while active guides remain monolingual.
