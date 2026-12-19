@@ -181,6 +181,7 @@ sync
 exec /sbin/poweroff
 EOF
 chmod 0755 "$ROOTFS_DIR/etc/acpi/PWRF/00000080"
+sh -n "$ROOTFS_DIR/etc/acpi/PWRF/00000080"
 grep -q 'RONIN_ACPI_POWER_EVENT' "$ROOTFS_DIR/etc/acpi/PWRF/00000080"
 grep -q '/sbin/poweroff' "$ROOTFS_DIR/etc/acpi/PWRF/00000080"
 
