@@ -1,230 +1,63 @@
-<div align="center">
-
 # RATTLE RONIN
 
 ### Una distribución Linux ligera, verificable y diseñada para medirse.
 
-**Build on Alpine. Engineer with evidence. Improve without breaking trust.**
+**English:** [README.en.md](README.en.md) · **Arquitectura:** [ES](distro/README.md) / [EN](distro/README.en.md) · **Roadmap:** [ES](distro/ROADMAP.md) / [EN](distro/ROADMAP.en.md)
 
-<p>
-  <a href="https://github.com/orbitalronin94/rattle/actions"><img src="https://img.shields.io/badge/CI-GitHub_Actions-2088FF?logo=githubactions&logoColor=white" alt="CI"></a>
-  <img src="https://img.shields.io/badge/architecture-x86__64-informational" alt="Architecture">
-  <img src="https://img.shields.io/badge/base-Alpine%20Linux-0D597F?logo=alpinelinux&logoColor=white" alt="Alpine Linux">
-  <img src="https://img.shields.io/badge/libc-musl-6A9A3A" alt="musl">
-  <img src="https://img.shields.io/badge/init-OpenRC-555555" alt="OpenRC">
-  <img src="https://img.shields.io/badge/package%20manager-apk-555555" alt="apk">
-  <img src="https://img.shields.io/badge/status-early%20development-orange" alt="Early development">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="Apache 2.0"></a>
-</p>
+## Origen del proyecto / Project origin
 
-**Rattle Ronin es el proyecto de una distribución Linux.**  
-No es solamente un compilador, un kernel experimental ni un conjunto de scripts.
+Rattle Ronin nace de reconocer el potencial de **Rattle, de Anthropic**. Al comprobar que no existía una vía práctica para contribuir al proyecto original y considerar demasiado lento su ritmo de evolución, estudié su arquitectura y empecé a trabajar en una dirección propia: llevar esas ideas al contexto de una **distribución Linux completa**, integrándolas con las soluciones y la línea de investigación que ya había desarrollado en **ronin-lang**.
 
-[Arquitectura](#-arquitectura) · [Roadmap](#-roadmap) · [Medición](#-filosofía-de-ingeniería) · [Estado real](#-estado-del-proyecto) · [Contribuir](#-desarrollo)
+No se trata de presentar el trabajo upstream como propio ni de limitarse a cambiarle el nombre a Rattle. Se trata de construir un sistema operativo alrededor de una combinación de tecnologías: la base Linux y Alpine, las ideas y herramientas de Rattle/AnTT allí donde aporten garantías reales, y las soluciones propias de Ronin. El resultado debe ganarse su identidad mediante código, pruebas y resultados reproducibles.
 
-</div>
+Rattle Ronin es independiente y conserva la procedencia, avisos y licencias de los componentes de los que deriva. Consulta LICENSE y NOTICE.
 
----
+## Project origin (English)
 
-## ¿Qué estamos construyendo?
+Rattle Ronin began when I recognized the potential of **Rattle, created by Anthropic**. After finding no practical path to contribute to the original project and judging its development pace too slow for the direction I wanted to pursue, I studied its architecture and started building an independent path: bringing those ideas into a **complete Linux distribution**, combined with the solutions and research I had already developed in **ronin-lang**.
 
-Rattle Ronin busca ser una distribución Linux pequeña, rápida, segura, reproducible y agradable de mantener. Partimos de una base conocida —**Alpine Linux + musl + kernel Linux upstream**— y mejoramos el sistema por capas, conservando compatibilidad y midiendo cada decisión frente a una instalación Alpine equivalente.
+This is not an attempt to claim upstream work as our own, nor merely to rename Rattle. The goal is to build an operating system around a combination of technologies: the Linux and Alpine foundation, Rattle/AnTT ideas and tools wherever they provide demonstrable guarantees, and Ronin's own solutions. The project must earn its identity through code, tests, and reproducible results.
 
-La ambición es alta: construir una distro que pueda superar a Alpine en rendimiento, consumo de recursos, tamaño, tiempos de arranque, seguridad operativa, reproducibilidad y mantenimiento. Pero no publicaremos una victoria global por intuición: cada ventaja tendrá que estar respaldada por pruebas repetibles, datos brutos y condiciones públicas.
+Rattle Ronin is independent and preserves the provenance, notices, and licenses of the components it derives from. See LICENSE and NOTICE.
 
-> **Principio rector:** no optimizamos una gráfica; optimizamos un sistema completo que tiene que arrancar, actualizarse, recuperarse y seguir siendo fiable.
+## Política documental bilingüe / Bilingual documentation policy
 
-## ✦ Objetivos de diseño
+Toda la documentación mantenida por el proyecto debe estar disponible en castellano e inglés. Los documentos principales se publican en ambos idiomas; las nuevas guías, decisiones de arquitectura, procedimientos, pruebas y notas de versión deben seguir la misma regla. Si una versión cambia, su equivalente debe actualizarse en el mismo cambio o quedar explícitamente marcado como pendiente.
 
-| Objetivo | Qué significa en la práctica |
-|---|---|
-| **Ligereza** | Menor huella de memoria, almacenamiento y procesos sin eliminar funciones equivalentes. |
-| **Rendimiento** | Menor latencia y mayor throughput en cargas de trabajo reales, no solo microbenchmarks. |
-| **Seguridad** | Superficie reducida, paquetes trazables, actualizaciones autenticadas y recuperación probada. |
-| **Reproducibilidad** | Builds identificables, manifiestos, hashes, SBOM y resultados que otros puedan repetir. |
-| **Fiabilidad** | Arranque consistente, servicios previsibles, actualizaciones seguras y rollback. |
-| **Mantenibilidad** | Una base upstream sensata, automatización y cambios pequeños que se puedan auditar. |
-| **Verificación** | Integrar Rattle y AnTT donde sus garantías estén implementadas y probadas de verdad. |
+All project-maintained documentation must be available in Spanish and English. Core documents are published in both languages; new guides, architecture decisions, procedures, tests, and release notes must follow the same rule. When one language version changes, its counterpart must be updated in the same change or explicitly marked as pending.
 
-## ◈ Arquitectura
+## Qué estamos construyendo / What we are building
 
-La primera plataforma objetivo está decidida:
+Rattle Ronin busca ser una distribución Linux pequeña, rápida, segura, reproducible y mantenible. Partimos de Alpine Linux + musl + kernel Linux upstream y mejoramos el sistema por capas, midiendo cada decisión frente a una instalación Alpine equivalente.
 
-| Capa | Base / elección inicial |
-|---|---|
-| Arquitectura | x86-64 |
-| Distribución base | Alpine Linux |
-| C library | musl |
-| Kernel | Linux upstream |
-| Arranque de laboratorio | UEFI + OVMF en QEMU |
-| Init y servicios | OpenRC |
-| Paquetes | apk |
-| Primer entorno | Imagen mínima arrancable, consola y red virtual |
+Rattle Ronin aims to be a small, fast, secure, reproducible, maintainable Linux distribution. We start from Alpine Linux + musl + the upstream Linux kernel and improve the system layer by layer, measuring each decision against an equivalent Alpine installation.
 
-### Vista del sistema
+La primera plataforma es x86-64, con UEFI/OVMF en QEMU, OpenRC y apk. Rattle y AnTT se integrarán donde aporten garantías demostrables; ronin-lang será una herramienta de modelado/análisis, no el kernel ni el scheduler.
 
-```mermaid
-flowchart TB
-    U["Usuario / Administrador"] --> UX["Shell · herramientas · servicios"]
-    UX --> OS["Rattle Ronin userland"]
-    OS --> INIT["OpenRC"]
-    OS --> APK["apk + repositorios autenticados"]
-    INIT --> K["Kernel Linux upstream"]
-    K --> HW["x86-64 · almacenamiento · red"]
-    BUILD["Build reproducible + manifiestos + SBOM"] --> IMG["Imagen Rattle Ronin"]
-    IMG --> OS
-    R["Rattle + AnTT"] -. "herramientas verificadas, integración gradual" .-> OS
-    style OS fill:#183b4e,color:#fff,stroke:#4aa3b5
-    style K fill:#263746,color:#fff,stroke:#78909c
-    style R fill:#49365c,color:#fff,stroke:#a78bca
-```
+The first platform is x86-64, with UEFI/OVMF under QEMU, OpenRC, and apk. Rattle and AnTT will be integrated where they provide demonstrable guarantees; ronin-lang is a modelling/analysis tool, not the kernel or scheduler.
 
-**¿Por qué esta base?** Porque queremos dedicar el esfuerzo a construir una distribución mejor, no mantener prematuramente un kernel, libc o gestor de paquetes propios. Alpine ofrece una base pequeña y musl mantiene una huella contenida. Si una sustitución propia aporta una ventaja medible y conserva el comportamiento requerido, la estudiaremos por separado.
+## Estado real / Current status
 
-### El papel de Rattle, AnTT y RONIN
+La baseline de contenedor Alpine 3.25.1 tiene diez muestras y una mediana de 94.809 ms; el p95 conserva un primer arranque frío de 3,398.536 ms. Esto mide un contenedor mínimo, no el arranque de un sistema operativo.
 
-Este repositorio también contiene tecnologías de investigación que pueden aportar valor al sistema:
+The Alpine 3.25.1 container baseline has ten samples and a 94.809 ms median; p95 retains a first cold-start outlier of 3,398.536 ms. This measures a minimal container, not operating-system boot.
 
-- **Rattle:** lenguaje y toolchain orientados a programas con contratos y garantías formales.
-- **AnTT:** teoría de tipos dependiente y asistente de pruebas utilizado por el ecosistema Rattle.
-- **Modelo x86/Linux:** modelo formal ejecutable de procesadores x86 y procesos Linux.
-- **RONIN / ronin-lang:** línea de trabajo independiente para modelado y análisis; no es el kernel ni el scheduler de la distro.
+El smoke test UEFI actual arranca la ISO oficial de Alpine bajo OVMF/QEMU. Esto valida el camino de laboratorio, no una imagen de Rattle Ronin. La imagen propia, el instalador y el sistema de actualizaciones propio todavía no existen.
 
-Estas piezas no deben confundirse con una distribución ya terminada. La integración será progresiva: primero herramientas y utilidades acotadas, después componentes más importantes si las pruebas demuestran equivalencia, seguridad y utilidad.
+The current UEFI smoke test boots the official Alpine ISO under OVMF/QEMU. This validates the lab path, not a Rattle Ronin image. The custom image, installer, and custom update system do not exist yet.
 
-Más información técnica: [Rattle](rattle/README.md) · [AnTT](antt/README.md) · [Modelo x86](x86-model/README.md).
+**Primera entrega / First delivery:** D0, una imagen de laboratorio reproducible que arranque en UEFI/QEMU, permita login, tenga conectividad básica y se apague limpiamente. / D0, a reproducible lab image that boots under UEFI/QEMU, allows login, provides basic connectivity, and shuts down cleanly.
 
-## ◎ Filosofía de ingeniería: medir contra Alpine
+## Ingeniería y seguridad / Engineering and security
 
-Alpine es nuestra referencia principal. Cada cambio relevante se evaluará con un A/B bajo condiciones equivalentes.
+Cada optimización se compara con Alpine bajo las mismas condiciones, con al menos diez repeticiones cuando corresponda, mediana, p95, dispersión, logs y datos brutos. Una diferencia dentro del ruido no es una victoria.
 
-### Scorecard público
+Every optimization is compared with Alpine under the same conditions, with at least ten repetitions where applicable, median, p95, dispersion, logs, and raw data. A difference within noise is not a win.
 
-| Dimensión | Qué mediremos |
-|---|---|
-| Arranque | Tiempo desde firmware hasta login y servicios listos |
-| Rendimiento | Latencia y throughput en workloads representativos |
-| Memoria | RSS en reposo y pico durante cada carga |
-| Tamaño | Imagen, sistema instalado, dependencias y espacio temporal |
-| Actualizaciones | Tiempo, bytes, tasa de éxito y rollback |
-| Seguridad | CVE, hardening, superficie y cadena de suministro |
-| Fiabilidad | Arranques, servicios, recuperación e integridad de datos |
-| Reproducibilidad | Identidad de fuentes, hashes y builds repetibles |
-| Compatibilidad | Matriz de hardware, periféricos y aplicaciones |
-| Mantenimiento | Tiempo de rebuild, actualización y resolución de incidencias |
+Rattle Ronin está en desarrollo temprano y no debe utilizarse como sistema de producción. La presencia de Rattle o AnTT no convierte automáticamente en verificados al kernel, bootloader, Alpine, los paquetes o la imagen completa.
 
-### Reglas de benchmark
+Rattle Ronin is early-stage software and must not be used as a production system. The presence of Rattle or AnTT does not automatically make the kernel, bootloader, Alpine, packages, or complete image verified.
 
-1. Misma máquina, arquitectura, carga, configuración y versión de referencia.
-2. Diez o más repeticiones por variante; orden A/B alternado.
-3. Publicar mediana, p95, dispersión y resultados individuales.
-4. Guardar logs, comandos, commits, manifiestos y JSON bruto.
-5. Repetir en más de un perfil de hardware antes de generalizar.
-6. Rechazar cualquier mejora que rompa seguridad, compatibilidad esencial o recuperación.
-7. Si la diferencia cabe dentro del ruido, no hay victoria.
+**Documentación / Documentation:** [Arquitectura / Architecture](distro/README.md) · [Roadmap ES](distro/ROADMAP.md) · [Roadmap EN](distro/ROADMAP.en.md)
 
-No compararemos una instalación mínima con otra cargada de servicios, ni confundiremos el arranque de un contenedor con el arranque real de una máquina. Cada métrica tendrá su protocolo.
-
-## ⛳ Roadmap
-
-El desarrollo está organizado en checkpoints con criterios de aceptación. No se marcará una fase como completada solo porque exista documentación o código sin ejecutar.
-
-| Checkpoint | Entrega | Estado |
-|---|---|---|
-| **C0** | Baseline reproducible de Alpine | En preparación |
-| **C1** | D0: primera imagen UEFI que arranca en QEMU | Pendiente |
-| **C2** | Sistema mínimo utilizable: usuarios, red, persistencia y servicios | Pendiente |
-| **C3** | Instalador y modo de recuperación | Pendiente |
-| **C4** | Actualizaciones autenticadas y rollback probado | Pendiente |
-| **C5** | Seguridad y cadena de suministro | Pendiente |
-| **C6** | Primera utilidad integrada desde Rattle/AnTT | Pendiente |
-| **C7** | Herramientas RONIN opcionales | Pendiente |
-| **C8** | Torneo de optimizaciones frente a Alpine | Pendiente |
-| **C9** | Validación en hardware real | Pendiente |
-| **C10** | Beta pública | Pendiente |
-| **C11** | Rattle Ronin 1.0 mantenible | Pendiente |
-
-El roadmap detallado, las pruebas y las puertas de salida están en [Roadmap empírico](distro/ROADMAP.md). La definición de arquitectura de la distro está en [Arquitectura de la distribución](distro/README.md).
-
-## ◉ Estado del proyecto
-
-**Fase actual: arquitectura y preparación de la baseline.**
-
-Ya está decidido:
-- Alpine + musl como base de userland.
-- Kernel Linux upstream para x86-64.
-- QEMU/OVMF como primer entorno de validación.
-- OpenRC y apk como componentes iniciales.
-- Comparación empírica continua contra Alpine equivalente.
-
-En preparación:
-- Baseline container-level de Alpine 3.25.1 obtenida: mediana 94,809 ms en 10 muestras; p95 3.398,536 ms por un primer arranque frío. Es una medición de contenedor mínimo, no de arranque del sistema.
-- Smoke test UEFI/OVMF en QEMU sobre la ISO oficial Alpine virt, con consola serie y artefactos; pendiente de resultado.
-- Workflows de GitHub Actions para conservar resultados y logs.
-- Roadmap de C0 a 1.0 con criterios de aceptación.
-
-Todavía no afirmamos que exista:
-- una ISO o imagen arrancable de Rattle Ronin;
-- un instalador;
-- un sistema de actualizaciones propio;
-- un kernel propio;
-- una ventaja de rendimiento demostrada frente a Alpine.
-
-**La primera entrega técnica será D0:** una imagen de laboratorio reproducible que arranque con UEFI en QEMU, llegue a login, tenga conectividad básica y se apague limpiamente. Después vendrán instalación, persistencia, actualizaciones y recuperación.
-
-## 🧰 Desarrollo
-
-En esta etapa, el trabajo se centra en arquitectura, automatización, pruebas y construcción incremental de la imagen. No hay todavía un comando de instalación de Rattle Ronin para equipos reales.
-
-Para explorar las tecnologías que ya existen en el repositorio:
-
-- [Compilador Rattle: instrucciones de build](rattle/README.md#building-from-source)
-- [Guía del lenguaje](rattle/docs/GUIDE.md)
-- [Primeros pasos con AnTT](antt/docs/primer.md)
-- [Modelo x86: instrucciones de build](x86-model/README.md#building)
-
-Cuando se incorpore el builder de la distro, esta sección documentará dependencias exactas, comandos reproducibles, artefactos y cómo ejecutar las pruebas en QEMU.
-
-## 🔐 Seguridad y alcance de las garantías
-
-Rattle Ronin está en desarrollo temprano. **No debe utilizarse como sistema de producción ni para ejecutar cargas no confiables.**
-
-La presencia de Rattle o AnTT no convierte automáticamente en verificado al kernel, al bootloader, a Alpine, a los paquetes ni a la imagen completa. Cada garantía se limitará al componente, versión, configuración y supuestos que realmente cubran sus pruebas.
-
-La política del proyecto es:
-- no introducir secretos en el repositorio ni en artefactos;
-- fijar y verificar fuentes y dependencias;
-- conservar SBOM, hashes y procedencia;
-- probar actualización interrumpida y recuperación antes de automatizarlas;
-- documentar límites, vulnerabilidades conocidas y excepciones;
-- mantener los componentes upstream hasta que una alternativa propia demuestre equivalencia.
-
-Consulta también el [modelo de amenazas de Rattle](rattle/docs/THREAT_MODEL.md) y el [trusted base de AnTT](antt/README.md#trusted-base).
-
-## 🤝 Desarrollo y colaboración
-
-Las contribuciones útiles en esta etapa incluyen:
-- revisión de arquitectura y threat model;
-- scripts reproducibles de build y benchmark;
-- pruebas de arranque, red, almacenamiento y recuperación;
-- auditorías de dependencias y cadena de suministro;
-- análisis comparativos con Alpine bajo condiciones controladas;
-- documentación de fallos y reproducción mínima.
-
-Antes de proponer una optimización, define qué métrica mejora, qué comportamiento debe permanecer igual y cómo se demostrará. Los cambios experimentales deben poder revertirse.
-
-## 📜 Licencia y procedencia
-
-Este repositorio deriva de [Anthropic Rattle](https://github.com/anthropics/rattle). Conserva los avisos y licencias de cada componente. El código está sujeto a [Apache License 2.0](LICENSE), salvo que un directorio incluya condiciones específicas; consulta [NOTICE](NOTICE).
-
----
-
-<div align="center">
-
-**RATTLE RONIN**
-
-*Small systems. Strong guarantees. Measured progress.*
-
-<sub>Un sistema no es mejor porque lo digamos. Es mejor cuando cualquiera puede reproducir la prueba.</sub>
-
-</div>
+**Procedencia / Provenance:** este repositorio deriva de [Anthropic Rattle](https://github.com/anthropics/rattle). Se conservan avisos y licencias upstream. / This repository derives from Anthropic Rattle; upstream notices and licenses are preserved.
