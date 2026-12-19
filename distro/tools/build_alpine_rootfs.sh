@@ -59,6 +59,10 @@ install -m 0644 "$PUBKEY" "$ROOTFS_DIR/etc/apk/keys/$(basename "$PUBKEY")"
 )
 APK_FILE="$(find "$REPO_ROOT" "$HOME" -type f -name 'ronin-core-*.apk' -print -quit 2>/dev/null || true)"
 [ -n "$APK_FILE" ] && [ -f "$APK_FILE" ] || { echo "RONIN Core APK was not produced" >&2; exit 2; }
+# Preserve the exact CI-signed package and ephemeral public key so the Alpine
+# reference rootfs can install the identical package version for fair A/B tests.
+install -m 0644 "$APK_FILE" "$OUT_DIR/ronin-core.apk"
+install -m 0644 "$PUBKEY" "$OUT_DIR/ronin-core.rsa.pub"
 apk --root "$ROOTFS_DIR" --repositories-file "$OUT_DIR/repositories" \
   --keys-dir "$ROOTFS_DIR/etc/apk/keys" add "$APK_FILE"
 if ! chroot "$ROOTFS_DIR" /usr/bin/ronin-core --version > "$OUT_DIR/ronin-core-version.txt"; then
@@ -222,7 +226,7 @@ printf '%s\n' "schema=rattle-ronin-rootfs-manifest-v2" \
 # Stable archive metadata. Package payload bytes remain those signed by Alpine.
 tar --sort=name --format=posix --numeric-owner --owner=0 --group=0 \
   --mtime='UTC 2026-01-01' -C "$ROOTFS_DIR" -cf - . | gzip -n > "$OUT_DIR/rattle-ronin-rootfs.tar.gz"
-( cd "$OUT_DIR" && sha256sum rattle-ronin-rootfs.tar.gz packages.txt rootfs-manifest.txt ronin-core-version.txt > SHA256SUMS )
+( cd "$OUT_DIR" && sha256sum rattle-ronin-rootfs.tar.gz packages.txt rootfs-manifest.txt ronin-core-version.txt ronin-core.apk ronin-core.rsa.pub > SHA256SUMS )
 
 echo "Rootfs created: $OUT_DIR/rattle-ronin-rootfs.tar.gz"
 cat "$OUT_DIR/rootfs-manifest.txt"
