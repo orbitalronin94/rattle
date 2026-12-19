@@ -2,38 +2,40 @@
 
 ## Estado / Status
 
-**ES:** Este checkpoint crea un root filesystem Alpine/musl con OpenRC, BusyBox, apk y el kernel virt de Alpine. Es un artefacto de bootstrap para laboratorio. No es una ISO, no contiene un instalador y todavía no demuestra un arranque UEFI de Rattle Ronin.
+**ES:** El builder crea un rootfs Alpine 3.25/musl con OpenRC, BusyBox, apk, kernel virt e initramfs. También construye el paquete APK de RONIN Core desde el crate Rust incluido en este repositorio, lo firma con una clave efímera de CI, instala la clave pública en el rootfs e instala el APK mediante apk. El builder ejecuta `ronin-core --version` dentro de un chroot antes de empaquetar el rootfs. Es un artefacto de laboratorio, no una release.
 
-**EN:** This checkpoint creates an Alpine/musl root filesystem with OpenRC, BusyBox, apk, and Alpine's virt kernel. It is a laboratory bootstrap artifact. It is not an ISO, has no installer, and does not yet demonstrate a Rattle Ronin UEFI boot.
+**EN:** The builder creates an Alpine 3.25/musl rootfs with OpenRC, BusyBox, apk, the virt kernel and initramfs. It also builds the RONIN Core APK from the Rust crate in this repository, signs it with an ephemeral CI key, installs the public key into the rootfs, and installs the APK through apk. The builder runs `ronin-core --version` inside a chroot before archiving the rootfs. This is a laboratory artifact, not a release.
 
-## Build
+## Build / Construcción
 
-Run inside an Alpine 3.25 x86-64 environment as root:
+Run inside an Alpine 3.25 x86-64 environment as root, with the Alpine packaging and Rust toolchain installed:
 
 ```sh
-apk add --no-cache bash coreutils tar gzip
+apk add --no-cache alpine-sdk cargo rust bash coreutils tar gzip
 ROOTFS_DIR="$PWD/out/rootfs" OUT_DIR="$PWD/out" \
   sh distro/tools/build_alpine_rootfs.sh
 ```
 
-The script pins the v3.25 main/community repositories, installs `alpine-base`, `openrc`, and `linux-virt`, locks the inherited empty-password root account, enables a serial `ttyS0` getty for boot diagnostics, writes a minimal hostname/network/fstab configuration, enables standard OpenRC services when present, and emits:
+The build requires the in-tree `ronin-core/rust/Cargo.toml` and `distro/packages/ronin-core/APKBUILD`. It uses `abuild-keygen -a -n` to create a temporary signing key; only the public key is copied into the target rootfs. The package is installed from the locally built APK and recorded in `packages.txt`.
 
-- `rattle-ronin-rootfs.tar.gz`
-- `packages.txt` — exact installed package versions
-- `rootfs-manifest.txt` — versioned scope metadata
-- `repositories` — repository inputs
-- `SHA256SUMS` — artifact checksums
+## Outputs / Artefactos
 
-## Safety and scope / Seguridad y alcance
+- `rattle-ronin-rootfs.tar.gz` — root filesystem archive.
+- `packages.txt` — exact installed package versions, including `ronin-core`.
+- `rootfs-manifest.txt` — versioned build scope and RONIN Core version.
+- `ronin-core-version.txt` — CLI version output from inside chroot.
+- `repositories` — Alpine repository inputs.
+- `SHA256SUMS` — artifact checksums.
 
-- The builder refuses to run outside Alpine 3.25 or as a non-root user.
-- The inherited empty-password root hash is replaced with a locked hash; the bootstrap image has no enabled root password.
-- Alpine package signatures are verified by apk against the keys shipped in the build environment.
-- Artifact checksums are relative to the output directory and are verified by CI after the artifact is assembled.
-- Package versions are recorded; repository snapshots and package archives are not yet vendored, so long-term bit-for-bit reproducibility is not claimed.
-- The rootfs is not a disk image. UEFI bootloader installation, disk layout, first-boot credentials, QEMU login/network/poweroff tests, and recovery remain separate gates.
+## Security and scope / Seguridad y alcance
+
+- The inherited empty-password root hash is replaced with a locked hash.
+- The private APK signing key is generated in the ephemeral CI environment and is not copied into the rootfs or uploaded; only its public key is installed.
+- Alpine package signatures are verified by apk. The local RONIN Core APK is signed and installed against the public key trusted by the target rootfs.
+- Package versions are recorded; repository snapshots and package archives are not vendored, so long-term bit-for-bit reproducibility is not claimed.
+- The rootfs is not by itself a disk image or installer. First-boot user creation, persistent updates/rollback and recovery remain separate gates.
 - Do not use this bootstrap artifact as a production system or expose a root login.
 
-## Siguiente etapa / Next stage
+## Next gate / Siguiente etapa
 
-Wrap the rootfs in a GPT disk image, add a maintained UEFI bootloader and kernel command line, then boot it under OVMF/QEMU. The next acceptance gate is an automated serial-console boot, non-root first-boot setup, network check, and clean poweroff. Keep the upstream Alpine baseline separate from the Rattle Ronin image at every stage.
+Boot the rootfs as a GPT/UEFI disk under OVMF/QEMU, then add a secure first-boot non-root user, repeated boot/shutdown tests, persistence and recovery. Keep the upstream Alpine baseline separate from the Rattle Ronin image at every stage.
