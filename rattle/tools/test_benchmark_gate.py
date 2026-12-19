@@ -20,8 +20,14 @@ def sample_report(wins=10, ties=0, losses=0, valid=10):
             {"pair_index": index, "sample_index": 2, "label": "ronin",
              "git_commit": "b" * 40, "exit_code": 0, "timed_out": False},
         ])
+        baseline_time = 11.0 if speedup > 1.0 else (10.0 if speedup == 1.0 else 9.0)
+        candidate_time = 10.0
         pairs.append({
             "pair_index": index,
+            "baseline_wall_seconds": baseline_time,
+            "candidate_wall_seconds": candidate_time,
+            "baseline_peak_sampled_rss_bytes": 1050,
+            "candidate_peak_sampled_rss_bytes": 1000,
             "candidate_speedup": speedup,
             "candidate_memory_ratio": 1.05,
         })
