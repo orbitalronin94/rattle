@@ -54,7 +54,7 @@ mkdir -p "$ROOTFS_DIR/etc/apk/keys"
 # trust store. Then add the ephemeral CI key before installing the local APK.
 apk --root "$ROOTFS_DIR" --initdb --arch "$ARCH" \
   --keys-dir /etc/apk/keys --repositories-file "$REPOSITORIES_FILE" \
-  add alpine-base openrc linux-virt evtest
+  add alpine-base openrc linux-virt evtest doas
 install -m 0644 "$RONIN_CORE_PUBKEY" "$ROOTFS_DIR/etc/apk/keys/$(basename "$RONIN_CORE_PUBKEY")"
 apk --root "$ROOTFS_DIR" --repositories-file "$REPOSITORIES_FILE" \
   --keys-dir "$ROOTFS_DIR/etc/apk/keys" add "$RONIN_CORE_APK"
