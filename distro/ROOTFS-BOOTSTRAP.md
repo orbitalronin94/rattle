@@ -27,7 +27,9 @@ The script pins the v3.25 main/community repositories, installs `alpine-base`, `
 ## Safety and scope / Seguridad y alcance
 
 - The builder refuses to run outside Alpine 3.25 or as a non-root user.
+- The inherited empty-password root hash is replaced with a locked hash; the bootstrap image has no enabled root password.
 - Alpine package signatures are verified by apk against the keys shipped in the build environment.
+- Artifact checksums are relative to the output directory and are verified by CI after the artifact is assembled.
 - Package versions are recorded; repository snapshots and package archives are not yet vendored, so long-term bit-for-bit reproducibility is not claimed.
 - The rootfs is not a disk image. UEFI bootloader installation, disk layout, first-boot credentials, QEMU login/network/poweroff tests, and recovery remain separate gates.
 - Do not use this bootstrap artifact as a production system or expose a root login.
