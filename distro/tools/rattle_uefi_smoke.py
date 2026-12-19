@@ -210,7 +210,7 @@ def verify_non_root_and_doas(serial: socket.socket, serial_log) -> bytes:
     # Let BusyBox login finish switching the tty to no-echo mode after its prompt.
     time.sleep(1.0)
     serial.sendall(C2_TEST_PASSWORD + b"\n")
-    data.extend(wait_serial(serial, serial_log, rb"[$#] ?\r?$", 45))
+    data.extend(wait_serial(serial, serial_log, rb"[$#] ?(?:\x1b\[6n)?\s*$", 45))
     serial.sendall(
         b"printf 'RONIN_C2_UID='; id -u; "
         b"doas sh -c 'id -u; echo RONIN_C2_DOAS_OK'\n"
