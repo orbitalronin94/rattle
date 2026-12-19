@@ -19,6 +19,10 @@ on:
       - "ronin-core/rust/**"
       - ".github/workflows/ronin-uefi-image.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -74,6 +78,7 @@ jobs:
     needs: build-disk
     strategy:
       fail-fast: false
+      max-parallel: 5
       matrix:
         boot_group: [1, 2, 3, 4, 5]
     timeout-minutes: 30
