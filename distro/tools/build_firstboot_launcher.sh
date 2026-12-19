@@ -11,6 +11,7 @@ TMP_ARCHIVE="${ARCHIVE}.tmp.$$"
 trap 'rm -f "$TMP_WRAPPER" "$TMP_ARCHIVE"' EXIT HUP INT TERM
 
 gzip -9 -n -c "$SOURCE" > "$TMP_ARCHIVE"
+chmod 0644 "$TMP_ARCHIVE"
 cat > "$TMP_WRAPPER" <<'LAUNCHER'
 #!/bin/sh
 # Execute the audited C2 state machine from its compact gzip payload.
