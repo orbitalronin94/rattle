@@ -2,9 +2,9 @@
 
 ## Status / Estado
 
-**ES:** Documento de diseño, no instalador implementado. Se apoya en el rootfs Alpine 3.25, el disco GPT/UEFI de laboratorio y el flujo C2 de primer usuario (20/20 QEMU). PR #31 prepara el diseño; PR #32 añade un inventario read-only de discos con siete tests CI PASS. No se autoriza ninguna escritura destructiva ni se declara que exista un instalador.
+**ES:** Documento de diseño y prototipos de preflight, no instalador implementado. Se apoya en el rootfs Alpine 3.25, el disco GPT/UEFI de laboratorio y el flujo C2 de primer usuario (20/20 QEMU). PR #32 aporta inventario read-only (7 tests); PR #33 añade un plan dry-run con destino explícito y 13 tests. Run [50488644728](https://github.com/orbitalronin94/rattle/actions/runs/50488644728) pasa compilación, ambas suites e inspección read-only de nueve dispositivos. No se acepta confirmación ni se escribe ningún disco.
 
-**EN:** Design document, not an implemented installer. It builds on the Alpine 3.25 rootfs, the laboratory GPT/UEFI disk, and the C2 first-user flow (20/20 QEMU). PR #31 prepares the design; PR #32 adds a read-only disk inventory with seven passing CI tests, including swap-file backing resolution. No destructive write is authorised and no installer is claimed to exist.
+**EN:** Design and preflight prototypes, not an implemented installer. It builds on the Alpine 3.25 rootfs, the laboratory GPT/UEFI disk, and the C2 first-user flow (20/20 QEMU). PR #32 provides a read-only inventory (7 tests); PR #33 adds an explicit-target dry-run plan and 13 tests. Run [50488644728](https://github.com/orbitalronin94/rattle/actions/runs/50488644728) passes compilation, both suites, and read-only inspection of nine devices. No confirmation is accepted and no disk is written.
 
 ## Goals / Objetivos
 
@@ -21,6 +21,34 @@
 - Proporcionar una vía de recuperación independiente para diagnóstico, copia, restauración y reparación.
 - Preservar las invariantes C2: root bloqueado, primer usuario interactivo, doas autenticado, sin credenciales predeterminadas y sin registrar secretos.
 - No modificar nunca discos distintos del destino confirmado explícitamente por el operador.
+
+## Implemented preflight prototype / Prototipo de preflight implementado
+
+**ES — PR #33:** `distro/tools/rattle_install_preflight.py` consume el JSON del inventario read-only y exige una ruta exacta de disco completo. Rechaza destinos inexistentes o ambiguos, el disco que respalda root/boot, discos o particiones montados, swap activo, dispositivos read-only, backing sin resolver, ausencia de WWID/serie y tamaño inferior al mínimo provisional de 4 GiB. Prefiere WWID a serie.
+
+Genera una propuesta GPT sin escribir: ESP FAT32 de 512 MiB y raíz ext4 con offsets alineados a 1 MiB; reserva espacio para las estructuras GPT de respaldo. El token de confirmación es determinista y queda ligado a ruta, identificador estable, modelo, tamaño y transporte.
+
+Ejemplo de uso exclusivamente de lectura:
+
+```sh
+python distro/tools/rattle_disk_inventory.py --json > /tmp/disks.json
+python distro/tools/rattle_install_preflight.py --inventory /tmp/disks.json --target /dev/vdb
+```
+
+El resultado declara `writes_authorized=false` y `destructive_operations_performed=false`. El token todavía no se acepta, no existe modo apply y no se invoca ninguna herramienta de particionado o formato. El mínimo de 4 GiB es provisional, no una recomendación de hardware final.
+
+**EN — PR #33:** `distro/tools/rattle_install_preflight.py` consumes the read-only inventory JSON and requires an exact whole-disk path. It refuses missing or ambiguous targets, the disk backing root/boot, mounted disks or partitions, active swap, read-only devices, unresolved backing, missing WWID/serial, and targets below the provisional 4 GiB minimum. WWID is preferred over serial.
+
+It generates a GPT proposal without writing: a 512 MiB FAT32 ESP and an ext4 root partition with 1 MiB-aligned offsets; space is reserved for backup GPT metadata. The confirmation token is deterministic and bound to the path, stable identifier, model, size, and transport.
+
+Read-only usage example:
+
+```sh
+python distro/tools/rattle_disk_inventory.py --json > /tmp/disks.json
+python distro/tools/rattle_install_preflight.py --inventory /tmp/disks.json --target /dev/vdb
+```
+
+The output declares `writes_authorized=false` and `destructive_operations_performed=false`. The token is not accepted yet, there is no apply mode, and no partitioning or formatting tool is invoked. The 4 GiB minimum is provisional, not a final hardware recommendation.
 
 ## Non-goals / Fuera de alcance
 
