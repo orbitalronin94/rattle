@@ -137,7 +137,7 @@ Run [50517438052](https://github.com/orbitalronin94/rattle/actions/runs/50517438
 - Mediana de arranque absoluta: Alpine **36,640 s**; Rattle **36,912 s** (Rattle 0,272 s más lento). La mediana de ratios pareados de arranque fue 1,0007, pero no elimina esta diferencia de medianas absolutas ni las cuatro derrotas de ciclo.
 - Gate: **FAIL**. No declarar victoria de arranque ni de v1. Evidencia limitada a QEMU TCG en GitHub Actions, no hardware físico.
 
-La conclusión útil es que C2 arranca, crea el primer usuario, permite login no-root, autentica doas, ejecuta RONIN Core y apaga correctamente en todas las muestras; sin embargo, la ventaja de tiempo total es demasiado pequeña e inconsistente. El siguiente trabajo debe atacar el tiempo de arranque medido y repetir la misma matriz sin relajar el gate.
+La PR #44 probó un launcher gzip autoextraíble que ejecuta el payload desde un fichero privado en tmpfs. La primera matriz [50522803288](https://github.com/orbitalronin94/rattle/actions/runs/50522803288) ganó 10/10 ciclos (ratios medianos pareados: boot 1,0078; apagado 1,1057; ciclo 1,0182), pero la repetición reforzada [50534566997](https://github.com/orbitalronin94/rattle/actions/runs/50534566997) solo ganó 8/10 ciclos, perdió 2, ganó 7/10 arranques y 10/10 apagados; ratios medianos: boot 1,0039; apagado 1,1000; ciclo 1,0153. Gate estricto FAIL; PR #44 se cerró sin fusionar. La siguiente hipótesis es eliminar el launcher por completo e instalar el script C2 auditado directamente, igual que hace la referencia Alpine: PR #45, todavía en CI. Ninguna de estas pruebas QEMU/TCG demuestra rendimiento en hardware físico.
 
 ## 6. Android como objetivo de despliegue v1
 
@@ -162,7 +162,7 @@ La decisión está aplazada. Antes de anunciar soporte se probarán dispositivos
 | C5 | Seguridad y cadena de suministro | Parcial: SBOM 10/10 y escaneo 11/11; firma de releases y política CVE pendientes |
 | C6 | Integración Rattle + AnTT | Pendiente |
 | C7 | RONIN Core como herramienta de la distro | Runtime, APK y smoke guest; suite funcional ampliada pendiente |
-| C8 | Torneo de rendimiento | En curso; UEFI pareado 6/10 victorias, gate FAIL; PR #44 prueba launcher tmpfs, CI pendiente |
+| C8 | Torneo de rendimiento | PR #44 rechazado: repetición 8/10, gate FAIL; PR #45 prueba script C2 directo, CI en curso |
 | C9 | Pruebas en hardware real | Pendiente |
 | C10 | Beta pública | Pendiente |
 | C11 | Rattle Ronin 1.0 mantenible | Pendiente |
@@ -333,7 +333,7 @@ Run [50517438052](https://github.com/orbitalronin94/rattle/actions/runs/50517438
 - Absolute median boot: Alpine **36.640 s**; Rattle **36.912 s** (Rattle 0.272 s slower). The median paired boot ratio was 1.0007, but that does not erase the slower absolute median or four full-cycle losses.
 - Gate: **FAIL**. Do not claim a boot or v1 win. Evidence is limited to QEMU TCG on GitHub Actions, not physical hardware.
 
-The useful conclusion is that C2 boots, creates the first user, permits non-root login, authenticates doas, runs RONIN Core, and shuts down cleanly in every sample; however, the total-time advantage is too small and inconsistent. The next work must target measured boot time and rerun the same matrix without weakening the gate.
+PR #44 tested a gzip self-extracting launcher that executes its payload from a private tmpfs file. The first matrix [50522803288](https://github.com/orbitalronin94/rattle/actions/runs/50522803288) won 10/10 cycles (median paired ratios: boot 1.0078; shutdown 1.1057; cycle 1.0182), but the hardened repeat [50534566997](https://github.com/orbitalronin94/rattle/actions/runs/50534566997) won only 8/10 cycles, lost 2, won 7/10 boots and 10/10 shutdowns; median ratios: boot 1.0039; shutdown 1.1000; cycle 1.0153. Strict gate FAIL; PR #44 was closed without merging. The next hypothesis removes the launcher entirely and installs the audited C2 script directly, as the Alpine reference does: PR #45, currently in CI. None of these QEMU/TCG tests proves physical-hardware performance.
 
 ## 6. Android as a v1 deployment target
 
@@ -358,7 +358,7 @@ The decision is deferred. Before announcing support, real ARM64 devices will be 
 | C5 | Security and supply chain | Partial: SBOM 10/10 and secret scan 11/11; release signing and CVE policy pending |
 | C6 | Rattle + AnTT integration | Pending |
 | C7 | RONIN Core as a distribution tool | Runtime, APK, and guest smoke test; expanded functional suite pending |
-| C8 | Performance tournament | In progress; paired UEFI 6/10 wins, gate FAIL; PR #44 tests tmpfs launcher, CI pending |
+| C8 | Performance tournament | PR #44 rejected: repeat 8/10, gate FAIL; PR #45 tests direct C2 script, CI running |
 | C9 | Real hardware testing | Pending |
 | C10 | Public beta | Pending |
 | C11 | Maintainable Rattle Ronin 1.0 | Pending |
