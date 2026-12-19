@@ -103,7 +103,11 @@ jobs:
           grep -qx './usr/sbin/rattle-firstboot-console' out/rootfs-files.txt
           ! grep -qx './usr/lib/rattle/firstboot-console.sh.gz' out/rootfs-files.txt
           tar -xOf out/rattle-ronin-rootfs.tar.gz ./usr/sbin/rattle-firstboot-console > out/firstboot-launcher
-          grep -q '^PAYLOAD_OFFSET=[0-9][0-9]*          grep -qx './etc/network/interfaces' out/rootfs-files.txt
+          grep -q '^PAYLOAD_OFFSET=[0-9][0-9]*$' out/firstboot-launcher
+          PAYLOAD_OFFSET="$(sed -n 's/^PAYLOAD_OFFSET=//p' out/firstboot-launcher | head -n 1)"
+          head -c "$((PAYLOAD_OFFSET - 1))" out/firstboot-launcher | sh -n
+          tail -c "+$PAYLOAD_OFFSET" out/firstboot-launcher | gzip -t
+          tail -c "+$PAYLOAD_OFFSET" out/firstboot-launcher | gzip -dc | sh -n
           tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/network/interfaces | grep '^iface eth0 inet dhcp$' >/dev/null
           grep -qx './etc/issue' out/rootfs-files.txt
           ! grep -qx './etc/motd' out/rootfs-files.txt
