@@ -197,6 +197,8 @@ def verify_non_root_and_doas(serial: socket.socket, serial_log) -> bytes:
     data = bytearray()
     serial.sendall((C2_TEST_USERNAME + "\n").encode())
     data.extend(wait_serial(serial, serial_log, rb"[Pp]assword:\s*$", 45))
+    # Let BusyBox login finish switching the tty to no-echo mode after its prompt.
+    time.sleep(0.5)
     serial.sendall(C2_TEST_PASSWORD + b"\n")
     data.extend(wait_serial(serial, serial_log, rb"[$#] ?\r?$", 45))
     serial.sendall(
