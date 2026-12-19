@@ -1,0 +1,57 @@
+name: RONIN Core Alpine APK package smoke
+
+on:
+  pull_request:
+    paths:
+      - "distro/packages/ronin-core/**"
+      - "ronin-core/rust/**"
+      - ".github/workflows/ronin-core-apk.yml"
+  push:
+    branches: [main]
+    paths:
+      - "distro/packages/ronin-core/**"
+      - "ronin-core/rust/**"
+      - ".github/workflows/ronin-core-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  apk-package:
+    name: Build and inspect APK on Alpine 3.25
+    runs-on: ubuntu-latest
+    container:
+      image: alpine:3.25
+    steps:
+      - name: Install Alpine packaging and Rust tools
+        run: apk add --no-cache alpine-sdk cargo rust
+        shell: sh
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build and test package payload
+        working-directory: distro/packages/ronin-core
+        run: |
+          set -eu
+          abuild-keygen -a -n
+          pubkey="$(find "$HOME/.config/abuild" -maxdepth 1 -name "*.rsa.pub" -type f | head -n 1)"
+          test -n "$pubkey"
+          install -Dm644 "$pubkey" "/etc/apk/keys/$(basename "$pubkey")"
+          abuild -F -r
+          apk_file="$(find . "$HOME" -type f -name 'ronin-core-*.apk' -print -quit)"
+          test -n "$apk_file"
+          tar -tzf "$apk_file" | grep -Eq '(^|/)usr/bin/ronin-core$'
+          mkdir -p "$GITHUB_WORKSPACE/artifacts"
+          cp "$apk_file" "$GITHUB_WORKSPACE/artifacts/"
+          (cd "$GITHUB_WORKSPACE/artifacts" && sha256sum *.apk > SHA256SUMS)
+          (cd "$GITHUB_WORKSPACE/artifacts" && sha256sum -c SHA256SUMS)
+        shell: sh
+
+      - name: Upload APK smoke artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ronin-core-apk-smoke
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 30
