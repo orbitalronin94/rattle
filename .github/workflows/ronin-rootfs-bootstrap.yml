@@ -101,10 +101,10 @@ jobs:
           grep -qx './usr/bin/ronin-core' out/rootfs-files.txt
           grep -qx './usr/bin/doas' out/rootfs-files.txt
           grep -qx './usr/sbin/rattle-firstboot-console' out/rootfs-files.txt
-          ! grep -qx './usr/lib/rattle/firstboot-console.sh.gz' out/rootfs-files.txt
+          grep -qx './usr/lib/rattle/firstboot-console.sh.gz' out/rootfs-files.txt
           tar -xOf out/rattle-ronin-rootfs.tar.gz ./usr/sbin/rattle-firstboot-console | sh -n
-          tar -xOf out/rattle-ronin-rootfs.tar.gz ./usr/sbin/rattle-firstboot-console | awk '/^# BEGIN_RATTLE_FIRSTBOOT_PAYLOAD$/ { payload=1; next } /^# END_RATTLE_FIRSTBOOT_PAYLOAD$/ { payload=0; next } payload { print }' | base64 -d | gzip -t
-          tar -xOf out/rattle-ronin-rootfs.tar.gz ./usr/sbin/rattle-firstboot-console | awk '/^# BEGIN_RATTLE_FIRSTBOOT_PAYLOAD$/ { payload=1; next } /^# END_RATTLE_FIRSTBOOT_PAYLOAD$/ { payload=0; next } payload { print }' | base64 -d | gzip -dc | sh -n
+          tar -xOf out/rattle-ronin-rootfs.tar.gz ./usr/lib/rattle/firstboot-console.sh.gz | gzip -t
+          tar -xOf out/rattle-ronin-rootfs.tar.gz ./usr/lib/rattle/firstboot-console.sh.gz | gzip -dc | sh -n
           grep -qx './etc/network/interfaces' out/rootfs-files.txt
           tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/network/interfaces | grep '^iface eth0 inet dhcp$' >/dev/null
           grep -qx './etc/issue' out/rootfs-files.txt
