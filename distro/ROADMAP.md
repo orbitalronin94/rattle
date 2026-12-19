@@ -1,338 +1,254 @@
-# Rattle Ronin — roadmap empírico de la distribución
+# Rattle Ronin — roadmap empírico de la distribución / Evidence-driven distribution roadmap
 
-**Estado / Status:** D0 de laboratorio parcialmente implementado; RONIN Core está integrado en el rootfs y el disco arranca en QEMU. En el run [50478163459](https://github.com/orbitalronin94/rattle/actions/runs/50478163459), los 20 ciclos confirmaron boot, hostname/login, DHCP, módulos `button`/`evdev` y CLI de RONIN Core dentro del guest; los 20 apagados expiraron sin marcador ACPI serie después de `system_powerdown`. La configuración acpid2 incompatible se retiró y se usa la acción BusyBox `/etc/acpi/PWRF/00000080`; el siguiente cambio añade trazas de los descriptores de `acpid` y su log para distinguir evento no recibido de handler no ejecutado. C1 sigue bloqueado. / Lab D0 is partially implemented; RONIN Core is integrated into the rootfs and the disk boots in QEMU. In run [50478163459](https://github.com/orbitalronin94/rattle/actions/runs/50478163459), all 20 cycles confirmed boot, hostname/login, DHCP, `button`/`evdev` modules, and the RONIN Core CLI inside the guest; all 20 shutdowns timed out without an ACPI serial marker after `system_powerdown`. The incompatible acpid2 setup was removed and BusyBox's `/etc/acpi/PWRF/00000080` action is in use; the next change adds `acpid` file-descriptor and log traces to distinguish an event not received from a handler not executed. C1 remains blocked.
-**Plataforma inicial:** x86-64, Alpine + musl, kernel Linux upstream, UEFI/OVMF, OpenRC y apk.
+**Última actualización / Last updated: 2026-12-19**
 
-Este plan convierte Rattle Ronin en una distribución Linux instalable, actualizable, recuperable y mantenible. La meta es superar a Alpine en los ejes donde podamos demostrarlo, sin rebajar seguridad, compatibilidad ni estabilidad para ganar una gráfica.
+Este documento es la fuente de verdad del estado de los checkpoints de la distribución. El README raíz resume este roadmap. Cada avance debe actualizar ambos documentos en el mismo cambio y enlazar pruebas y artefactos reales.
 
-> «Ganar en todo» es una aspiración, no una afirmación que pueda garantizarse antes de medir. Una distribución puede ser más rápida y consumir menos, pero no puede ser simultáneamente más pequeña, más completa y compatible con absolutamente todo. Publicaremos resultados por eje, límites y regresiones. No declararemos victoria global si falla una puerta crítica.
+This document is the source of truth for distribution checkpoint status. The root README summarizes this roadmap. Every advancement must update both documents in the same change and link actual tests and artifacts.
 
-## 0. Reglas de evidencia y comparación
+## 0. Reglas de evidencia y comparación / Evidence and comparison rules
 
-### 0.1 Dos referencias, no una
+Rattle Ronin mantiene dos líneas independientes:
 
-- **Alpine upstream equivalente:** misma versión de Alpine, arquitectura, kernel/configuración cuando proceda y conjunto funcional de paquetes. Es el control principal para medir cuánto aporta Ronin frente a la base.
-- **Rattle Ronin anterior:** cada release estable se compara también con la release anterior para medir regresiones y progreso propio.
+Rattle Ronin maintains two independent tracks:
 
-No compararemos una instalación mínima de Ronin con Alpine Desktop, ni una imagen con servicios apagados frente a otra con servicios activos.
+- **A — Rattle upstream vs Rattle Ronin:** compilador, toolchain, builds, pruebas, verificación e integración de ronin-lang. / Compiler, toolchain, builds, tests, verification, and ronin-lang integration.
+- **B — Rattle Ronin vs Alpine:** distribución Linux completa, con funciones equivalentes y configuración declarada. / Complete Linux distribution, with equivalent features and declared configuration.
 
-### 0.2 Protocolo reproducible
+Nunca se mezclarán resultados de A y B. / Results from A and B must never be mixed.
 
-Para cada benchmark:
-1. fijar commit, versión Alpine, repositorios, kernel, firmware virtual, paquetes y configuración;
-2. usar el mismo host físico, microcódigo, almacenamiento, RAM, CPU governor y versión de QEMU cuando sea posible;
-3. registrar temperatura/carga y descartar ejecuciones contaminadas con reglas publicadas;
-4. ejecutar al menos 10 repeticiones por variante, alternando el orden A/B;
-5. reportar mediana, p95, dispersión y todos los resultados individuales; no solo el mejor;
-6. guardar logs, comandos, manifests, SBOM, checksums y JSON bruto;
-7. repetir en al menos dos perfiles de hardware antes de generalizar;
-8. no aceptar un resultado si la diferencia es menor que el ruido o si se degrada una puerta de seguridad/fiabilidad.
+### 0.1 Protocolo reproducible / Reproducible protocol
 
-En pruebas de rendimiento, objetivo inicial: mejora estadísticamente consistente y no inferioridad en las métricas secundarias. Las métricas se publican separadas; no se esconderán regresiones detrás de una puntuación ponderada.
+1. Fijar commits, versiones, imágenes, dependencias, configuración y comandos. / Pin commits, versions, images, dependencies, configuration, and commands.
+2. Ejecutar las variantes bajo la misma máquina, arquitectura, límites y workload. / Run variants on the same machine, architecture, limits, and workload.
+3. Alternar el orden A/B y usar al menos diez parejas para comparaciones de rendimiento cuando sea viable. / Alternate A/B order and use at least ten pairs for performance comparisons where practical.
+4. Publicar muestras individuales, mediana, p95, dispersión, wins/ties/losses y JSON bruto. / Publish individual samples, median, p95, spread, wins/ties/losses, and raw JSON.
+5. Conservar logs, artefactos, manifiestos, hashes y limitaciones. / Retain logs, artifacts, manifests, hashes, and limitations.
+6. No confundir create/start/stop de contenedor con arranque de firmware, kernel o sistema completo. / Do not confuse container create/start/stop with firmware, kernel, or full-system boot.
+7. Si la diferencia cabe en el ruido, es empate. Si una optimización degrada seguridad, compatibilidad o recuperación, se rechaza. / If the difference is within noise, it is a tie. Reject optimizations that degrade security, compatibility, or recovery.
 
-### 0.3 Scorecard permanente
+### 0.2 Scorecard permanente / Permanent scorecard
 
-| Eje | Métrica primaria | Condición de victoria |
-|---|---|---|
-| Rendimiento | latencia de tareas, throughput y arranque | mejor que Alpine en cargas representativas, mismo trabajo |
-| Memoria | RSS idle y pico por workload | menor consumo sin desactivar funciones equivalentes |
-| Tamaño | imagen instalada, paquetes y espacio temporal | menor tamaño a igualdad de capacidades |
-| Arranque | firmware→login y servicios listos | menor mediana/p95 sin omitir servicios |
-| Actualizaciones | tiempo, bytes, éxito y rollback | más fiable; no más lento sin razón documentada |
-| Seguridad | CVE explotables, superficie, hardening, SBOM | cero regresiones críticas; vulnerabilidades corregidas a tiempo |
-| Fiabilidad | boot loops, fallos de servicio, recuperación | igual o mejor tasa de éxito |
-| Reproducibilidad | builds bit-a-bit o diferencias explicadas | artefactos reproducibles y procedencia verificable |
-| Compatibilidad | hardware, paquetes y aplicaciones de prueba | no perder compatibilidad esencial |
-| Mantenimiento | tiempo de rebuild, parches, documentación | menor coste operativo medido |
-| Experiencia | instalación, actualización, recuperación, UX | tareas completadas con menos errores y pasos |
-
-Una mejora de rendimiento no compensa un fallo de arranque, una actualización insegura, pérdida de datos o una vulnerabilidad crítica introducida.
-
-### 0.4 Puertas de calidad no negociables
-
-- Ningún secreto, clave privada o credencial dentro de imágenes o logs.
-- Paquetes y artefactos con procedencia y hashes; repositorios de release autenticados.
-- Actualización interrumpida no puede dejar el sistema irrecuperable.
-- Recuperación probada antes de ofrecer actualizaciones automáticas.
-- Pruebas de instalación, arranque, red, almacenamiento, servicios y apagado en CI.
-- Builds de desarrollo sin pruebas nunca se publican como releases verificadas.
-- Rattle/AnTT solo se describen como verificación cuando la prueba cubre realmente el artefacto, sus supuestos y su traducción.
-- El kernel, bootloader y userland upstream no se consideran verificados por usar herramientas Rattle.
-
-
-## 0.5 Línea paralela: Rattle upstream vs Rattle Ronin / Parallel track: upstream Rattle vs Rattle Ronin
-
-Esta comparación es independiente del scorecard de la distribución. Su objetivo es medir el valor añadido del fork y de la integración con ronin-lang frente al Rattle original. La referencia inicial es Anthropic Rattle `main` en el commit `3237c1496bb7566637d2bacf51c67d8c984d4e56`, fijado el 19-12-2026. El protocolo bilingüe, las métricas y los workloads están en [UPSTREAM-RATTLE-COMPARISON.md](../docs/UPSTREAM-RATTLE-COMPARISON.md).
-
-This comparison is independent from the distribution scorecard. It measures the value added by the fork and ronin-lang integration against original Rattle. The initial reference is Anthropic Rattle `main` at commit `3237c1496bb7566637d2bacf51c67d8c984d4e56`, pinned on 2026-12-19. The bilingual protocol, metrics, and workloads are documented in [UPSTREAM-RATTLE-COMPARISON.md](../docs/UPSTREAM-RATTLE-COMPARISON.md).
-
-**Métricas / Metrics:** bootstrap limpio e incremental, latencia de edición, RSS, disco, éxito de compilación, cobertura de tests, obligaciones AnTT, corrección/conformance, compatibilidad y coste de integrar ronin-lang.
-
-**Gate:** A/B pareado con los mismos workloads, commits, host, toolchain y configuración; al menos 10 pares; cachés frías y calientes separadas; JSON/logs por ejecución. No declarar mejora si se omiten pruebas o garantías.
-
-**Gate:** paired A/B with identical workloads, commits, host, toolchain, and configuration; at least 10 pairs; cold and warm caches kept separate; JSON/logs per run. No improvement claim is allowed if tests or guarantees are skipped.
-
-El runner pareado está integrado en `main` mediante PR #18. Su CI de sintaxis y tests unitarios pasó (run 50464359396). Calcula speedup y razón de memoria por pareja, además de victorias/empates/derrotas, sin contar parejas incompletas como éxitos. Sigue pendiente ejecutar una ronda real de al menos 10 pares con commits fijados; no existe todavía una cifra válida de ventaja frente a upstream.
-
-The paired runner is integrated into `main` through PR #18. Its syntax and unit-test CI passed (run 50464359396). It computes per-pair speedup and memory ratio, plus wins/ties/losses, without counting incomplete pairs as successes. A real round of at least 10 pairs with pinned commits remains pending; there is still no valid measured performance claim against upstream.
-
-**Checkpoint ejecutado / Executed checkpoint (2026-12-19):** se ha generado un rootfs Alpine 3.25 x86-64 con OpenRC, musl, BusyBox, kernel `linux-virt` e initramfs. CI verificó el contenido y publicó un artefacto comprimido. La inspección del artefacto reveló checksums con rutas absolutas y un hash vacío en la cuenta root de Alpine; ambos problemas se han corregido y CI ahora exige root bloqueado y checksums relocatables. Esto sigue siendo un rootfs de laboratorio, no una imagen arrancable UEFI. / An Alpine 3.25 x86-64 rootfs with OpenRC, musl, BusyBox, `linux-virt`, and initramfs has been generated. CI inspected and uploaded the compressed artifact. Artifact inspection exposed absolute checksum paths and an empty Alpine root password hash; both have been fixed, and CI now requires a locked root account and relocatable checksums. This remains a laboratory rootfs, not a UEFI-bootable image.
-
-**Prueba de arranque propia / First Rattle Ronin boot test (2026-12-19):** el run 50468018008 construyó una imagen GPT de 1 GiB y arrancó el disco bajo OVMF/QEMU (TCG). El root ext4 se montó por UUID, OpenRC inició, `eth0` obtuvo DHCP y apareció el prompt `rattle-ronin login:`. Los cinco checks del JSON pasaron, incluido el hostname. La integración de RONIN Core pasó en PR #23: run 50469270222 construyó e instaló el APK firmado, comprobó su registro en apk y ejecutó `ronin-core --version` dentro del chroot; run 50469270322 reconstruyó el disco y superó OVMF/QEMU con los cinco checks verdaderos. El APK mide 408.7 KB y el disco resultante tiene SHA256 `74ef282973f05827939614a1f71473b14e41b29349d780170f8bb9228381647f`. Los artefactos de disco y evidencia están publicados. Esto no prueba todavía la ejecución interactiva del CLI dentro del guest ni completa C1. / Run 50468018008 built a 1 GiB GPT disk and booted it under OVMF/QEMU (TCG). The ext4 root mounted by UUID, OpenRC started, `eth0` obtained DHCP, and the `rattle-ronin login:` prompt appeared. All five JSON checks passed, including hostname. The current integration revision adds RONIN Core to the rootfs as an APK signed with an ephemeral CI key; it verifies the installed package and runs `ronin-core --version` in chroot before building the disk.
-
-## 1. Checkpoints
-
-### C0 — Inventario y baseline de Alpine
-
-**Objetivo:** convertir la comparación en una ciencia repetible antes de modificar el sistema.
-
-**Referencia inicial fijada:** Alpine 3.25.1 x86-64, publicado el 15-12-2026; el tag se resolverá y registrará como digest antes de cada medición. La selección se basa en la rama estable actual y su ciclo de soporte publicado por Alpine. (Fuentes: https://alpinelinux.org/posts/alpine-3.25.1-released/ y https://alpinelinux.org/releases/.)
-
-**Instrumentos creados:** `distro/tools/alpine_baseline.py` mide únicamente arranque/huella de contenedor Docker; no equivale a arranque de kernel/VM. `distro/tools/alpine_uefi_smoke.py` prueba la ISO oficial Alpine virt 3.25.1 a través de OVMF/QEMU, consola serie, detección de virtio-net y apagado. Este último es una prueba de referencia upstream, no una imagen Ronin.
-
-**Comparación pareada ejecutada:** `distro/tools/benchmark_rootfs_pair.py` ejecutó 10 parejas alternadas Alpine 3.25.1 vs rootfs Rattle Ronin importado, con 2 vCPU, 1 GiB RAM y red deshabilitada. Alpine: mediana 114,377 ms, p95 5.782,768 ms (un outlier frío); Rattle: mediana 112,578 ms, p95 122,729 ms. En el análisis por parejas, Alpine ganó 6 y Rattle 4; el resultado es inconcluso. Rattle contiene OpenRC, kernel/initramfs y RONIN Core frente a Alpine mínimo, por lo que la comparación no es funcionalmente equivalente. El script ahora añadirá métricas pareadas explícitas al JSON. Esto mide lifecycle de contenedor, no firmware/kernel boot; la comparación UEFI permanece separada. / **Paired comparison executed:** `distro/tools/benchmark_rootfs_pair.py` ran 10 alternating pairs of Alpine 3.25.1 vs the imported Rattle Ronin rootfs, with 2 vCPU, 1 GiB RAM, and networking disabled. Alpine: 114.377 ms median, 5,782.768 ms p95 (one cold outlier); Rattle: 112.578 ms median, 122.729 ms p95. Pairwise analysis favored Alpine in 6 pairs and Rattle in 4; the result is inconclusive. Rattle includes OpenRC, kernel/initramfs, and RONIN Core while Alpine is minimal, so the images are not functionally equivalent. The script will now add explicit paired metrics to the JSON. This measures container lifecycle, not firmware/kernel boot; the UEFI comparison remains separate.
-
-**Primera ejecución container-level (run 50460773962):** CI y artefacto completados, pero la latencia se descartó porque `apk info` intentó refrescar índices por red dentro de cada repetición. Se corrigió el probe para contar paquetes desde `/lib/apk/db/installed`.
-
-**Repetición corregida (run 50461004597):** 10 muestras en GitHub Actions, Alpine `alpine@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e`, imagen Docker no comprimida 8,464,433 bytes, rootfs 8,888 KiB, 16 paquetes, musl y BusyBox presentes, OpenRC ausente en la imagen mínima. Tiempo create/start/probe/stop: mediana 94.809 ms, p95 nearest-rank 3,398.536 ms, mínimo 90.244 ms. El primer arranque fue un outlier frío; se conserva en p95 y no se oculta. Host: 4 vCPU, Intel Xeon 6975P-C, Docker 28.0.4. Es una baseline de contenedor mínimo, no del sistema instalado ni del arranque del kernel. **Primera prueba UEFI/QEMU (run 50461119221):** el transcript demuestra que OVMF inicia GRUB 2.16, arranca Alpine Linux 3.25 (kernel 7.3.9-0-virt), muestra `localhost login:` y acepta login root. El job falló después, al no completar el probe serie largo; el log indica que el comando se quedó en el eco de una línea extensa. Se ha dividido el probe en comandos cortos y se conserva la consola incluso en fallos. Por tanto, el arranque UEFI hasta shell está demostrado; la comprobación automatizada de release, interfaz y apagado aún no ha pasado. Los JSON/logs quedan en artefactos de Actions.
-
-Trabajo:
-- fijar versión estable exacta de Alpine y snapshot de repositorios;
-- registrar kernel, firmware, paquetes, servicios, configuración y arquitectura;
-- crear una matriz de hardware físico y QEMU;
-- definir workloads: arranque, login, red, DNS, almacenamiento, compresión, compilación, actualización y recuperación;
-- construir scripts de medición y un formato JSON versionado;
-- guardar la baseline sin cambios.
-
-**Aceptación:** baseline ejecutada 10 veces en dos perfiles, manifests completos y resultados brutos publicados. Sin baseline no se aprueba ninguna afirmación de superioridad.
-
-### C1 — D0: primera imagen que arranca
-
-**Objetivo:** una imagen de laboratorio reproducible, no todavía una distro instalable.
-
-Trabajo:
-- rootfs Alpine/musl x86-64 con apk, BusyBox y OpenRC;
-- kernel Linux upstream y arranque UEFI/OVMF;
-- consola serie, shell, login de laboratorio no privilegiado;
-- red virtual, DNS y apagado limpio;
-- manifiesto de paquetes, checksums, configuración y logs;
-- automatización QEMU con timeout y detección de errores.
-
-**Aceptación:** 20 arranques consecutivos independientes en QEMU/OVMF; prompt de login por consola serie, hostname, DHCP, ejecución del CLI de RONIN Core dentro del guest y apagado iniciado por ACPI que alcance `Power down`; 0 kernel panic y logs/JSON archivados por ciclo. Rebuild desde cero documentado.  
-**Acceptance:** 20 independent consecutive QEMU/OVMF boots; serial login prompt, hostname, DHCP, RONIN Core CLI execution inside the guest, and an ACPI-initiated shutdown reaching `Power down`; zero kernel panics, with per-cycle logs and JSON archived. A clean rebuild must be documented.  
-**No significa / Does not mean:** instalador, soporte físico amplio ni release pública / installer, broad physical-hardware support, or public release.
-
-### C2 — Sistema mínimo utilizable
-
-**Objetivo:** que sea un sistema administrable y persistente.
-
-Trabajo:
-- usuarios, grupos, sudo/doas, permisos y política de root;
-- almacenamiento persistente, particionado y montaje;
-- OpenRC y dependencias de servicios;
-- DNS, certificados, hora, logs y rotación;
-- configuración de red documentada;
-- herramientas de diagnóstico y rescate.
-
-**Aceptación:** test de creación de usuario, permisos, reinicio con persistencia, red, logs y recuperación de servicios; pruebas negativas de privilegios.
-
-### C3 — Instalador y recuperación
-
-**Objetivo:** instalación real en disco virtual y luego hardware de referencia.
-
-Trabajo:
-- medio live/instalador con particionado seguro;
-- instalación UEFI en disco vacío y preservando datos solo cuando se especifique;
-- configuración inicial y creación de usuario;
-- modo rescate y reparación de arranque;
-- documentación para instalación limpia y recuperación.
-
-**Aceptación:** 30 instalaciones limpias en matriz QEMU; pruebas de disco pequeño, disco lleno, reinicio inesperado y entrada a rescate. Ninguna operación destructiva sin confirmación explícita en el instalador.
-
-### C4 — Actualizaciones seguras y rollback
-
-**Objetivo:** actualizar sin convertir el sistema en una ruleta.
-
-Trabajo:
-- mantener apk como gestor de paquetes;
-- repositorio Ronin firmado y proceso de promoción de paquetes;
-- política de versiones y pinning;
-- estrategia de rollback probada (snapshot/partición A/B u otro mecanismo elegido tras medir);
-- verificación de firmas y hashes;
-- pruebas de corte de energía/red durante descarga e instalación;
-- avisos de seguridad y procedimiento de respuesta.
-
-**Aceptación:** 100 ciclos de actualización/rollback automatizados en discos virtuales, incluidos fallos inyectados; 0 sistemas irrecuperables y 0 pérdida de datos de usuario. El método se elegirá por evidencia, no por moda.
-
-### C5 — Seguridad y cadena de suministro
-
-**Objetivo:** reducir riesgo y hacer auditable cada release.
-
-Trabajo:
-- threat model y límites de confianza;
-- SBOM por imagen y paquetes;
-- builds aisladas, pinning y procedencia;
-- firma de artefactos y rotación/almacenamiento de claves fuera del repositorio;
-- hardening de kernel, servicios, permisos y red;
-- escaneo de vulnerabilidades y política de parcheo;
-- pruebas de configuración, fuzzing donde tenga sentido y revisión externa antes de estable.
-
-**Aceptación:** checklist de seguridad completa, 0 vulnerabilidades críticas/altas conocidas sin mitigación aprobada, SBOM verificable y restauración de claves/proceso de release ensayados. No se promete «seguridad absoluta».
-
-### C6 — Integración Rattle + AnTT
-
-**Objetivo:** que Rattle aporte valor real al sistema sin fingir que reemplaza Linux.
-
-Trabajo incremental:
-1. empaquetar Rattle/AnTT y toolchain fijada;
-2. compilar una utilidad sencilla como proceso Linux normal;
-3. especificar contratos y casos límite;
-4. ejecutar pruebas de AnTT y conformance contra la utilidad de referencia;
-5. comparar tamaño, tiempo, RAM y comportamiento;
-6. integrar solo utilidades que pasen todas las pruebas;
-7. mantener fallback upstream mientras no haya equivalencia demostrada.
-
-Candidatos iniciales: herramientas pequeñas de parsing/validación/configuración, no kernel, init ni gestor de paquetes.
-
-**Aceptación:** al menos una utilidad sustituida, comportamiento equivalente en corpus, pruebas de seguridad y rendimiento pareado; rollback al paquete original documentado.
-
-### C7 — RONIN como herramienta del sistema
-
-**Objetivo:** incluir ronin-lang como herramienta opcional de diagnóstico/modelado, no como componente privilegiado.
-
-Trabajo:
-- empaquetado reproducible y CLI;
-- casos de modelado de recursos del sistema;
-- validación de entradas y límites;
-- comparar resultados con simuladores/referencias independientes;
-- medir consumo y coste operativo.
-
-**Aceptación:** casos reproducibles, resultados consistentes, límites documentados. RONIN no controla scheduler, OOM, red ni almacenamiento en esta fase.
-
-### C8 — Rendimiento y huella: torneo de optimizaciones
-
-**Objetivo:** superar Alpine en los workloads publicados.
-
-Hipótesis por familias:
-- kernel config y módulos realmente necesarios;
-- initramfs y secuencia de servicios;
-- servicios por defecto y activación bajo demanda;
-- compilación de paquetes y flags seguros;
-- filesystem, compresión y opciones de montaje;
-- cachés, logging y rotación;
-- tamaño del rootfs y dependencias;
-- paralelismo ajustado a RAM/CPU;
-- perfiles de servidor, escritorio y rescate separados.
-
-Cada hipótesis tendrá rama, A/B pareado, 10 repeticiones, resultados completos y rollback sencillo. No se combinarán cambios hasta conocer su efecto individual; después se hará torneo de combinaciones.
-
-**Aceptación:** mejoras repetibles frente a Alpine equivalente en al menos 3 workloads de alto valor, sin regresiones en puertas de calidad. Publicar también los workloads donde Ronin pierda.
-
-### C9 — Compatibilidad y hardware real
-
-**Objetivo:** salir de QEMU y funcionar en equipos reales.
-
-Trabajo:
-- matriz de UEFI/BIOS cuando proceda, NVMe/SATA, USB, Ethernet/Wi-Fi y GPU básica;
-- dos o más máquinas x86-64 de perfiles diferentes;
-- pruebas de suspensión/reanudación si se declara soportada;
-- instalador, red, audio/gráficos solo según alcance de edición;
-- pruebas de actualización sobre hardware real.
-
-**Aceptación:** matriz pública con PASS/FAIL/NO TESTED; no convertir un único portátil en declaración de compatibilidad universal.
-
-### C10 — Beta pública
-
-**Objetivo:** que personas externas puedan usarla y reportar problemas.
-
-Trabajo:
-- canal stable/testing y política de soporte;
-- notas de versión y migración;
-- telemetría desactivada por defecto; diagnóstico voluntario;
-- sistema de bugs y clasificación de severidad;
-- documentación de instalación, recuperación, seguridad y desarrollo;
-- reproducir y corregir bugs de usuarios.
-
-**Aceptación:** ciclo beta con cero bugs bloqueantes abiertos, actualización y rollback validados, y releases firmadas.
-
-### C11 — 1.0: distribución mantenible
-
-**Objetivo:** declarar Rattle Ronin una distro, no un experimento.
-
-**Gate de salida:**
-- instalación limpia y recuperación documentadas;
-- actualización firmada y rollback demostrado;
-- soporte de hardware definido y probado;
-- SBOM, procedencia y política de seguridad;
-- builds y pruebas automatizadas;
-- al menos una utilidad Rattle integrada con alcance de verificación explícito;
-- comparación pública con Alpine en todas las métricas del scorecard;
-- ningún fallo crítico conocido sin mitigación;
-- proceso real de mantenimiento y publicación.
-
-La 1.0 no requiere ganar en absolutamente cada métrica. Sí exige demostrar ventajas concretas, no esconder las derrotas y mantener la base segura.
-
-## 1.1 Android como objetivo opcional de 1.0 / Android as an optional 1.0 target
-
-**ES.** Android se evaluará como posible entorno de despliegue para Rattle Ronin 1.0, después de estabilizar la base Linux y el runtime. No se compromete soporte Android durante D0–C10 ni se elige todavía una vía:
-
-- **Termux + proot, sin root:** ejecutar el rootfs Alpine en espacio de usuario, con aislamiento y acceso a dispositivos limitados por Android y proot.
-- **chroot con root:** ejecutar el mismo rootfs junto a Android con mayor acceso al kernel y a dispositivos, sujeto a compatibilidad, permisos y un análisis de seguridad específico.
-
-La decisión se tomará con pruebas en dispositivos reales. Gate mínimo: ARM64/ABI, almacenamiento, red, terminal, consumo de memoria, ciclo de vida en segundo plano, permisos y acceso a aceleradores. No se asumirá que una imagen x86-64 UEFI puede arrancar directamente en Android. El tamaño del rootfs se medirá en el artefacto exacto y se publicará indicando si la cifra es comprimida o instalada.
-
-**EN.** Android will be evaluated as a possible deployment environment for Rattle Ronin 1.0, after the Linux base and runtime are stable. Android support is not committed during D0–C10, and no deployment route is selected yet:
-
-- **Termux + proot, no root:** run the Alpine rootfs in user space, with device access and isolation constrained by Android and proot.
-- **Rooted chroot:** run the same rootfs alongside Android with broader kernel/device access, subject to compatibility, permissions, and a dedicated security review.
-
-The decision will be based on tests on real devices. Minimum gates: ARM64/ABI, storage, networking, terminal use, memory footprint, background lifecycle, permissions, and accelerator access. An x86-64 UEFI image is not assumed to boot directly on Android. Rootfs size will be measured from the exact artifact and clearly labeled as compressed or installed size.
-
-## 2. Matriz de pruebas obligatoria por checkpoint
-
-| Dominio | Prueba automatizada | Evidencia |
-|---|---|---|
-| Build | rebuild limpio, hashes, dependencias fijadas | logs + manifest + SBOM |
-| Boot | UEFI/OVMF, serial console, login, shutdown | serial log + tiempos |
-| Sistema | usuarios, permisos, servicios, persistencia | resultados de integración |
-| Red | DHCP, DNS, ruta, transferencia local | logs + throughput |
-| Storage | lectura/escritura, fsck, disco lleno, reboot | resultados + integridad |
-| Updates | firma, upgrade, interrupción, rollback | estado antes/después |
-| Seguridad | CVE, hardening, permisos, secretos | reportes y excepciones |
-| Rendimiento | arranque, idle, workload y build | JSON bruto + resumen |
-| Compatibilidad | matriz de hardware y periféricos | PASS/FAIL/NO TESTED |
-| Recovery | modo rescate y restauración | logs y checksum de datos |
-
-## 3. Política de decisiones
-
-- Primero medir baseline, luego modificar.
-- Una hipótesis por cambio cuando sea posible.
-- A/B con idéntico workload y condiciones.
-- Mantener la mejor versión estable y una rama de experimento.
-- Adoptar un cambio solo si mejora el objetivo y pasa todos los gates.
-- Si empata dentro del ruido, elegir la opción más simple y mantenible.
-- Si gana en rendimiento pero pierde seguridad/fiabilidad, rechazarla.
-- Toda cifra publicada incluye hardware, versión, comandos, número de repeticiones y dispersión.
-- No se declaran porcentajes de mejora sin resultados reales.
-- No se promete trabajo asíncrono: cada checkpoint se ejecuta y se informa con artefactos verificables.
-
-## 4. Estado inicial (2026-12-19)
-
-| Checkpoint | Estado |
+| Dimensión / Dimension | Evidencia requerida / Required evidence |
 |---|---|
-| Arquitectura Alpine + musl + Linux upstream | decidido |
-| PR de definición de distro | consolidado en main |
-| C0 baseline de Alpine | parcial: container-level (10 muestras) y smoke UEFI/QEMU (release, eth0 y poweroff) pasan; falta baseline del sistema con OpenRC y perfiles adicionales |
-| C1 D0 imagen arrancable | disco GPT/UEFI con RONIN Core integrado arranca con hostname, login serie y DHCP (PR #23); matriz de 20 arranques y apagado ACPI limpio en validación; falta primer usuario no privilegiado |
-| C2 sistema utilizable | pendiente |
-| C3 instalador y recovery | pendiente |
-| C4 updates y rollback | pendiente |
-| C5 seguridad/cadena de suministro | pendiente |
-| C6 integración Rattle/AnTT | pendiente |
-| C7 herramienta RONIN | runtime Rust integrado; APK firmado instalado en rootfs y `ronin-core --version` ejecutado en chroot; disco UEFI resultante arranca (PR #23, runs 50469270222/50469270322); pendiente uso funcional dentro del guest y suite de casos reales |
-| C8 torneo de rendimiento | pendiente |
-| C9 hardware real | pendiente |
-| C10 beta | pendiente |
-| C11 1.0 | pendiente |
+| Arranque / Boot | Firmware a login, servicios listos y apagado limpio / Firmware-to-login, ready services, and clean shutdown |
+| Rendimiento / Performance | Latencia y throughput en workloads representativos / Latency and throughput on representative workloads |
+| Memoria / Memory | Reposo y pico bajo carga / Idle and workload peak |
+| Tamaño / Size | Imagen, rootfs instalado, paquetes y dependencias / Image, installed rootfs, packages, and dependencies |
+| Actualizaciones / Updates | Firma, tiempo, interrupción y rollback / Signing, time, interruption, and rollback |
+| Seguridad / Security | CVE, hardening, permisos y cadena de suministro / CVEs, hardening, permissions, and supply chain |
+| Fiabilidad / Reliability | Arranques, servicios, persistencia y recuperación / Boots, services, persistence, and recovery |
+| Reproducibilidad / Reproducibility | Fuentes, hashes y builds repetibles / Sources, hashes, and repeatable builds |
+| Compatibilidad / Compatibility | Hardware y periféricos probados / Tested hardware and peripherals |
+| Mantenimiento / Maintenance | Coste de rebuild, actualización e incidencias / Rebuild, update, and incident-handling cost |
 
-**Siguiente acción ejecutable:** baseline Alpine container y smoke UEFI/QEMU upstream ya validados en CI (runs 50461004597 y 50461400398); completar baseline del sistema con OpenRC y perfiles adicionales antes de optimizar. En paralelo, implementar el runner A/B upstream/fork. Después construir C1 en pasos pequeños y probar cada artefacto en QEMU/OVMF. No declarar ningún checkpoint terminado por tener solo documentación.
+### 0.3 Puertas de calidad / Non-negotiable quality gates
+
+- No declarar un checkpoint completo por tener solo documentación. / Documentation alone never completes a checkpoint.
+- No fusionar una matriz de fiabilidad si falta una sola condición de aceptación. / Do not merge a reliability matrix while any acceptance condition is missing.
+- No afirmar seguridad, compatibilidad o rendimiento global a partir de un smoke test. / Do not claim global security, compatibility, or performance from a smoke test.
+- Mantener rollback sencillo y evidencia reproducible para cada cambio experimental. / Keep experimental changes reversible and evidence reproducible.
+
+## 1. Checkpoints / Checkpoints
+
+### C0 — Inventario y baseline de Alpine / Alpine inventory and baseline
+
+**Objetivo / Goal:** fijar una referencia upstream medible antes de atribuir mejoras a Rattle Ronin. / Establish a measurable upstream reference before attributing improvements to Rattle Ronin.
+
+**Trabajo / Work:**
+- Inventario de paquetes, servicios, kernel, libc, almacenamiento y configuración. / Inventory packages, services, kernel, libc, storage, and configuration.
+- Baseline de contenedor, rootfs, UEFI/OVMF y perfiles de sistema. / Container, rootfs, UEFI/OVMF, and system-profile baselines.
+- Registrar host, versiones, límites y artefactos. / Record host, versions, limits, and artifacts.
+
+**Aceptación / Acceptance:** baselines repetibles, protocolos públicos y limitaciones declaradas. / Repeatable baselines, public protocols, and stated limitations.
+
+**Estado / Status: PARCIAL / PARTIAL.** Alpine 3.25.1 container baseline de diez muestras y smoke UEFI/OVMF upstream pasan. Falta baseline equivalente con OpenRC y perfiles adicionales. / The ten-sample Alpine 3.25.1 container baseline and upstream UEFI/OVMF smoke test pass. Equivalent OpenRC and additional system-profile baselines remain.
+
+### C1 — D0: primera imagen que arranca / First bootable image
+
+**Objetivo / Goal:** producir una imagen GPT/UEFI de laboratorio que arranque repetidamente y se apague limpiamente. / Produce a GPT/UEFI laboratory image that boots repeatedly and shuts down cleanly.
+
+**Trabajo / Work:**
+- Rootfs Alpine 3.25/musl con OpenRC, apk, kernel virt e initramfs. / Alpine 3.25/musl rootfs with OpenRC, apk, virt kernel, and initramfs.
+- Disco GPT con ESP FAT32, GRUB EFI y partición root ext4. / GPT disk with FAT32 ESP, GRUB EFI, and ext4 root partition.
+- Hostname, consola serie, DHCP y ejecución del smoke test RONIN Core dentro del guest. / Hostname, serial console, DHCP, and RONIN Core smoke test inside the guest.
+- Matriz de 20 ciclos independientes: cinco grupos por cuatro ciclos. Cada ciclo debe demostrar login, DHCP, CLI RONIN, evento ACPI, marcador del handler, Power down del kernel y salida limpia de QEMU. / Matrix of 20 independent cycles: five groups of four. Each cycle must demonstrate login, DHCP, RONIN CLI, ACPI event, handler marker, kernel Power down, and clean QEMU exit.
+- Diagnóstico evtest no invasivo del dispositivo Power Button para distinguir evento ausente, evento no procesado y fallo del handler. / Non-invasive evtest diagnostics for the Power Button device to distinguish a missing event, an unprocessed event, and a handler failure.
+
+**Aceptación / Acceptance:** 20/20 ciclos completos con evidencia serial/JSON; root sigue bloqueado; sin credenciales por defecto; no contar un quit del monitor como apagado limpio. / 20/20 complete cycles with serial/JSON evidence; root remains locked; no default credentials; a monitor quit does not count as clean shutdown.
+
+**Estado / Status: EN VALIDACIÓN / UNDER VALIDATION.** El rootfs y el disco GPT/UEFI se construyeron correctamente en el run [50481523564](https://github.com/orbitalronin94/rattle/actions/runs/50481523564). El run ejecuta cinco grupos de cuatro ciclos; los cinco seguían en curso en la última consulta. Se añadió evtest para observar eventos del botón de encendido. No hay todavía evidencia suficiente para contar 20 apagados limpios; C1 no está completo y la PR [#24](https://github.com/orbitalronin94/rattle/pull/24) permanece abierta como draft. / Rootfs and GPT/UEFI disk construction succeeded in run [50481523564](https://github.com/orbitalronin94/rattle/actions/runs/50481523564). The run is executing five groups of four cycles; all five were still in progress at the latest check. evtest was added to observe power-button events. There is not yet enough evidence to count 20 clean shutdowns; C1 is incomplete and [PR #24](https://github.com/orbitalronin94/rattle/pull/24) remains open as a draft.
+
+### C2 — Sistema mínimo utilizable / Usable minimal system
+
+**Objetivo / Goal:** crear un primer arranque seguro y un sistema utilizable sin iniciar sesión como root. / Provide a secure first boot and a usable system without logging in as root.
+
+**Trabajo / Work:**
+- Crear usuario local de forma interactiva en primer arranque; contraseña sin eco y sin secretos en logs. / Create a local user interactively on first boot; password input must not echo and secrets must not enter logs.
+- Privilegios administrativos explícitos, mínimos y auditables. / Explicit, minimal, auditable administrative privileges.
+- Idempotencia, recuperación tras interrupción y persistencia. / Idempotency, interrupted-setup recovery, and persistence.
+- Red, shell, almacenamiento y servicios básicos. / Networking, shell, storage, and basic services.
+
+**Aceptación / Acceptance:** login no-root, elevación autenticada, reinicio persistente y pruebas de interrupción/manipulación del marcador. / Non-root login, authenticated elevation, persistence across reboot, and interrupted-setup/marker-tampering tests.
+
+**Estado / Status: PENDIENTE / PENDING.** El diseño de primer arranque está documentado en PR #26; no se implementa hasta cerrar C1. / First-boot design is documented in PR #26; implementation waits for C1.
+
+### C3 — Instalador y recuperación / Installer and recovery
+
+**Objetivo / Goal:** instalar en hardware o VM y recuperar un sistema dañado. / Install on hardware or a VM and recover a damaged system.
+
+**Trabajo / Work:** particionado seguro, detección de destino, confirmación destructiva, instalación de bootloader, modo rescate, backup y restauración. / Safe partitioning, target detection, destructive-operation confirmation, bootloader installation, rescue mode, backup, and restore.
+
+**Aceptación / Acceptance:** instalación limpia y recuperación demostradas en VM y hardware de prueba; sin tocar discos no seleccionados. / Clean installation and recovery demonstrated in a VM and test hardware; no unselected disk may be modified.
+
+**Estado / Status: PENDIENTE / PENDING.**
+
+### C4 — Actualizaciones seguras y rollback / Safe updates and rollback
+
+**Objetivo / Goal:** actualizar con integridad y volver a un estado funcional tras un fallo. / Update with integrity and return to a working state after failure.
+
+**Trabajo / Work:** repositorios firmados, versiones fijadas, transacciones, snapshots o mecanismo equivalente, actualización interrumpida y rollback. / Signed repositories, pinned versions, transactions, snapshots or equivalent mechanism, interrupted-update tests, and rollback.
+
+**Aceptación / Acceptance:** actualización autenticada y rollback probado tras interrupción inducida. / Authenticated update and rollback proven after an induced interruption.
+
+**Estado / Status: PENDIENTE / PENDING.**
+
+### C5 — Seguridad y cadena de suministro / Security and supply chain
+
+**Objetivo / Goal:** poder auditar qué se construyó, con qué fuentes y qué permisos. / Make it possible to audit what was built, from which sources, and with which permissions.
+
+**Trabajo / Work:** SBOM, hashes, procedencia, claves y rotación, permisos, CVE, hardening y política de divulgación. / SBOM, hashes, provenance, keys and rotation, permissions, CVEs, hardening, and disclosure policy.
+
+**Aceptación / Acceptance:** artefactos verificables, secretos fuera del rootfs, política de actualización de seguridad y excepciones documentadas. / Verifiable artifacts, secrets excluded from rootfs, security-update policy, and documented exceptions.
+
+**Estado / Status: PENDIENTE / PENDING.** Existen checksums y firma efímera del APK en CI; todavía no equivalen a una cadena de suministro de release. / CI produces checksums and an ephemeral APK signature; this is not yet a release-grade supply chain.
+
+### C6 — Integración Rattle + AnTT / Rattle + AnTT integration
+
+**Objetivo / Goal:** integrar herramientas formales de forma acotada y con garantías explícitas. / Integrate formal tools within bounded scopes and explicit guarantees.
+
+**Trabajo / Work:** fijar versiones, probar toolchain, documentar trusted base, ejecutar ejemplos y delimitar qué se verifica y qué no. / Pin versions, test the toolchain, document the trusted base, run examples, and define exactly what is and is not verified.
+
+**Aceptación / Acceptance:** builds reproducibles, pruebas de regresión y claims limitados a las obligaciones realmente comprobadas. / Reproducible builds, regression tests, and claims limited to obligations actually checked.
+
+**Estado / Status: PENDIENTE / PENDING.** El fork y la documentación existen; falta una integración de distro con garantías de extremo a extremo. / The fork and documentation exist; end-to-end distribution integration guarantees remain.
+
+### C7 — RONIN Core como herramienta / RONIN Core as a system tool
+
+**Objetivo / Goal:** distribuir una herramienta útil de modelado de sistemas finitos, sin convertirla en dependencia crítica del arranque. / Ship a useful finite-system modelling tool without making it a boot-critical dependency.
+
+**Trabajo / Work:** runtime Rust, parser/solver/simulator/IR/CLI, paquete APK, fixtures, paridad con oracle Python y casos de uso reales. / Rust runtime, parser/solver/simulator/IR/CLI, APK package, fixtures, Python-oracle parity, and real use cases.
+
+**Aceptación / Acceptance:** suite funcional, paquete verificable, documentación y límites matemáticos explícitos. / Functional suite, verifiable package, documentation, and explicit mathematical limits.
+
+**Estado / Status: PARCIAL / PARTIAL.** Runtime Rust integrado; pruebas de paridad de solver, parser, IR y simulación pasan; APK firmado instalado en rootfs y CLI ejecutado en guest. Falta suite funcional más amplia dentro de la imagen. / Rust runtime integrated; solver, parser, IR, and simulation parity tests pass; signed APK installed in rootfs and CLI executed in guest. A broader functional suite inside the image remains.
+
+### C8 — Rendimiento y huella / Performance and footprint tournament
+
+**Objetivo / Goal:** mejorar el sistema completo sin ocultar costes ni comparar imágenes no equivalentes como si lo fueran. / Improve the complete system without hiding costs or treating non-equivalent images as equivalent.
+
+**Trabajo / Work:** A/B pareado con Alpine equivalente; medir boot, memoria, latencia, throughput, tamaño y coste de mantenimiento; torneo de hipótesis individuales y combinaciones. / Paired A/B against equivalent Alpine; measure boot, memory, latency, throughput, size, and maintenance cost; tournament individual hypotheses and combinations.
+
+**Aceptación / Acceptance:** mejoras repetibles en al menos tres workloads de alto valor, sin regresiones en puertas de calidad; publicar también pérdidas. / Repeatable improvements on at least three high-value workloads, with no quality-gate regressions; publish losses too.
+
+**Estado / Status: PENDIENTE / PENDING.** El benchmark Docker actual es diagnóstico limitado, no una victoria de rendimiento. Run [50481523599](https://github.com/orbitalronin94/rattle/actions/runs/50481523599): diez parejas; mediana Alpine 180,697 ms y Rattle 191,191 ms; Rattle 1 win y Alpine 9. Imágenes no equivalentes (16 vs 43 paquetes; 8.888 vs 81.864 KiB de rootfs). / The current Docker benchmark is limited diagnostic evidence, not a performance win. Run [50481523599](https://github.com/orbitalronin94/rattle/actions/runs/50481523599): ten pairs; Alpine median 180.697 ms and Rattle 191.191 ms; Rattle 1 win and Alpine 9. Images are not equivalent (16 vs 43 packages; 8,888 vs 81,864 KiB rootfs).
+
+### C9 — Compatibilidad y hardware real / Real hardware and compatibility
+
+**Objetivo / Goal:** salir de QEMU y definir una matriz real de hardware soportado. / Move beyond QEMU and define a real supported-hardware matrix.
+
+**Trabajo / Work:** dos o más perfiles x86-64; UEFI/BIOS cuando proceda, NVMe/SATA, USB, Ethernet/Wi-Fi, GPU básica, suspensión y reanudación si se soportan. / Two or more x86-64 profiles; UEFI/BIOS where applicable, NVMe/SATA, USB, Ethernet/Wi-Fi, basic GPU, and suspend/resume if supported.
+
+**Aceptación / Acceptance:** matriz pública PASS/FAIL/NOT TESTED; no extrapolar desde un único equipo. / Public PASS/FAIL/NOT TESTED matrix; no extrapolation from a single machine.
+
+**Estado / Status: PENDIENTE / PENDING.**
+
+### C10 — Beta pública / Public beta
+
+**Objetivo / Goal:** permitir pruebas externas con canales, soporte y comunicación claros. / Enable external testing with clear channels, support, and communication.
+
+**Trabajo / Work:** stable/testing, notas de versión, migración, diagnóstico voluntario, bug tracker, documentación y releases firmadas. / Stable/testing channels, release notes, migration, opt-in diagnostics, bug tracking, documentation, and signed releases.
+
+**Aceptación / Acceptance:** ciclo beta sin bugs bloqueantes abiertos, actualización y rollback validados, releases firmadas. / Beta cycle with no open blocking bugs, validated update and rollback, and signed releases.
+
+**Estado / Status: PENDIENTE / PENDING.**
+
+### C11 — 1.0: distribución mantenible / Maintainable distribution
+
+**Objetivo / Goal:** declarar Rattle Ronin una distro mantenible, no un experimento. / Declare Rattle Ronin a maintainable distribution, not an experiment.
+
+**Gate de salida / Release gate:**
+- Instalación limpia y recuperación documentadas. / Documented clean installation and recovery.
+- Actualización firmada y rollback demostrado. / Signed update and demonstrated rollback.
+- Hardware soportado definido y probado. / Supported hardware defined and tested.
+- SBOM, procedencia y política de seguridad. / SBOM, provenance, and security policy.
+- Builds y pruebas automatizadas. / Automated builds and tests.
+- Herramientas Rattle integradas con alcance de verificación explícito. / Rattle tools integrated with explicit verification scope.
+- Comparación pública con Alpine y publicación de resultados negativos. / Public comparison with Alpine and publication of negative results.
+- Ningún fallo crítico conocido sin mitigación. / No known critical issue without mitigation.
+- Proceso real de mantenimiento y publicación. / Real maintenance and release process.
+
+**Estado / Status: PENDIENTE / PENDING.**
+
+## 1.1 Android como objetivo opcional de v1 / Android as an optional v1 target
+
+**Visión / Vision.** La meta es ofrecer en v1 un entorno Linux de usuario ARM64 utilizable desde Android, manteniendo Android como sistema anfitrión. No es una ROM, no reemplaza el kernel Android y no arranca directamente la imagen x86-64/UEFI de escritorio. / The v1 goal is to provide an ARM64 Linux user-space environment usable from Android while keeping Android as the host system. It is not a ROM, does not replace the Android kernel, and does not directly boot the desktop x86-64/UEFI image.
+
+**Ruta candidata A — Termux + proot, sin root / Candidate route A — Termux + proot, no root.** Menor fricción y riesgo; ejecutar Alpine/musl y herramientas RONIN en espacio de usuario. Limitaciones: aislamiento y acceso a dispositivos mediados por Android/proot; no hay init/boot independiente ni equivalencia con una distro instalada. / Lower friction and risk; run Alpine/musl and RONIN tools in user space. Limitations: isolation and device access are mediated by Android/proot; there is no independent init/boot or equivalence to an installed distribution.
+
+**Ruta candidata B — chroot con root / Candidate route B — rooted chroot.** Más control sobre filesystem, procesos y dispositivos en equipos rooteados; exige permisos, compatibilidad, hardening y mantenimiento específicos. Aumenta el riesgo y no será predeterminada sin pruebas. / More control over filesystem, processes, and devices on rooted devices; requires dedicated permissions, compatibility, hardening, and maintenance work. It increases risk and will not be the default without testing.
+
+**Decisión / Decision.** Aplazada. No se elige entre A y B hasta probar ambas en hardware real. / Deferred. No choice between A and B until both have been tested on real hardware.
+
+**Gates Android / Android gates:**
+- ABI y arquitectura ARM64; toolchain y paquetes nativos. / ARM64 architecture and ABI; native toolchain and packages.
+- Almacenamiento, permisos, red y terminal. / Storage, permissions, networking, and terminal.
+- Memoria, límites térmicos y ciclo de vida en segundo plano. / Memory, thermal limits, and background lifecycle.
+- Compatibilidad de servicios y procesos con el host Android. / Service and process compatibility with the Android host.
+- Aislamiento, seguridad y modelo de actualización. / Isolation, security, and update model.
+- Acceso a aceleradores solo si existe API y hardware compatible; no prometer GPU/NPU antes de medir. / Accelerator access only where compatible hardware and APIs exist; do not promise GPU/NPU support before measurement.
+
+**Estado / Status: OBJETIVO FUTURO, NO IMPLEMENTADO / FUTURE TARGET, NOT IMPLEMENTED.** Android no bloquea el trabajo x86-64 actual; se abordará tras estabilizar la base Linux y el runtime. / Android does not block current x86-64 work; it will be addressed after the Linux base and runtime are stable.
+
+## 2. Matriz de pruebas obligatoria / Mandatory test matrix
+
+| Dominio / Domain | Prueba / Test | Evidencia / Evidence |
+|---|---|---|
+| Build | Rebuild limpio y hashes / Clean rebuild and hashes | Logs, manifest, SBOM |
+| Boot | UEFI/OVMF, login, shutdown | Serial logs and timings |
+| Sistema / System | Usuarios, permisos, servicios, persistencia / Users, permissions, services, persistence | Integration results |
+| Red / Network | DHCP, DNS, rutas y transferencia / DHCP, DNS, routes, transfer | Logs and throughput |
+| Storage | Lectura, escritura, fsck, disco lleno, reboot / Read, write, fsck, full disk, reboot | Results and integrity checks |
+| Updates | Firma, upgrade, interrupción y rollback / Signing, upgrade, interruption, rollback | Before/after state |
+| Seguridad / Security | CVE, hardening, secretos / CVEs, hardening, secrets | Reports and exceptions |
+| Rendimiento / Performance | Boot, idle, workload, build | Raw JSON and summary |
+| Compatibilidad / Compatibility | Hardware y periféricos / Hardware and peripherals | PASS/FAIL/NOT TESTED |
+| Recovery | Rescue and restore | Logs and data checksums |
+
+## 3. Política de decisiones / Decision policy
+
+- Medir baseline antes de modificar. / Measure the baseline before changing anything.
+- Una hipótesis por cambio cuando sea posible. / Prefer one hypothesis per change.
+- A/B con workload y condiciones idénticas. / Use identical workloads and conditions for A/B.
+- Mantener una versión estable y una rama experimental. / Keep a stable version and an experimental branch.
+- Adoptar solo cambios que mejoren el objetivo y pasen todos los gates. / Adopt only changes that improve the target and pass every gate.
+- En empate, elegir la opción más simple y mantenible. / In a tie, choose the simpler, more maintainable option.
+- Si gana en rendimiento pero pierde seguridad o fiabilidad, rechazar. / Reject performance gains that reduce security or reliability.
+- Cada cifra publicada debe incluir hardware, versión, comandos, repeticiones y dispersión. / Every published figure must include hardware, version, commands, repetitions, and spread.
+- No declarar porcentajes sin datos reales. / Do not publish improvement percentages without real data.
+- No prometer trabajo asíncrono: cada avance se ejecuta y se informa con evidencia. / Do not promise background work: every advancement is executed and reported with evidence.
+
+## 4. Estado consolidado / Consolidated status (2026-12-19)
+
+| Área / Area | Estado / Status |
+|---|---|
+| Arquitectura Alpine + musl + Linux upstream / Architecture | Decidida / Decided |
+| Integración inicial de RONIN Core / Initial RONIN Core integration | Rust runtime, parity CI, APK, guest smoke test |
+| Rootfs Alpine 3.25 / Alpine rootfs | Build CI pasa / CI build passes |
+| Disco GPT/UEFI / GPT/UEFI disk | Build CI pasa; guest boot previously demonstrated / CI build passes; guest boot previously demonstrated |
+| C1 20 ciclos ACPI / C1 20 ACPI cycles | En validación; sin 20/20 confirmados / Under validation; no 20/20 confirmation |
+| C2 primer usuario / First user | Diseño en PR #26; bloqueado por C1 / Design in PR #26; gated on C1 |
+| Android v1 | Objetivo opcional; Termux/proot vs rooted chroot sin decidir / Optional target; Termux/proot vs rooted chroot undecided |
+| C0/C8 benchmarks | Container baseline only; feature-equivalent and UEFI pair tests still needed / Solo baseline de contenedor; faltan comparación equivalente y boot UEFI pareado |
+
+**Siguiente acción ejecutable / Next executable action:** terminar el run UEFI actual, inspeccionar evtest y logs seriales de los cinco grupos, identificar la capa ACPI que falla y repetir hasta 20/20 ciclos completos. No fusionar PR #24 antes de cumplir la aceptación C1. Después desbloquear la implementación C2. / Finish the current UEFI run, inspect evtest and serial logs from all five groups, identify the failing ACPI layer, and repeat until 20/20 complete cycles. Do not merge PR #24 before C1 acceptance. Then unblock C2 implementation.
