@@ -65,6 +65,10 @@ Una mejora de rendimiento no compensa un fallo de arranque, una actualización i
 
 **Objetivo:** convertir la comparación en una ciencia repetible antes de modificar el sistema.
 
+**Referencia inicial fijada:** Alpine 3.25.1 x86-64, publicado el 15-12-2026; el tag se resolverá y registrará como digest antes de cada medición. La selección se basa en la rama estable actual y su ciclo de soporte publicado por Alpine. (Fuentes: https://alpinelinux.org/posts/alpine-3.25.1-released/ y https://alpinelinux.org/releases/.)
+
+**Primer instrumento creado:** `distro/tools/alpine_baseline.py` y el workflow manual/por cambios `ronin-distro-baseline.yml`. Este mide únicamente arranque de contenedor Docker y huella del contenedor; no es una medición de arranque de kernel/VM. La primera ejecución sigue pendiente.
+
 Trabajo:
 - fijar versión estable exacta de Alpine y snapshot de repositorios;
 - registrar kernel, firmware, paquetes, servicios, configuración y arquitectura;
@@ -274,7 +278,7 @@ La 1.0 no requiere ganar en absolutamente cada métrica. Sí exige demostrar ven
 |---|---|
 | Arquitectura Alpine + musl + Linux upstream | decidido |
 | PR de definición de distro | abierto; pendiente de merge |
-| C0 baseline de Alpine | pendiente |
+| C0 baseline de Alpine | en preparación: Alpine 3.25.1 fijado; harness container-level añadido; ejecución empírica pendiente |
 | C1 D0 imagen arrancable | pendiente |
 | C2 sistema utilizable | pendiente |
 | C3 instalador y recovery | pendiente |
