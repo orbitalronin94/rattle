@@ -137,7 +137,7 @@ Run [50517438052](https://github.com/orbitalronin94/rattle/actions/runs/50517438
 - Mediana de arranque absoluta: Alpine **36,640 s**; Rattle **36,912 s** (Rattle 0,272 s más lento). La mediana de ratios pareados de arranque fue 1,0007, pero no elimina esta diferencia de medianas absolutas ni las cuatro derrotas de ciclo.
 - Gate: **FAIL**. No declarar victoria de arranque ni de v1. Evidencia limitada a QEMU TCG en GitHub Actions, no hardware físico.
 
-La PR #44 probó un launcher gzip autoextraíble que ejecuta el payload desde un fichero privado en tmpfs. La primera matriz [50522803288](https://github.com/orbitalronin94/rattle/actions/runs/50522803288) ganó 10/10 ciclos (ratios medianos pareados: boot 1,0078; apagado 1,1057; ciclo 1,0182), pero la repetición reforzada [50534566997](https://github.com/orbitalronin94/rattle/actions/runs/50534566997) solo ganó 8/10 ciclos, perdió 2, ganó 7/10 arranques y 10/10 apagados; ratios medianos: boot 1,0039; apagado 1,1000; ciclo 1,0153. Gate estricto FAIL; PR #44 se cerró sin fusionar. La siguiente hipótesis es eliminar el launcher por completo e instalar el script C2 auditado directamente, igual que hace la referencia Alpine: PR #45, todavía en CI. Ninguna de estas pruebas QEMU/TCG demuestra rendimiento en hardware físico.
+La PR #44 probó un launcher gzip autoextraíble que ejecuta el payload desde un fichero privado en tmpfs. La primera matriz [50522803288](https://github.com/orbitalronin94/rattle/actions/runs/50522803288) ganó 10/10 ciclos (ratios medianos pareados: boot 1,0078; apagado 1,1057; ciclo 1,0182), pero la repetición reforzada [50534566997](https://github.com/orbitalronin94/rattle/actions/runs/50534566997) solo ganó 8/10 ciclos, perdió 2, ganó 7/10 arranques y 10/10 apagados; ratios medianos: boot 1,0039; apagado 1,1000; ciclo 1,0153. Gate estricto FAIL; PR #44 se cerró sin fusionar. PR #45 instaló el script C2 directamente, igual que Alpine. Su matriz [50535611336](https://github.com/orbitalronin94/rattle/actions/runs/50535611336) ganó 7/10 ciclos, perdió 3; boot 6/10 y apagado 10/10. Ratios medianos pareados: boot 1,0053, apagado 1,0958 y ciclo 1,0181; medianas absolutas boot Alpine 37,980 s vs Rattle 38,093 s. Gate UEFI FAIL; PR #45 se cerró sin fusionar. La fiabilidad sí pasó 20/20 ciclos en [50535611375](https://github.com/orbitalronin94/rattle/actions/runs/50535611375). PR #46 añade tiempos por fase para localizar el cuello de botella antes de cambiar servicios OpenRC o kernel. Ninguna prueba QEMU/TCG demuestra rendimiento en hardware físico. Ninguna de estas pruebas QEMU/TCG demuestra rendimiento en hardware físico.
 
 ### Comparación de ciclo de vida de contenedores
 
@@ -166,7 +166,7 @@ La decisión está aplazada. Antes de anunciar soporte se probarán dispositivos
 | C5 | Seguridad y cadena de suministro | Parcial: SBOM 10/10 y escaneo 11/11; firma de releases y política CVE pendientes |
 | C6 | Integración Rattle + AnTT | Pendiente |
 | C7 | RONIN Core como herramienta de la distro | Runtime, APK y smoke guest; suite funcional ampliada pendiente |
-| C8 | Torneo de rendimiento | PR #44 rechazado: repetición 8/10, gate FAIL; PR #45 prueba script C2 directo, CI en curso |
+| C8 | Torneo de rendimiento | PR #44 y #45 rechazadas por gate UEFI; contenedor también FAIL; PR #46 instrumenta fases de arranque |
 | C9 | Pruebas en hardware real | Pendiente |
 | C10 | Beta pública | Pendiente |
 | C11 | Rattle Ronin 1.0 mantenible | Pendiente |
@@ -337,7 +337,7 @@ Run [50517438052](https://github.com/orbitalronin94/rattle/actions/runs/50517438
 - Absolute median boot: Alpine **36.640 s**; Rattle **36.912 s** (Rattle 0.272 s slower). The median paired boot ratio was 1.0007, but that does not erase the slower absolute median or four full-cycle losses.
 - Gate: **FAIL**. Do not claim a boot or v1 win. Evidence is limited to QEMU TCG on GitHub Actions, not physical hardware.
 
-PR #44 tested a gzip self-extracting launcher that executes its payload from a private tmpfs file. The first matrix [50522803288](https://github.com/orbitalronin94/rattle/actions/runs/50522803288) won 10/10 cycles (median paired ratios: boot 1.0078; shutdown 1.1057; cycle 1.0182), but the hardened repeat [50534566997](https://github.com/orbitalronin94/rattle/actions/runs/50534566997) won only 8/10 cycles, lost 2, won 7/10 boots and 10/10 shutdowns; median ratios: boot 1.0039; shutdown 1.1000; cycle 1.0153. Strict gate FAIL; PR #44 was closed without merging. The next hypothesis removes the launcher entirely and installs the audited C2 script directly, as the Alpine reference does: PR #45, currently in CI. None of these QEMU/TCG tests proves physical-hardware performance.
+PR #44 tested a gzip self-extracting launcher that executes its payload from a private tmpfs file. The first matrix [50522803288](https://github.com/orbitalronin94/rattle/actions/runs/50522803288) won 10/10 cycles (median paired ratios: boot 1.0078; shutdown 1.1057; cycle 1.0182), but the hardened repeat [50534566997](https://github.com/orbitalronin94/rattle/actions/runs/50534566997) won only 8/10 cycles, lost 2, won 7/10 boots and 10/10 shutdowns; median ratios: boot 1.0039; shutdown 1.1000; cycle 1.0153. Strict gate FAIL; PR #44 was closed without merging. PR #45 installed the C2 script directly, matching Alpine. Its matrix [50535611336](https://github.com/orbitalronin94/rattle/actions/runs/50535611336) won 7/10 cycles and lost 3; boot won 6/10 and shutdown 10/10. Median paired ratios: boot 1.0053, shutdown 1.0958, cycle 1.0181; absolute median boot Alpine 37.980 s vs Rattle 38.093 s. UEFI gate FAIL; PR #45 was closed without merging. Reliability did pass 20/20 cycles in [50535611375](https://github.com/orbitalronin94/rattle/actions/runs/50535611375). PR #46 adds per-stage timings to locate the bottleneck before changing OpenRC services or kernel settings. None of these QEMU/TCG tests proves physical-hardware performance. None of these QEMU/TCG tests proves physical-hardware performance.
 
 ### Container lifecycle comparison
 
@@ -366,7 +366,7 @@ The decision is deferred. Before announcing support, real ARM64 devices will be 
 | C5 | Security and supply chain | Partial: SBOM 10/10 and secret scan 11/11; release signing and CVE policy pending |
 | C6 | Rattle + AnTT integration | Pending |
 | C7 | RONIN Core as a distribution tool | Runtime, APK, and guest smoke test; expanded functional suite pending |
-| C8 | Performance tournament | PR #44 rejected: repeat 8/10, gate FAIL; PR #45 tests direct C2 script, CI running |
+| C8 | Performance tournament | PR #44 and #45 rejected by UEFI gate; container gate also FAIL; PR #46 instruments boot stages |
 | C9 | Real hardware testing | Pending |
 | C10 | Public beta | Pending |
 | C11 | Maintainable Rattle Ronin 1.0 | Pending |
