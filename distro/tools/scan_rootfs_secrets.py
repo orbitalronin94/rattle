@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Read-only secret and credential-policy scan for a rootfs tar archive."""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import tarfile
+from pathlib import Path
+from typing import Any, BinaryIO
+
+SECRET_PATTERNS = {
+    "private_key_pem": re.compile(
+        rb"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"
+        rb"|-----BEGIN PGP PRIVATE KEY BLOCK-----"
+    ),
+    "github_token": re.compile(rb"(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})"),
+    "aws_access_key": re.compile(rb"AKIA[0-9A-Z]{16}"),
+    "slack_token": re.compile(rb"xox[baprs]-[A-Za-z0-9-]{10,}"),
+}
+
+
+class SecretScanError(ValueError):
+    """Raised when the rootfs fails a credential-safety check."""
+
+
+def normalized_member_path(name: str) -> str:
+    return name.removeprefix("./").lstrip("/")
+
+
+def read_member(archive: tarfile.TarFile, member: tarfile.TarInfo) -> bytes:
+    stream: BinaryIO | None = archive.extractfile(member)
+    if stream is None:
+        raise SecretScanError(f"Cannot read rootfs member {member.name}.")
+    with stream:
+        return stream.read()
+
+
+def scan_rootfs(rootfs_tar: Path) -> dict[str, Any]:
+    try:
+        with tarfile.open(rootfs_tar, "r:gz") as archive:
+            members = archive.getmembers()
+            shadow_members = [
+                m for m in members if normalized_member_path(m.name) == "etc/shadow" and m.isfile()
+            ]
+            if len(shadow_members) != 1:
+                raise SecretScanError("Rootfs must contain exactly one regular /etc/shadow file.")
+            shadow = read_member(archive, shadow_members[0]).decode("utf-8", errors="strict")
+            root_entries = [line.split(":") for line in shadow.splitlines() if line.startswith("root:")]
+            if len(root_entries) != 1 or len(root_entries[0]) < 2:
+                raise SecretScanError("Root account entry is missing or ambiguous in /etc/shadow.")
+            root_hash = root_entries[0][1]
+            if not root_hash.startswith(("!", "*")):
+                raise SecretScanError("Root account is not locked.")
+
+            doas_policy = [
+                normalized_member_path(m.name)
+                for m in members
+                if normalized_member_path(m.name) == "etc/doas.conf"
+                or normalized_member_path(m.name).startswith("etc/doas.d")
+            ]
+            if doas_policy:
+                raise SecretScanError(
+                    "Bootstrap rootfs must not ship a doas policy before C2 first-boot provisioning."
+                )
+
+            scanned_files = 0
+            findings: list[dict[str, str]] = []
+            for member in members:
+                if not member.isfile():
+                    continue
+                scanned_files += 1
+                content = read_member(archive, member)
+                for kind, pattern in SECRET_PATTERNS.items():
+                    if pattern.search(content):
+                        findings.append({"type": kind, "path": normalized_member_path(member.name)})
+            if findings:
+                kinds = ", ".join(sorted({item["type"] for item in findings}))
+                raise SecretScanError(f"Credential material detected in rootfs ({kinds}).")
+
+            return {
+                "schema": "rattle-ronin-rootfs-secret-scan-v1",
+                "passed": True,
+                "root_account_locked": True,
+                "doas_policy_absent": True,
+                "scanned_regular_files": scanned_files,
+                "secret_findings": 0,
+                "destructive_operations_performed": False,
+            }
+    except (OSError, tarfile.TarError, UnicodeDecodeError) as exc:
+        raise SecretScanError(f"Cannot inspect rootfs archive: {exc}") from exc
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Scan rootfs tar for credential material and unsafe bootstrap policy.")
+    parser.add_argument("--rootfs-tar", required=True, type=Path)
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
+    try:
+        result = scan_rootfs(args.rootfs_tar)
+    except SecretScanError as exc:
+        parser.exit(2, f"ROOTFS_SECRET_SCAN_FAILED: {exc}\n")
+
+    rendered = json.dumps(result, indent=2, sort_keys=True) + "\n"
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(rendered, encoding="utf-8")
+    print(rendered, end="")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
