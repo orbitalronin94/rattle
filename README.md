@@ -6,6 +6,8 @@
 
 Este README está organizado en dos ediciones completas: primero español y después inglés. Ambas describen el mismo alcance, estado, hitos, limitaciones y hoja de ruta. / This README is organized into two complete editions: Spanish first, then English. Both describe the same scope, status, milestones, limitations, and roadmap.
 
+**Registro completo de la jornada / Full workday record:** [docs/WORKLOG-2026-12-19.md](docs/WORKLOG-2026-12-19.md). Incluye la cronología desde el fork, PRs, pruebas, comparaciones y gates de v1. / Covers the fork timeline, PRs, tests, comparisons, and v1 gates.
+
 ---
 
 # Edición en español
