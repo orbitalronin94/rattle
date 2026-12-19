@@ -56,7 +56,7 @@ jobs:
           set -eu
           python3 -m py_compile distro/tools/generate_rootfs_sbom.py distro/tools/test_rootfs_sbom.py
           python3 -m unittest discover -s distro/tools -p 'test_rootfs_sbom.py' -v
-          SOURCE_EPOCH="$(git show -s --format=%ct "$SOURCE_COMMIT")"
+          SOURCE_EPOCH="$(git show -s --format=%ct "$GITHUB_SHA")"
           python3 distro/tools/generate_rootfs_sbom.py \
             --rootfs-tar out/rattle-ronin-rootfs.tar.gz \
             --output out/sbom.spdx.json \
