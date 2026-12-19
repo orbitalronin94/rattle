@@ -151,6 +151,7 @@ def main() -> int:
             "Measures QEMU TCG first-boot path, user provisioning, login, doas and ACPI shutdown; not physical hardware.",
             "Both images use a disposable QEMU snapshot overlay and fresh OVMF variables for every sample.",
             "Both images run the same uncompressed C2 source directly; the Rattle rootfs installation is byte-for-byte identical to the Alpine reference.",
+            "The build job verifies identical sysinit, boot, default, and shutdown OpenRC runlevel symlink sets before benchmarking.",
             "A/B order alternates; each sample is a new QEMU process on the same runner.",
         ],
     }
