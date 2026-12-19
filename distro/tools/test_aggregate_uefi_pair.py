@@ -13,18 +13,37 @@ def group(group_id, pair_ids, speedups):
     pairs = []
     for pair_id, speedup in zip(pair_ids, speedups):
         checks = {"uefi": True, "firstboot": True, "doas": True, "acpi": True}
+        alpine_phases = {
+            "qemu_start_to_firstboot_prompt_seconds": 10.0,
+            "firstboot_prompt_to_complete_seconds": 5.0,
+            "firstboot_complete_to_login_prompt_seconds": 2.0,
+        }
+        rattle_phases = {
+            "qemu_start_to_firstboot_prompt_seconds": 9.0,
+            "firstboot_prompt_to_complete_seconds": 4.5,
+            "firstboot_complete_to_login_prompt_seconds": 1.8,
+        }
+        phase_speedups = {
+            key: alpine_phases[key] / rattle_phases[key]
+            for key in alpine_phases
+        }
         alpine = {
             "checks": checks,
             "qemu_version": "QEMU 8.2",
             "disk_sha256": "a" * 64,
+            "phase_timings": alpine_phases,
         }
         rattle = {
             "checks": checks,
             "qemu_version": "QEMU 8.2",
             "disk_sha256": "b" * 64,
+            "phase_timings": rattle_phases,
         }
         pairs.append({
             "pair": pair_id,
+            "alpine_phase_timings": alpine_phases,
+            "rattle_phase_timings": rattle_phases,
+            "phase_speedups": phase_speedups,
             "alpine": alpine,
             "rattle_ronin": rattle,
             "alpine_boot_seconds": 10.0,
@@ -52,6 +71,10 @@ class UefiAggregationTests(unittest.TestCase):
         result = MODULE.summarize(self.reports())
         self.assertEqual(result["pair_count"], 10)
         self.assertTrue(result["strict_v1_boot_gate"]["passed"])
+        self.assertEqual(
+            result["phase_timings_seconds"]["qemu_start_to_firstboot_prompt_seconds"]["rattle_wins"],
+            10,
+        )
 
     def test_one_cycle_loss_blocks_strict_gate(self):
         result = MODULE.summarize(self.reports([1.01] * 9 + [0.99]))
