@@ -13,6 +13,8 @@ on:
       - "distro/tools/rattle_uefi_smoke.py"
       - "distro/tools/benchmark_uefi_pair.py"
       - "distro/tools/test_benchmark_uefi_pair.py"
+      - "distro/tools/aggregate_uefi_pair.py"
+      - "distro/tools/test_aggregate_uefi_pair.py"
       - "distro/packages/ronin-core/**"
       - "ronin-core/rust/**"
       - ".github/workflows/ronin-uefi-paired-benchmark.yml"
@@ -48,8 +50,10 @@ jobs:
           python3 -m py_compile \
             distro/tools/rattle_uefi_smoke.py \
             distro/tools/benchmark_uefi_pair.py \
-            distro/tools/test_benchmark_uefi_pair.py
-          python3 -m unittest discover -s distro/tools -p 'test_benchmark_uefi_pair.py' -v
+            distro/tools/test_benchmark_uefi_pair.py \
+            distro/tools/aggregate_uefi_pair.py \
+            distro/tools/test_aggregate_uefi_pair.py
+          python3 -m unittest discover -s distro/tools -p 'test_*uefi_pair.py' -v
       - name: Build Rattle Ronin rootfs with guest diagnostics enabled
         run: |
           RONIN_CORE_SMOKE=1 \
@@ -150,5 +154,32 @@ jobs:
             uefi-paired-benchmark-group-${{ matrix.group }}.json
             ronin-uefi-smoke-pair-*.json
             artifacts/uefi-pair-*.log
+          if-no-files-found: warn
+          retention-days: 30
+
+  aggregate-uefi-results:
+    name: Aggregate ten paired UEFI boot samples and enforce v1 gate
+    if: always()
+    runs-on: ubuntu-latest
+    needs: paired-uefi-boot
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Download all five group reports
+        uses: actions/download-artifact@v4
+        with:
+          pattern: rattle-ronin-c2-uefi-pairs-*
+          path: uefi-paired-results
+          merge-multiple: true
+      - name: Aggregate ten pairs and enforce strict gate
+        run: |
+          python3 -m py_compile distro/tools/aggregate_uefi_pair.py
+          python3 distro/tools/aggregate_uefi_pair.py
+      - name: Upload aggregate benchmark report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rattle-ronin-c2-uefi-paired-summary
+          path: uefi-paired-benchmark-summary.json
           if-no-files-found: warn
           retention-days: 30
