@@ -53,11 +53,58 @@ def parse_probe(output: str) -> dict[str, str]:
 
 
 def feature_mismatches(left: dict[str, str], right: dict[str, str]) -> dict[str, dict[str, str | None]]:
-    return {
-        key: {"alpine_reference": left.get(key), "rattle_ronin": right.get(key)}
-        for key in REQUIRED_EQUIVALENCE_FIELDS
-        if left.get(key) != right.get(key)
+    mismatches: dict[str, dict[str, str | None]] = {}
+    for key in REQUIRED_EQUIVALENCE_FIELDS:
+        if left.get(key) != right.get(key):
+            mismatches[key] = {
+                "alpine_reference": left.get(key),
+                "rattle_ronin": right.get(key),
+            }
+
+    # Equality alone is insufficient: two equally incomplete images are not a
+    # valid baseline. Enforce the minimum features this comparison claims.
+    required_values = {
+        "openrc": "present",
+        "kernel": "linux-virt-present",
     }
+    for key, expected in required_values.items():
+        if left.get(key) != expected or right.get(key) != expected:
+            mismatches[key] = {
+                "alpine_reference": left.get(key),
+                "rattle_ronin": right.get(key),
+            }
+    for key, label in (("alpine_reference", left), ("rattle_ronin", right)):
+        version = label.get("ronin_core", "")
+        if not version.startswith("RONIN"):
+            mismatches.setdefault("ronin_core", {
+                "alpine_reference": left.get("ronin_core"),
+                "rattle_ronin": right.get("ronin_core"),
+            })
+        package_hash = label.get("package_manifest_sha256", "")
+        if len(package_hash) != 64 or any(ch not in "0123456789abcdef" for ch in package_hash.lower()):
+            mismatches.setdefault("package_manifest_sha256", {
+                "alpine_reference": left.get("package_manifest_sha256"),
+                "rattle_ronin": right.get("package_manifest_sha256"),
+            })
+        try:
+            if int(label.get("packages", "0")) <= 0:
+                raise ValueError
+        except ValueError:
+            mismatches.setdefault("packages", {
+                "alpine_reference": left.get("packages"),
+                "rattle_ronin": right.get("packages"),
+            })
+    if not left.get("release", "").startswith("3.25") or not right.get("release", "").startswith("3.25"):
+        mismatches.setdefault("release", {
+            "alpine_reference": left.get("release"),
+            "rattle_ronin": right.get("release"),
+        })
+    if left.get("arch") != "x86_64" or right.get("arch") != "x86_64":
+        mismatches.setdefault("arch", {
+            "alpine_reference": left.get("arch"),
+            "rattle_ronin": right.get("arch"),
+        })
+    return mismatches
 
 
 def image_info(ref: str) -> dict:
