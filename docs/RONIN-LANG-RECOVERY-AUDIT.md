@@ -315,3 +315,14 @@ PR #14 añade el runtime Python original como oráculo temporal y cuatro compara
 **EN.** PR #13 has been merged into `main` (squash merge `fbda064ed77fcec8cb3050d29df72ec4f0c5bc35`). RONIN Core's Rust crate passes its unit tests and fixtures, builds natively in release mode, and cross-builds for `x86_64-unknown-linux-musl`. The original RONIN 1.1 specification and its NOTICE are preserved under `ronin-core/specification/`, with their separate license intact.
 
 PR #14 adds the original Python runtime as a temporary oracle and four solver, parser, IR, and simulation-trajectory comparators. Its CI is running; parity is not claimed until it finishes. Python will not be installed in the distro image.
+
+
+## 10. Paridad de referencia completada / Reference parity completed — 2026-12-19
+
+**ES.** PR #14 se ha fusionado en `main` (merge squash `add587e884b010658075fc07b9652fa885a05cd3`). El workflow Python/Rust ha pasado los cuatro bloques: solver numérico, aceptación/rechazo del parser, IR JSON y trayectorias de simulación con semilla fija. El workflow Rust también ha pasado tests, build release nativo y cross-build musl. Esto establece paridad en el corpus y las tolerancias configuradas; no prueba por sí solo la corrección global de las fórmulas ni elimina las limitaciones semánticas documentadas.
+
+El siguiente trabajo es ampliar la cobertura de conformidad (errores CLI, selección de sistemas, CSV, diagnósticos y pruebas aleatorizadas), definir un contrato de uso de RONIN Core dentro de la distro y construir un paquete apk reproducible. RONIN Office y los diagnósticos experimentales de identificabilidad siguen siendo fases separadas.
+
+**EN.** PR #14 has been merged into `main` (squash merge `add587e884b010658075fc07b9652fa885a05cd3`). The Python/Rust workflow passed all four groups: numerical solver, parser acceptance/rejection, JSON IR, and seeded simulation trajectories. The Rust workflow also passed tests, native release build, and musl cross-build. This establishes parity on the selected corpus and tolerances; it does not by itself prove global formula correctness or remove the documented semantic limitations.
+
+Next work is to expand conformance coverage (CLI errors, system selection, CSV, diagnostics, and randomized tests), define RONIN Core's role inside the distro, and build a reproducible apk package. RONIN Office and experimental identifiability diagnostics remain separate phases.
