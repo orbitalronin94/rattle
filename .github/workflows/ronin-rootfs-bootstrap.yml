@@ -42,6 +42,7 @@ jobs:
           grep -qx './boot/vmlinuz-virt' out/rootfs-files.txt
           test -s out/packages.txt
           test -s out/SHA256SUMS
+          (cd out && sha256sum -c SHA256SUMS)
           cat out/rootfs-manifest.txt
           du -h out/rattle-ronin-rootfs.tar.gz
       - name: Upload rootfs and manifests
