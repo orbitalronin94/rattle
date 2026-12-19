@@ -69,9 +69,8 @@ if ! cmp -s "$EXPECTED_PACKAGES" "$OUT_DIR/alpine-reference-packages.txt"; then
   exit 3
 fi
 
-# Match Rattle's C2, network, ACPI and OpenRC features. The reference keeps
-# the original uncompressed first-boot script; Rattle's candidate uses the
-# compact self-extracting launcher, so the comparison measures equivalent behavior.
+# Match Rattle's C2, network, ACPI and OpenRC features. Both rootfs images
+# install the same audited C2 script and identical OpenRC runlevel services.
 mkdir -p "$ROOTFS_DIR/etc/runlevels/sysinit" "$ROOTFS_DIR/etc/runlevels/boot" \
   "$ROOTFS_DIR/etc/runlevels/default" "$ROOTFS_DIR/etc/runlevels/shutdown"
 mkdir -p "$ROOTFS_DIR/etc/network" "$ROOTFS_DIR/etc/acpi/PWRF" "$ROOTFS_DIR/root" "$ROOTFS_DIR/var/log"
@@ -117,7 +116,14 @@ for service in bootmisc syslog crond acpid; do
   [ -x "$ROOTFS_DIR/etc/init.d/$service" ] && ln -sf "/etc/init.d/$service" "$ROOTFS_DIR/etc/runlevels/default/$service"
 done
 for service in killprocs savecache mount-ro; do
-  [ -x "$ROOTFS_DIR/etc/init.d/$service" ] && ln -sf "/etc/init.d/$service" "$ROOTFS_DIR/etc/runlevels/shutdown/$service"
+  [ -x "$ROOTFS_DIR/etc/init.d/$service" ] || {
+    echo "Missing required OpenRC shutdown service: $service" >&2
+    exit 2
+  }
+  ln -sf "/etc/init.d/$service" "$ROOTFS_DIR/etc/runlevels/shutdown/$service"
+done
+for service in killprocs savecache mount-ro; do
+  test -L "$ROOTFS_DIR/etc/runlevels/shutdown/$service"
 done
 if [ "$RONIN_CORE_SMOKE" = "1" ]; then
   mkdir -p "$ROOTFS_DIR/etc/local.d"
@@ -163,6 +169,7 @@ printf '%s\n' \
   "root_account=locked" \
   "network_config=openrc-ifupdown-eth0-dhcp" \
   "acpi_poweroff=busybox-acpid-handler" \
+  "shutdown_services=killprocs,mount-ro,savecache" \
   "package_count=$(wc -l < "$OUT_DIR/alpine-reference-packages.txt" | tr -d ' ')" \
   > "$OUT_DIR/alpine-reference-manifest.txt"
 
