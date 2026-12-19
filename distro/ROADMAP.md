@@ -84,14 +84,17 @@ Nunca se mezclarán resultados de A y B. / Results from A and B must never be mi
 **Objetivo / Goal:** crear un primer arranque seguro y un sistema utilizable sin iniciar sesión como root. / Provide a secure first boot and a usable system without logging in as root.
 
 **Trabajo / Work:**
-- Crear usuario local de forma interactiva en primer arranque; contraseña sin eco y sin secretos en logs. / Create a local user interactively on first boot; password input must not echo and secrets must not enter logs.
-- Privilegios administrativos explícitos, mínimos y auditables. / Explicit, minimal, auditable administrative privileges.
-- Idempotencia, recuperación tras interrupción y persistencia. / Idempotency, interrupted-setup recovery, and persistence.
-- Red, shell, almacenamiento y servicios básicos. / Networking, shell, storage, and basic services.
+- Wrapper root-owned en ttyS0; crea usuario local de forma interactiva y después ejecuta getty. / Root-owned ttyS0 wrapper; creates the local user interactively and then execs getty.
+- Root permanece bloqueado; OpenDoas usa `permit :wheel as root`, sin `nopass` ni `persist`; configuración root:root 0400. / Root remains locked; OpenDoas uses `permit :wheel as root`, without `nopass` or `persist`; configuration is root:root mode 0400.
+- Marcador versionado y atómico en `/var/lib/rattle-ronin`; validación de cuenta, permisos y persistencia; drop-ins doas rechazados. / Versioned atomic marker in `/var/lib/rattle-ronin`; account, permissions, and persistence validation; doas drop-ins rejected.
+- Recuperación idempotente tras interrupción y modo de reparación para marcador manipulado. / Idempotent interrupted-setup recovery and repair mode for a tampered marker.
+- Sin SSH habilitado ni credenciales predeterminadas. / No enabled SSH or default credentials.
 
-**Aceptación / Acceptance:** login no-root, elevación autenticada, reinicio persistente y pruebas de interrupción/manipulación del marcador. / Non-root login, authenticated elevation, persistence across reboot, and interrupted-setup/marker-tampering tests.
+**Aceptación / Acceptance:** login no-root, elevación autenticada, ausencia de contraseña en logs, persistencia en reinicio y pruebas de interrupción/manipulación del marcador. / Non-root login, authenticated elevation, no password in logs, reboot persistence, and interrupted-setup/marker-tampering tests.
 
-**Estado / Status: PENDIENTE / PENDING.** El diseño de primer arranque está documentado en PR #26; no se implementa hasta cerrar C1. / First-boot design is documented in PR #26; implementation waits for C1.
+**Evidencia / Evidence:** run [50486092003](https://github.com/orbitalronin94/rattle/actions/runs/50486092003), commit `7d1ed43824804cda9006f2af0cad7ca826d152ec`; cinco grupos × cuatro ciclos = **20/20 PASS**. Cinco primeros arranques provisionaron usuario; 15 reinicios omitieron el asistente. Los 20 ciclos pasaron DHCP, RONIN Core, login no-root, doas autenticado, no-echo y apagado ACPI limpio. El harness unitario pasó validación de nombres, interrupción/reanudación y marcador manipulado. Mediana boot-to-login-test 64,380 s; mediana shutdown 6,000 s (QEMU/TCG, no hardware físico). / Run [50486092003](https://github.com/orbitalronin94/rattle/actions/runs/50486092003), commit `7d1ed43824804cda9006f2af0cad7ca826d152ec`; five groups × four cycles = **20/20 PASS**. Five first boots provisioned a user; 15 reboots bypassed the wizard. All 20 cycles passed DHCP, RONIN Core, non-root login, authenticated doas, no-echo, and clean ACPI shutdown. The unit harness passed username validation, interrupted-setup/resume, and tampered-marker checks. Median boot-to-login-test 64.380 s; median shutdown 6.000 s (QEMU/TCG, not physical hardware).
+
+**Estado / Status: VALIDADO EN PR #30; REVISIÓN Y MERGE PENDIENTES / VALIDATED IN PR #30; REVIEW AND MERGE PENDING.**
 
 ### C3 — Instalador y recuperación / Installer and recovery
 
@@ -218,9 +221,9 @@ Este plan prepara el trabajo posterior a C1 sin adelantar implementaciones que d
 
 | Orden | Checkpoint | Dependencia principal | Estrategia |
 |---|---|---|---|
-| 1 | C2 — usuario y sistema mínimo / user and minimal system | C1 cerrado | Implementar primero el flujo seguro de primer arranque. |
+| 1 | C2 — usuario y sistema mínimo / user and minimal system | C1 cerrado | **PASS 20/20 en PR #30**; revisión/merge pendientes. |
 | 2 | C5 — seguridad base / baseline security | C2 diseño; continúa en paralelo | Threat model, SBOM, claves, permisos y política de vulnerabilidades desde el principio. |
-| 3 | C3 — instalación y recuperación / installer and recovery | C2 estable | Diseñar instalación sobre particiones explícitas y recuperación verificable. |
+| 3 | C3 — instalación y recuperación / installer and recovery | **C2 validado** | Siguiente gate: diseñar instalación sobre particiones explícitas y recuperación verificable. |
 | 4 | C4 — actualización y rollback / updates and rollback | C3 particionado/estado estable; C5 firmas | Añadir transacciones y rollback antes de beta. |
 | 5 | C6 — Rattle + AnTT | toolchain fijado | Integración incremental, aislada del camino crítico de arranque. |
 | 6 | C7 — RONIN Core | C2 usable; packaging C5 | Ampliar casos funcionales y documentación de límites. |
