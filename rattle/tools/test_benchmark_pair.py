@@ -1,5 +1,7 @@
 import importlib.util
 from pathlib import Path
+import subprocess
+import tempfile
 import unittest
 
 SCRIPT = Path(__file__).with_name("benchmark_pair.py")
@@ -63,6 +65,22 @@ class BenchmarkPairTests(unittest.TestCase):
         values = [3.0, 1.0, 4.0, 2.0]
         self.assertEqual(MODULE.statistics.median(values), 2.5)
         self.assertEqual(MODULE.percentile(values, 95), 4.0)
+
+    def test_git_status_porcelain_detects_dirty_worktree(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            subprocess.run(["git", "init", "-q", str(directory)], check=True)
+            subprocess.run(["git", "-C", str(directory), "config", "user.email",
+                            "benchmark@example.invalid"], check=True)
+            subprocess.run(["git", "-C", str(directory), "config", "user.name",
+                            "Benchmark Test"], check=True)
+            tracked = directory / "tracked.txt"
+            tracked.write_text("baseline\\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(directory), "add", "tracked.txt"], check=True)
+            subprocess.run(["git", "-C", str(directory), "commit", "-qm", "baseline"], check=True)
+            self.assertEqual(MODULE.git_status_porcelain(directory), "")
+            (directory / "untracked.txt").write_text("dirty\\n", encoding="utf-8")
+            self.assertIn("?? untracked.txt", MODULE.git_status_porcelain(directory))
 
 
 if __name__ == "__main__":
