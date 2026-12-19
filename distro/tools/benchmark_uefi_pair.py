@@ -80,6 +80,10 @@ def run_side(side: str, image: Path, pair: int) -> dict:
         "disk_sha256": data["disk_sha256"],
         "qemu_version": data["qemu_version"],
         "boot_seconds": float(run["boot_seconds"]),
+        "phase_timings": {
+            str(key): float(value)
+            for key, value in (run.get("phase_timings") or {}).items()
+        },
         "shutdown_seconds": float(run["shutdown_seconds"]),
         "cycle_seconds": float(run["boot_seconds"]) + float(run["shutdown_seconds"]),
         "checks": data["checks"],
@@ -117,6 +121,13 @@ def main() -> int:
             "boot_speedup": alpine["boot_seconds"] / rattle["boot_seconds"],
             "shutdown_speedup": alpine["shutdown_seconds"] / rattle["shutdown_seconds"],
             "cycle_speedup": alpine["cycle_seconds"] / rattle["cycle_seconds"],
+            "alpine_phase_timings": alpine["phase_timings"],
+            "rattle_phase_timings": rattle["phase_timings"],
+            "phase_speedups": {
+                key: alpine["phase_timings"][key] / rattle["phase_timings"][key]
+                for key in alpine["phase_timings"]
+                if key in rattle["phase_timings"] and rattle["phase_timings"][key] > 0
+            },
             "alpine": alpine,
             "rattle_ronin": rattle,
         })
@@ -139,7 +150,7 @@ def main() -> int:
         "limitations": [
             "Measures QEMU TCG first-boot path, user provisioning, login, doas and ACPI shutdown; not physical hardware.",
             "Both images use a disposable QEMU snapshot overlay and fresh OVMF variables for every sample.",
-            "Alpine runs the uncompressed C2 source; Rattle runs the self-extracting compressed launcher for the same source.",
+            "Both images run the same uncompressed C2 source directly; the Rattle rootfs installation is byte-for-byte identical to the Alpine reference.",
             "A/B order alternates; each sample is a new QEMU process on the same runner.",
         ],
     }
