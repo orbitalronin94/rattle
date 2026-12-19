@@ -87,6 +87,17 @@ def request_clean_poweroff(
             f"guest did not power off after ACPI request within {timeout}s; "
             f"serial tail={bytes(shutdown_data[-4000:])!r}"
         )
+    # Drain bytes already buffered by QEMU before checking the kernel poweroff marker.
+    while True:
+        try:
+            chunk = serial.recv(4096)
+        except TimeoutError:
+            break
+        if not chunk:
+            break
+        serial_log.write(chunk)
+        serial_log.flush()
+        shutdown_data.extend(chunk)
     exit_code = proc.wait(timeout=5)
     if exit_code != 0:
         raise RuntimeError(f"QEMU exited with status {exit_code}")
