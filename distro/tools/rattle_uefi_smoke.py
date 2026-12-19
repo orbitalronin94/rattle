@@ -126,7 +126,7 @@ def request_clean_poweroff(
                     diagnostic.recv(4096)  # initial prompt
                 except TimeoutError:
                     pass
-                diagnostic.sendall(b"info status\\n")
+                diagnostic.sendall(b"info status\n")
                 end = time.monotonic() + 2
                 while time.monotonic() < end and b"(qemu)" not in status_reply.lower():
                     try:
@@ -138,8 +138,8 @@ def request_clean_poweroff(
                     status_reply.extend(part)
         except Exception as exc:  # retain diagnostic failure in the artifact
             status_reply.extend(f"diagnostic-error={exc!r}".encode())
-        qemu_log.write(b"[RONIN_HMP_INFO_STATUS_AFTER_TIMEOUT] " + bytes(status_reply) + b"\\n")
-        qemu_log.write(b"[RONIN_SHUTDOWN_SERIAL_BYTES] " + str(len(shutdown_data)).encode() + b"\\n")
+        qemu_log.write(b"[RONIN_HMP_INFO_STATUS_AFTER_TIMEOUT] " + bytes(status_reply) + b"\n")
+        qemu_log.write(b"[RONIN_SHUTDOWN_SERIAL_BYTES] " + str(len(shutdown_data)).encode() + b"\n")
         qemu_log.flush()
         raise TimeoutError(
             f"guest did not power off after ACPI request within {timeout}s; "
