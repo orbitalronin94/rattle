@@ -1,289 +1,138 @@
 # Rattle Ronin — roadmap empírico de la distribución
 
-**Estado: roadmap aprobado; D0 todavía no está implementado.**  
-**Plataforma inicial:** x86-64, Alpine + musl, kernel Linux upstream, UEFI/OVMF, OpenRC y apk.
+**English version:** [ROADMAP.en.md](ROADMAP.en.md)  
+**Estado:** roadmap aprobado; D0 todavía no está implementado.  
+**Plataforma:** x86-64, Alpine + musl, kernel Linux upstream, UEFI/OVMF, OpenRC y apk.
 
-Este plan convierte Rattle Ronin en una distribución Linux instalable, actualizable, recuperable y mantenible. La meta es superar a Alpine en los ejes donde podamos demostrarlo, sin rebajar seguridad, compatibilidad ni estabilidad para ganar una gráfica.
+## Origen del proyecto
 
-> «Ganar en todo» es una aspiración, no una afirmación que pueda garantizarse antes de medir. Una distribución puede ser más rápida y consumir menos, pero no puede ser simultáneamente más pequeña, más completa y compatible con absolutamente todo. Publicaremos resultados por eje, límites y regresiones. No declararemos victoria global si falla una puerta crítica.
+Rattle Ronin nace de reconocer el potencial de Rattle, de Anthropic. Al no existir una vía práctica para contribuir al proyecto original y considerar demasiado lento su ritmo de evolución, estudié su arquitectura y comencé a trabajar en integrarla en una distribución Linux junto con las soluciones que ya había desarrollado en ronin-lang. Esta motivación explica el proyecto, pero no sustituye la obligación de demostrar cada ventaja con pruebas.
 
 ## 0. Reglas de evidencia y comparación
 
-### 0.1 Dos referencias, no una
+Se comparará contra Alpine upstream equivalente y contra la versión estable anterior de Rattle Ronin. Nunca se comparará una instalación mínima con otra cargada de servicios.
 
-- **Alpine upstream equivalente:** misma versión de Alpine, arquitectura, kernel/configuración cuando proceda y conjunto funcional de paquetes. Es el control principal para medir cuánto aporta Ronin frente a la base.
-- **Rattle Ronin anterior:** cada release estable se compara también con la release anterior para medir regresiones y progreso propio.
+Para cada benchmark: fijar commit, versión, paquetes y configuración; usar la misma máquina y condiciones; ejecutar al menos diez repeticiones A/B alternadas; publicar mediana, p95, dispersión y resultados individuales; guardar logs, comandos, manifests, SBOM, checksums y JSON bruto. Repetir en dos perfiles de hardware antes de generalizar. Una diferencia dentro del ruido no es victoria.
 
-No compararemos una instalación mínima de Ronin con Alpine Desktop, ni una imagen con servicios apagados frente a otra con servicios activos.
-
-### 0.2 Protocolo reproducible
-
-Para cada benchmark:
-1. fijar commit, versión Alpine, repositorios, kernel, firmware virtual, paquetes y configuración;
-2. usar el mismo host físico, microcódigo, almacenamiento, RAM, CPU governor y versión de QEMU cuando sea posible;
-3. registrar temperatura/carga y descartar ejecuciones contaminadas con reglas publicadas;
-4. ejecutar al menos 10 repeticiones por variante, alternando el orden A/B;
-5. reportar mediana, p95, dispersión y todos los resultados individuales; no solo el mejor;
-6. guardar logs, comandos, manifests, SBOM, checksums y JSON bruto;
-7. repetir en al menos dos perfiles de hardware antes de generalizar;
-8. no aceptar un resultado si la diferencia es menor que el ruido o si se degrada una puerta de seguridad/fiabilidad.
-
-En pruebas de rendimiento, objetivo inicial: mejora estadísticamente consistente y no inferioridad en las métricas secundarias. Las métricas se publican separadas; no se esconderán regresiones detrás de una puntuación ponderada.
-
-### 0.3 Scorecard permanente
-
-| Eje | Métrica primaria | Condición de victoria |
+| Eje | Métrica | Condición de victoria |
 |---|---|---|
-| Rendimiento | latencia de tareas, throughput y arranque | mejor que Alpine en cargas representativas, mismo trabajo |
-| Memoria | RSS idle y pico por workload | menor consumo sin desactivar funciones equivalentes |
-| Tamaño | imagen instalada, paquetes y espacio temporal | menor tamaño a igualdad de capacidades |
-| Arranque | firmware→login y servicios listos | menor mediana/p95 sin omitir servicios |
-| Actualizaciones | tiempo, bytes, éxito y rollback | más fiable; no más lento sin razón documentada |
-| Seguridad | CVE explotables, superficie, hardening, SBOM | cero regresiones críticas; vulnerabilidades corregidas a tiempo |
-| Fiabilidad | boot loops, fallos de servicio, recuperación | igual o mejor tasa de éxito |
-| Reproducibilidad | builds bit-a-bit o diferencias explicadas | artefactos reproducibles y procedencia verificable |
-| Compatibilidad | hardware, paquetes y aplicaciones de prueba | no perder compatibilidad esencial |
-| Mantenimiento | tiempo de rebuild, parches, documentación | menor coste operativo medido |
-| Experiencia | instalación, actualización, recuperación, UX | tareas completadas con menos errores y pasos |
+| Rendimiento | latencia, throughput, arranque | mejor en mismo workload |
+| Memoria | RSS idle y pico | menor sin quitar funciones |
+| Tamaño | imagen, paquetes, espacio temporal | menor a igualdad de capacidades |
+| Arranque | firmware→login/servicios | menor sin omitir servicios |
+| Updates | tiempo, bytes, éxito, rollback | más fiable |
+| Seguridad | CVE, superficie, hardening, SBOM | sin regresiones críticas |
+| Fiabilidad | fallos, recuperación, integridad | igual o mejor |
+| Reproducibilidad | builds y hashes | trazables |
+| Compatibilidad | hardware y aplicaciones | cobertura documentada |
+| Mantenimiento | rebuild y resolución | menos coste sin perder calidad |
 
-Una mejora de rendimiento no compensa un fallo de arranque, una actualización insegura, pérdida de datos o una vulnerabilidad crítica introducida.
-
-### 0.4 Puertas de calidad no negociables
-
-- Ningún secreto, clave privada o credencial dentro de imágenes o logs.
-- Paquetes y artefactos con procedencia y hashes; repositorios de release autenticados.
-- Actualización interrumpida no puede dejar el sistema irrecuperable.
-- Recuperación probada antes de ofrecer actualizaciones automáticas.
-- Pruebas de instalación, arranque, red, almacenamiento, servicios y apagado en CI.
-- Builds de desarrollo sin pruebas nunca se publican como releases verificadas.
-- Rattle/AnTT solo se describen como verificación cuando la prueba cubre realmente el artefacto, sus supuestos y su traducción.
-- El kernel, bootloader y userland upstream no se consideran verificados por usar herramientas Rattle.
+«Ganar en todo» es una aspiración, no una garantía previa a medir.
 
 ## 1. Checkpoints
 
-### C0 — Inventario y baseline de Alpine
+### C0 — Baseline Alpine
 
-**Objetivo:** convertir la comparación en una ciencia repetible antes de modificar el sistema.
+Fijar versión, digest y repositorios; medir contenedor, arranque UEFI, RAM, paquetes y servicios; definir perfiles mínimo, servidor y rescate; conservar JSON, logs y comandos.
 
-**Referencia inicial fijada:** Alpine 3.25.1 x86-64, publicado el 15-12-2026; el tag se resolverá y registrará como digest antes de cada medición. La selección se basa en la rama estable actual y su ciclo de soporte publicado por Alpine. (Fuentes: https://alpinelinux.org/posts/alpine-3.25.1-released/ y https://alpinelinux.org/releases/.)
+**Aceptación:** baseline repetible, diez muestras por métrica temporal y artefactos públicos. El tiempo de contenedor no sustituye al arranque de VM.
 
-**Instrumentos creados:** `distro/tools/alpine_baseline.py` mide únicamente arranque/huella de contenedor Docker; no equivale a arranque de kernel/VM. `distro/tools/alpine_uefi_smoke.py` prueba la ISO oficial Alpine virt 3.25.1 a través de OVMF/QEMU, consola serie, detección de virtio-net y apagado. Este último es una prueba de referencia upstream, no una imagen Ronin.
+### C1 — D0: imagen propia arrancable
 
-**Primera ejecución container-level (run 50460773962):** CI y artefacto completados, pero la latencia se descartó porque `apk info` intentó refrescar índices por red dentro de cada repetición. Se corrigió el probe para contar paquetes desde `/lib/apk/db/installed`.
+Construir imagen x86-64 UEFI con kernel upstream y rootfs Alpine/musl. Incluir apk, musl, BusyBox, OpenRC, bootloader fijado, consola serie, disco/red virtuales, manifiesto y build limpio.
 
-**Repetición corregida (run 50461004597):** 10 muestras en GitHub Actions, Alpine `alpine@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e`, imagen Docker no comprimida 8,464,433 bytes, rootfs 8,888 KiB, 16 paquetes, musl y BusyBox presentes, OpenRC ausente en la imagen mínima. Tiempo create/start/probe/stop: mediana 94.809 ms, p95 nearest-rank 3,398.536 ms, mínimo 90.244 ms. El primer arranque fue un outlier frío; se conserva en p95 y no se oculta. Host: 4 vCPU, Intel Xeon 6975P-C, Docker 28.0.4. Es una baseline de contenedor mínimo, no del sistema instalado ni del arranque del kernel. La prueba UEFI/QEMU sigue en ejecución. Los JSON/logs quedan en artefactos de Actions.
-
-Trabajo:
-- fijar versión estable exacta de Alpine y snapshot de repositorios;
-- registrar kernel, firmware, paquetes, servicios, configuración y arquitectura;
-- crear una matriz de hardware físico y QEMU;
-- definir workloads: arranque, login, red, DNS, almacenamiento, compresión, compilación, actualización y recuperación;
-- construir scripts de medición y un formato JSON versionado;
-- guardar la baseline sin cambios.
-
-**Aceptación:** baseline ejecutada 10 veces en dos perfiles, manifests completos y resultados brutos publicados. Sin baseline no se aprueba ninguna afirmación de superioridad.
-
-### C1 — D0: primera imagen que arranca
-
-**Objetivo:** una imagen de laboratorio reproducible, no todavía una distro instalable.
-
-Trabajo:
-- rootfs Alpine/musl x86-64 con apk, BusyBox y OpenRC;
-- kernel Linux upstream y arranque UEFI/OVMF;
-- consola serie, shell, login de laboratorio no privilegiado;
-- red virtual, DNS y apagado limpio;
-- manifiesto de paquetes, checksums, configuración y logs;
-- automatización QEMU con timeout y detección de errores.
-
-**Aceptación:** 20 arranques consecutivos limpios en QEMU, login automático de test, conectividad, apagado; 0 kernel panic y logs archivados. Rebuild desde cero documentado.  
-**No significa:** instalador, soporte físico amplio ni release pública.
+**Aceptación:** la imagen propia arranca en QEMU/OVMF, permite login, verifica red básica y se apaga limpiamente. Arrancar la ISO upstream de Alpine no satisface este gate.
 
 ### C2 — Sistema mínimo utilizable
 
-**Objetivo:** que sea un sistema administrable y persistente.
+Usuarios, grupos, permisos, almacenamiento persistente, OpenRC, DNS, certificados, hora, logs, red y herramientas de diagnóstico.
 
-Trabajo:
-- usuarios, grupos, sudo/doas, permisos y política de root;
-- almacenamiento persistente, particionado y montaje;
-- OpenRC y dependencias de servicios;
-- DNS, certificados, hora, logs y rotación;
-- configuración de red documentada;
-- herramientas de diagnóstico y rescate.
-
-**Aceptación:** test de creación de usuario, permisos, reinicio con persistencia, red, logs y recuperación de servicios; pruebas negativas de privilegios.
+**Aceptación:** pruebas de usuario/permisos, persistencia tras reinicio, red y recuperación de servicios.
 
 ### C3 — Instalador y recuperación
 
-**Objetivo:** instalación real en disco virtual y luego hardware de referencia.
+Medio live/instalador, particionado seguro, instalación UEFI, configuración inicial, rescate y reparación de arranque.
 
-Trabajo:
-- medio live/instalador con particionado seguro;
-- instalación UEFI en disco vacío y preservando datos solo cuando se especifique;
-- configuración inicial y creación de usuario;
-- modo rescate y reparación de arranque;
-- documentación para instalación limpia y recuperación.
+**Aceptación:** 30 instalaciones limpias en matriz QEMU; pruebas de disco pequeño/lleno, reinicio inesperado y rescate. Ninguna operación destructiva sin confirmación.
 
-**Aceptación:** 30 instalaciones limpias en matriz QEMU; pruebas de disco pequeño, disco lleno, reinicio inesperado y entrada a rescate. Ninguna operación destructiva sin confirmación explícita en el instalador.
+### C4 — Actualizaciones y rollback
 
-### C4 — Actualizaciones seguras y rollback
+Mantener apk; crear repositorio Ronin firmado, política de versiones y rollback probado. Inyectar cortes de energía/red durante actualización.
 
-**Objetivo:** actualizar sin convertir el sistema en una ruleta.
-
-Trabajo:
-- mantener apk como gestor de paquetes;
-- repositorio Ronin firmado y proceso de promoción de paquetes;
-- política de versiones y pinning;
-- estrategia de rollback probada (snapshot/partición A/B u otro mecanismo elegido tras medir);
-- verificación de firmas y hashes;
-- pruebas de corte de energía/red durante descarga e instalación;
-- avisos de seguridad y procedimiento de respuesta.
-
-**Aceptación:** 100 ciclos de actualización/rollback automatizados en discos virtuales, incluidos fallos inyectados; 0 sistemas irrecuperables y 0 pérdida de datos de usuario. El método se elegirá por evidencia, no por moda.
+**Aceptación:** 100 ciclos automatizados, cero sistemas irrecuperables y cero pérdida de datos.
 
 ### C5 — Seguridad y cadena de suministro
 
-**Objetivo:** reducir riesgo y hacer auditable cada release.
+Threat model, SBOM, builds aisladas, pinning, procedencia, firma, hardening, escaneo de vulnerabilidades y política de parcheo.
 
-Trabajo:
-- threat model y límites de confianza;
-- SBOM por imagen y paquetes;
-- builds aisladas, pinning y procedencia;
-- firma de artefactos y rotación/almacenamiento de claves fuera del repositorio;
-- hardening de kernel, servicios, permisos y red;
-- escaneo de vulnerabilidades y política de parcheo;
-- pruebas de configuración, fuzzing donde tenga sentido y revisión externa antes de estable.
-
-**Aceptación:** checklist de seguridad completa, 0 vulnerabilidades críticas/altas conocidas sin mitigación aprobada, SBOM verificable y restauración de claves/proceso de release ensayados. No se promete «seguridad absoluta».
+**Aceptación:** checklist completa, ninguna vulnerabilidad crítica/alta sin mitigación aprobada y SBOM verificable.
 
 ### C6 — Integración Rattle + AnTT
 
-**Objetivo:** que Rattle aporte valor real al sistema sin fingir que reemplaza Linux.
+Empaquetar toolchain fijada, compilar utilidad pequeña, especificar contratos, ejecutar pruebas y comparar comportamiento, tamaño, tiempo y RAM. Mantener fallback upstream.
 
-Trabajo incremental:
-1. empaquetar Rattle/AnTT y toolchain fijada;
-2. compilar una utilidad sencilla como proceso Linux normal;
-3. especificar contratos y casos límite;
-4. ejecutar pruebas de AnTT y conformance contra la utilidad de referencia;
-5. comparar tamaño, tiempo, RAM y comportamiento;
-6. integrar solo utilidades que pasen todas las pruebas;
-7. mantener fallback upstream mientras no haya equivalencia demostrada.
+**Aceptación:** una utilidad sustituida con equivalencia funcional, pruebas de seguridad/rendimiento pareadas y rollback documentado.
 
-Candidatos iniciales: herramientas pequeñas de parsing/validación/configuración, no kernel, init ni gestor de paquetes.
+### C7 — RONIN como herramienta
 
-**Aceptación:** al menos una utilidad sustituida, comportamiento equivalente en corpus, pruebas de seguridad y rendimiento pareado; rollback al paquete original documentado.
+Empaquetar ronin-lang como CLI opcional para modelado/diagnóstico no privilegiado. No controla scheduler, OOM, red ni almacenamiento.
 
-### C7 — RONIN como herramienta del sistema
+**Aceptación:** casos reproducibles y límites documentados.
 
-**Objetivo:** incluir ronin-lang como herramienta opcional de diagnóstico/modelado, no como componente privilegiado.
+### C8 — Torneo de rendimiento
 
-Trabajo:
-- empaquetado reproducible y CLI;
-- casos de modelado de recursos del sistema;
-- validación de entradas y límites;
-- comparar resultados con simuladores/referencias independientes;
-- medir consumo y coste operativo.
+Evaluar kernel config, initramfs, servicios, flags, filesystem, logging, rootfs y paralelismo. Una hipótesis por cambio y luego torneo de combinaciones.
 
-**Aceptación:** casos reproducibles, resultados consistentes, límites documentados. RONIN no controla scheduler, OOM, red ni almacenamiento en esta fase.
+**Aceptación:** mejoras repetibles en al menos tres workloads importantes, sin regresiones de calidad. Publicar también dónde Ronin pierde.
 
-### C8 — Rendimiento y huella: torneo de optimizaciones
+### C9 — Hardware real
 
-**Objetivo:** superar Alpine en los workloads publicados.
+Probar UEFI/BIOS cuando proceda, NVMe/SATA, USB, Ethernet/Wi-Fi y al menos dos máquinas x86-64.
 
-Hipótesis por familias:
-- kernel config y módulos realmente necesarios;
-- initramfs y secuencia de servicios;
-- servicios por defecto y activación bajo demanda;
-- compilación de paquetes y flags seguros;
-- filesystem, compresión y opciones de montaje;
-- cachés, logging y rotación;
-- tamaño del rootfs y dependencias;
-- paralelismo ajustado a RAM/CPU;
-- perfiles de servidor, escritorio y rescate separados.
-
-Cada hipótesis tendrá rama, A/B pareado, 10 repeticiones, resultados completos y rollback sencillo. No se combinarán cambios hasta conocer su efecto individual; después se hará torneo de combinaciones.
-
-**Aceptación:** mejoras repetibles frente a Alpine equivalente en al menos 3 workloads de alto valor, sin regresiones en puertas de calidad. Publicar también los workloads donde Ronin pierda.
-
-### C9 — Compatibilidad y hardware real
-
-**Objetivo:** salir de QEMU y funcionar en equipos reales.
-
-Trabajo:
-- matriz de UEFI/BIOS cuando proceda, NVMe/SATA, USB, Ethernet/Wi-Fi y GPU básica;
-- dos o más máquinas x86-64 de perfiles diferentes;
-- pruebas de suspensión/reanudación si se declara soportada;
-- instalador, red, audio/gráficos solo según alcance de edición;
-- pruebas de actualización sobre hardware real.
-
-**Aceptación:** matriz pública con PASS/FAIL/NO TESTED; no convertir un único portátil en declaración de compatibilidad universal.
+**Aceptación:** matriz pública PASS/FAIL/NOT TESTED.
 
 ### C10 — Beta pública
 
-**Objetivo:** que personas externas puedan usarla y reportar problemas.
+Canales stable/testing, notas de versión, diagnóstico voluntario, sistema de bugs y documentación bilingüe.
 
-Trabajo:
-- canal stable/testing y política de soporte;
-- notas de versión y migración;
-- telemetría desactivada por defecto; diagnóstico voluntario;
-- sistema de bugs y clasificación de severidad;
-- documentación de instalación, recuperación, seguridad y desarrollo;
-- reproducir y corregir bugs de usuarios.
+**Aceptación:** cero bugs bloqueantes, updates/rollback validados y releases firmadas.
 
-**Aceptación:** ciclo beta con cero bugs bloqueantes abiertos, actualización y rollback validados, y releases firmadas.
+### C11 — Rattle Ronin 1.0
 
-### C11 — 1.0: distribución mantenible
+Instalación y recuperación documentadas; actualización firmada y rollback probado; soporte de hardware definido; SBOM y política de seguridad; builds/tests automatizados; una utilidad Rattle integrada con alcance explícito; comparativa pública con Alpine y proceso real de mantenimiento.
 
-**Objetivo:** declarar Rattle Ronin una distro, no un experimento.
+La 1.0 no requiere ganar cada métrica: exige demostrar ventajas concretas, publicar derrotas y mantener la base segura.
 
-**Gate de salida:**
-- instalación limpia y recuperación documentadas;
-- actualización firmada y rollback demostrado;
-- soporte de hardware definido y probado;
-- SBOM, procedencia y política de seguridad;
-- builds y pruebas automatizadas;
-- al menos una utilidad Rattle integrada con alcance de verificación explícito;
-- comparación pública con Alpine en todas las métricas del scorecard;
-- ningún fallo crítico conocido sin mitigación;
-- proceso real de mantenimiento y publicación.
+## 2. Matriz de pruebas
 
-La 1.0 no requiere ganar en absolutamente cada métrica. Sí exige demostrar ventajas concretas, no esconder las derrotas y mantener la base segura.
-
-## 2. Matriz de pruebas obligatoria por checkpoint
-
-| Dominio | Prueba automatizada | Evidencia |
+| Dominio | Prueba | Evidencia |
 |---|---|---|
 | Build | rebuild limpio, hashes, dependencias fijadas | logs + manifest + SBOM |
-| Boot | UEFI/OVMF, serial console, login, shutdown | serial log + tiempos |
-| Sistema | usuarios, permisos, servicios, persistencia | resultados de integración |
-| Red | DHCP, DNS, ruta, transferencia local | logs + throughput |
+| Boot | UEFI/OVMF, consola, login, shutdown | serial log + tiempos |
+| Sistema | usuarios, permisos, servicios, persistencia | integración |
+| Red | DHCP, DNS, ruta, transferencia | logs + throughput |
 | Storage | lectura/escritura, fsck, disco lleno, reboot | resultados + integridad |
 | Updates | firma, upgrade, interrupción, rollback | estado antes/después |
-| Seguridad | CVE, hardening, permisos, secretos | reportes y excepciones |
-| Rendimiento | arranque, idle, workload y build | JSON bruto + resumen |
-| Compatibilidad | matriz de hardware y periféricos | PASS/FAIL/NO TESTED |
-| Recovery | modo rescate y restauración | logs y checksum de datos |
+| Seguridad | CVE, hardening, permisos, secretos | reportes |
+| Rendimiento | arranque, idle, workload y build | JSON bruto |
+| Compatibilidad | hardware/periféricos | PASS/FAIL/NOT TESTED |
+| Recovery | rescate y restauración | logs + checksum |
 
 ## 3. Política de decisiones
 
-- Primero medir baseline, luego modificar.
-- Una hipótesis por cambio cuando sea posible.
-- A/B con idéntico workload y condiciones.
-- Mantener la mejor versión estable y una rama de experimento.
-- Adoptar un cambio solo si mejora el objetivo y pasa todos los gates.
-- Si empata dentro del ruido, elegir la opción más simple y mantenible.
-- Si gana en rendimiento pero pierde seguridad/fiabilidad, rechazarla.
-- Toda cifra publicada incluye hardware, versión, comandos, número de repeticiones y dispersión.
-- No se declaran porcentajes de mejora sin resultados reales.
-- No se promete trabajo asíncrono: cada checkpoint se ejecuta y se informa con artefactos verificables.
+Medir antes de modificar; una hipótesis por cambio; A/B en condiciones idénticas; mantener versión estable y rama experimental; adoptar solo cambios que mejoren el objetivo y pasen todos los gates; ante empate elegir simplicidad; rechazar mejoras de rendimiento que degraden seguridad/fiabilidad. Toda cifra debe incluir hardware, versión, comandos, repeticiones y dispersión.
 
-## 4. Estado inicial (2026-12-19)
+Toda documentación mantenida por el proyecto debe estar disponible en castellano e inglés.
+
+## 4. Estado inicial — 2026-12-19
 
 | Checkpoint | Estado |
 |---|---|
 | Arquitectura Alpine + musl + Linux upstream | decidido |
-| PR de definición de distro | abierto; pendiente de merge |
-| C0 baseline de Alpine | parcial: baseline container-level repetida y válida con 10 muestras; UEFI/QEMU pendiente; falta baseline del sistema con OpenRC y perfiles adicionales |
-| C1 D0 imagen arrancable | pendiente |
+| C0 baseline de contenedor | parcial: diez muestras válidas |
+| C0 smoke UEFI/QEMU | en ejecución; no declarar pass hasta terminar probes |
+| Baseline Alpine con OpenRC y perfiles adicionales | pendiente |
+| C1 imagen propia arrancable | pendiente |
 | C2 sistema utilizable | pendiente |
 | C3 instalador y recovery | pendiente |
 | C4 updates y rollback | pendiente |
@@ -295,4 +144,4 @@ La 1.0 no requiere ganar en absolutamente cada métrica. Sí exige demostrar ven
 | C10 beta | pendiente |
 | C11 1.0 | pendiente |
 
-**Siguiente acción ejecutable:** completar C0 antes de optimizar. Registrar la versión Alpine elegida y el protocolo de baseline; después construir C1 en pasos pequeños y probar cada artefacto en QEMU/OVMF. No declarar ningún checkpoint terminado por tener solo documentación.
+**Siguiente acción:** completar C0 y después construir C1 en pasos pequeños. El smoke test de la ISO upstream no equivale a tener una imagen Rattle Ronin.
