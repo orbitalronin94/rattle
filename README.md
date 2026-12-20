@@ -180,7 +180,7 @@ La decisión está aplazada. Antes de anunciar soporte se probarán dispositivos
 | C5 | Seguridad y cadena de suministro | SBOM en PR #34; escáner PR #35 con PKCS#8 cifrado, lectura por bloques, límite de shadow, rechazo de aliases y rutas absolutas/traversal; 18 regresiones y workflow configurado; ejecución sobre HEAD actual pendiente; nada integrado |
 | C6 | Integración Rattle + AnTT | Auditoría y torneo de caché AnTT stage 0 preparados; sin ejecución ni victoria; integración pendiente |
 | C7 | RONIN Core como herramienta de la distro | Runtime, APK y smoke guest; suite funcional ampliada pendiente |
-| C8 | Torneo de rendimiento | Campaña C2 UEFI de 10 pares (run 50515389749): 9/10 ciclos ganados; mediana +1,41 % boot, +10,71 % apagado, +2,61 % ciclo; gate FAIL por par 8 (-0,119 s); PR #46 añade timings por fase, aún sin nueva ejecución; sin victoria aceptada ni comparación upstream |
+| C8 | Torneo de rendimiento | Campaña C2 UEFI de 10 pares (run 50515389749): 9/10 ciclos ganados; mediana +1,41 % boot, +10,71 % apagado, +2,61 % ciclo; gate FAIL por par 8 (-0,119 s); PR #46 añade timings por fase y verifica que duraciones/fases duplicadas coincidan con evidencia anidada; tests ampliados, CI pendiente; sin victoria aceptada ni comparación upstream |
 | C9 | Pruebas en hardware real | Pendiente |
 | C10 | Beta pública | Pendiente |
 | C11 | Rattle Ronin 1.0 mantenible | BLOQUEADO hasta superar las líneas Rattle upstream y Alpine y cerrar todos los gates |
