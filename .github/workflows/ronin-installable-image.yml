@@ -54,6 +54,8 @@ jobs:
           sh -n distro/tools/rattle-firstboot-console.sh
           sh -n distro/tools/test_firstboot_user.sh
           sh distro/tools/test_firstboot_user.sh
+          sh -n distro/tools/test_firstboot_user.sh
+          sh distro/tools/test_firstboot_user.sh
           sh -n distro/tools/build_installable_image.sh
           sh -n distro/tools/test_installable_image_output_paths.sh
           python3 -m py_compile distro/tools/rattle_uefi_smoke.py
