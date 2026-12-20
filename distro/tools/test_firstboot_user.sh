@@ -149,7 +149,7 @@ if run_firstboot "$ROOT6" '' "$TMP/unlocked-root.log"; then
   echo "expected an unlocked root account to be rejected" >&2
   exit 1
 fi
-grep -q 'root account is not locked' "$TMP/unlocked-root.log"
+grep -q 'root account is ambiguous or not locked' "$TMP/unlocked-root.log"
 [ ! -e "$ROOT6/var/lib/rattle-ronin/firstboot-v1" ]
 
 # Duplicate root shadow entries must fail closed even when the first is locked.
@@ -160,7 +160,7 @@ if run_firstboot "$ROOT4" '' "$TMP/duplicate-root.log"; then
   echo "expected duplicate root shadow entries to be rejected" >&2
   exit 1
 fi
-grep -q 'root account is not locked' "$TMP/duplicate-root.log"
+grep -q 'root account is ambiguous or not locked' "$TMP/duplicate-root.log"
 [ ! -e "$ROOT4/var/lib/rattle-ronin/firstboot-v1" ]
 
 # Duplicate local account records must not be reused or validated as unique.
