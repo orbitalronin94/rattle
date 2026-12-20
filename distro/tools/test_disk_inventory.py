@@ -64,6 +64,7 @@ class DiskInventoryTests(unittest.TestCase):
         self._write(device / "model", model)
         self._write(device / "vendor", "TEST")
         self._write(device / "serial", serial)
+        self._write(device / "wwid", f"wwn-{serial}")
         self._write(device / "transport", "virtio")
         return node
 
@@ -88,6 +89,7 @@ class DiskInventoryTests(unittest.TestCase):
         self.assertTrue(result["boot_backing_resolved"])
         self.assertTrue(by_name["sda"]["backs_root"])
         self.assertTrue(by_name["sda"]["backs_boot"])
+        self.assertEqual(by_name["sda"]["wwid"], "wwn-SYS-001")
         self.assertFalse(by_name["sdb"]["backs_root"])
         self.assertFalse(by_name["sdb"]["backs_boot"])
 
