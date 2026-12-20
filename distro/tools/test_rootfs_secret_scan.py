@@ -38,7 +38,7 @@ class RootfsSecretScanTests(unittest.TestCase):
 
     def test_oversized_shadow_file_is_rejected(self):
         files = self.clean_files()
-        files["./etc/shadow"] = b"root:!:20000:0:99999:7:::\\n" + (b"x" * (1024 * 1024))
+        files["./etc/shadow"] = b"root:!:20000:0:99999:7:::\n" + (b"x" * (1024 * 1024))
         temp, path = self.make_archive(files)
         with temp, self.assertRaises(SecretScanError):
             scan_rootfs(path)
