@@ -133,16 +133,28 @@ def evaluate(
         str(candidate_label): candidate_commit,
     }
     sample_groups: dict[int, dict[str, dict[str, Any]]] = {}
+    seen_sample_keys: set[tuple[int, str]] = set()
     for sample in samples:
+        if not isinstance(sample, dict):
+            errors.append("raw sample entry must be an object")
+            continue
         try:
             pair_id = int(sample["pair_index"])
         except (KeyError, TypeError, ValueError):
             errors.append("raw sample has no valid pair index")
             continue
+        if pair_id < 1:
+            errors.append(f"raw sample has invalid pair index: {pair_id}")
+            continue
         label = str(sample.get("label"))
         if label not in expected:
             errors.append(f"unexpected sample label: {label}")
             continue
+        sample_key = (pair_id, label)
+        if sample_key in seen_sample_keys:
+            errors.append(f"duplicate raw sample for pair {pair_id} variant {label}")
+            continue
+        seen_sample_keys.add(sample_key)
         sample_groups.setdefault(pair_id, {})[label] = sample
         if variant_environment is not None:
             expected_environment = variant_environment.get(label, {})
@@ -182,6 +194,9 @@ def evaluate(
                 errors.append(f"{label} raw RSS does not match paired row for pair {pair_id}")
     if pair_ids != set(sample_groups):
         errors.append("raw sample pair indexes do not match paired comparison indexes")
+    expected_pair_ids = set(range(1, attempted + 1))
+    if pair_ids != expected_pair_ids or set(sample_groups) != expected_pair_ids:
+        errors.append("pair indexes must cover the contiguous range 1..attempted exactly once")
 
     if require_memory_nonregression:
         if len(computed_memory_ratios) != valid:
