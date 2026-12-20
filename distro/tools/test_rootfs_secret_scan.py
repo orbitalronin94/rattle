@@ -133,6 +133,13 @@ class RootfsSecretScanTests(unittest.TestCase):
         with temp, self.assertRaises(SecretScanError):
             scan_rootfs(path)
 
+    def test_shadow_duplicate_with_dot_path_alias_is_rejected(self):
+        files = self.clean_files()
+        files["././etc/shadow"] = "root:!:20000:0:99999:7:::\\n"
+        temp, path = self.make_archive(files)
+        with temp, self.assertRaises(SecretScanError):
+            scan_rootfs(path)
+
     def test_missing_shadow_is_rejected(self):
         files = self.clean_files()
         del files["./etc/shadow"]
