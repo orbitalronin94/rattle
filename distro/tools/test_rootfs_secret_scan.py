@@ -70,6 +70,16 @@ class RootfsSecretScanTests(unittest.TestCase):
         with temp, self.assertRaises(SecretScanError):
             scan_rootfs(path)
 
+    def test_github_token_crossing_scan_chunk_boundary_is_rejected(self):
+        files = self.clean_files()
+        token = b"ghp_" + (b"a" * 32)
+        files["./etc/large-config.bin"] = (
+            b"x" * (1024 * 1024 - 2) + token + b"y" * 128
+        )
+        temp, path = self.make_archive(files)
+        with temp, self.assertRaises(SecretScanError):
+            scan_rootfs(path)
+
     def test_aws_access_key_is_rejected(self):
         files = self.clean_files()
         key = "AKIA" + "1234567890ABCDEF"
