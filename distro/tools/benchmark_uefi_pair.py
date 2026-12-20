@@ -24,21 +24,42 @@ def strict_boot_gate(samples: list[dict]) -> dict:
     shutdown_speedups = [float(item["shutdown_speedup"]) for item in samples]
 
     # Every required phase is its own acceptance cell. A fast shutdown must
-    # never hide a slower boot, and vice versa.
+    # never hide a slower boot, and no sub-stage may be hidden by a faster total.
     boot_passed = bool(samples) and all(value > 1.0 for value in boot_speedups)
     shutdown_passed = bool(samples) and all(value > 1.0 for value in shutdown_speedups)
     cycle_passed = bool(samples) and all(value > 1.0 for value in cycle_speedups)
+
+    phase_key_sets = [set(item.get("phase_speedups") or {}) for item in samples]
+    phase_keys = phase_key_sets[0] if phase_key_sets else set()
+    phase_shape_valid = bool(phase_keys) and all(keys == phase_keys for keys in phase_key_sets)
+    phase_gates = {}
+    if phase_shape_valid:
+        for key in sorted(phase_keys):
+            ratios = [float(item["phase_speedups"][key]) for item in samples]
+            phase_gates[key] = {
+                "passed": all(value > 1.0 for value in ratios),
+                "wins": sum(value > 1.0 for value in ratios),
+                "ties": sum(value == 1.0 for value in ratios),
+                "losses": sum(value < 1.0 for value in ratios),
+                "median_speedup": round(statistics.median(ratios), 4),
+            }
+    phase_passed = phase_shape_valid and all(item["passed"] for item in phase_gates.values())
+
     boot_median = statistics.median(boot_speedups) if samples else 0.0
     shutdown_median = statistics.median(shutdown_speedups) if samples else 0.0
     cycle_median = statistics.median(cycle_speedups) if samples else 0.0
     return {
-        "passed": boot_passed and shutdown_passed and cycle_passed,
+        "passed": boot_passed and shutdown_passed and cycle_passed and phase_passed,
         "boot_passed": boot_passed,
         "shutdown_passed": shutdown_passed,
         "cycle_passed": cycle_passed,
+        "phase_shape_valid": phase_shape_valid,
+        "phase_passed": phase_passed,
+        "phase_gates": phase_gates,
         "rule": (
             "Rattle must win every paired boot phase, every paired shutdown phase, "
-            "and every paired total cycle; ties or losses in any required cell fail"
+            "every paired total cycle, and every measured sub-stage; ties or losses "
+            "in any required cell fail"
         ),
         "rattle_boot_wins": sum(value > 1.0 for value in boot_speedups),
         "boot_ties": sum(value == 1.0 for value in boot_speedups),
