@@ -58,7 +58,7 @@ def build_install_plan(
             raise PreflightError(f"Target safety flag {key} is true or unknown; refusing plan.")
     if target.get("read_only") is not False:
         raise PreflightError("Target read-only state is true or unknown; refusing plan.")
-    if target.get("removable") not in (True, False):
+    if target.get("removable") is not True and target.get("removable") is not False:
         raise PreflightError("Target removable-media state is unknown; refusing plan.")
     mountpoints = target.get("mountpoints")
     partitions = target.get("partitions")
