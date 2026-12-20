@@ -13,16 +13,8 @@ def group(group_id, pair_ids, speedups):
     pairs = []
     for pair_id, speedup in zip(pair_ids, speedups):
         checks = {"uefi": True, "firstboot": True, "doas": True, "acpi": True}
-        alpine_phases = {
-            "qemu_start_to_firstboot_prompt_seconds": 10.0,
-            "firstboot_prompt_to_complete_seconds": 5.0,
-            "firstboot_complete_to_login_prompt_seconds": 2.0,
-        }
-        rattle_phases = {
-            "qemu_start_to_firstboot_prompt_seconds": 9.0,
-            "firstboot_prompt_to_complete_seconds": 4.5,
-            "firstboot_complete_to_login_prompt_seconds": 1.8,
-        }
+        alpine_phases = {key: 10.0 for key in MODULE.REQUIRED_PHASE_KEYS}
+        rattle_phases = {key: 10.0 / speedup for key in MODULE.REQUIRED_PHASE_KEYS}
         phase_speedups = {
             key: alpine_phases[key] / rattle_phases[key]
             for key in alpine_phases
