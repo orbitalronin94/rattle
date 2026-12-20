@@ -35,9 +35,17 @@ if [ -z "$ROOT" ] && [ ! -t 0 ]; then
 fi
 
 root_is_locked() {
-  # A duplicate root entry is ambiguous even if the first hash is locked.
+  # Root identity must be unique in both account databases and UID 0.
+  awk -F: '$1 == "root" { count++; uid=$3 }
+    END { exit !(count == 1 && uid == "0") }' "$PASSWD_FILE" || return 1
+  # A duplicate root shadow entry is ambiguous even if the first hash is locked.
   awk -F: '$1 == "root" { count++; hash=$2 }
     END { exit !(count == 1 && hash ~ /^[!*]/) }' "$SHADOW_FILE"
+}
+
+wheel_group_is_unique_or_absent() {
+  awk -F: '$1 == "wheel" { count++ }
+    END { exit !(count <= 1) }' "$GROUP_FILE"
 }
 
 account_records_are_unique() {
@@ -58,10 +66,11 @@ user_exists() {
 user_is_wheel() {
   awk -F: -v name="$1" '
     $1 == "wheel" {
+      group_count++
       count = split($4, members, ",")
       for (i = 1; i <= count; i++) if (members[i] == name) found=1
     }
-    END { exit !found }
+    END { exit !(group_count == 1 && found) }
   ' "$GROUP_FILE"
 }
 
@@ -109,7 +118,8 @@ validate_account() {
   return 0
 }
 
-root_is_locked || fail "root account is not locked; refusing first-boot setup"
+root_is_locked || fail "root account is ambiguous or not locked; refusing first-boot setup"
+wheel_group_is_unique_or_absent || fail "wheel group records are ambiguous; refusing first-boot setup"
 
 if [ -e "$MARKER" ] || [ -L "$MARKER" ]; then
   [ -d "$STATE_DIR" ] && [ ! -L "$STATE_DIR" ] || fail "first-boot state directory is invalid"
