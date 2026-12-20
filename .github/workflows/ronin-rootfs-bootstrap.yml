@@ -7,6 +7,8 @@ on:
       - "distro/tools/rattle-firstboot-console.sh"
       - "distro/tools/rattle-firstboot-launcher.sh"
       - "distro/tools/test_firstboot_user.sh"
+      - "distro/tools/test_firstboot_launcher.sh"
+      - "distro/tools/test_rootfs_output_paths.sh"
       - "distro/tools/build_alpine_reference_rootfs.sh"
       - "distro/tools/benchmark_rootfs_pair.py"
       - "distro/tools/test_benchmark_rootfs_pair.py"
@@ -20,6 +22,8 @@ on:
       - "distro/tools/rattle-firstboot-console.sh"
       - "distro/tools/rattle-firstboot-launcher.sh"
       - "distro/tools/test_firstboot_user.sh"
+      - "distro/tools/test_firstboot_launcher.sh"
+      - "distro/tools/test_rootfs_output_paths.sh"
       - "distro/tools/build_alpine_reference_rootfs.sh"
       - "distro/tools/benchmark_rootfs_pair.py"
       - "distro/tools/test_benchmark_rootfs_pair.py"
@@ -52,6 +56,10 @@ jobs:
           sh -n distro/tools/rattle-firstboot-launcher.sh
           sh -n distro/tools/test_firstboot_user.sh
           sh distro/tools/test_firstboot_user.sh
+          sh -n distro/tools/test_firstboot_launcher.sh
+          sh distro/tools/test_firstboot_launcher.sh
+          sh -n distro/tools/test_rootfs_output_paths.sh
+          sh distro/tools/test_rootfs_output_paths.sh
           sh -n distro/tools/build_alpine_reference_rootfs.sh
           python3 -m py_compile \
             distro/tools/benchmark_rootfs_pair.py \
