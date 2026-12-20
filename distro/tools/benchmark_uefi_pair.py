@@ -46,7 +46,7 @@ def strict_boot_gate(samples: list[dict]) -> dict:
 
     phase_key_sets = [set(item.get("phase_speedups") or {}) for item in samples]
     phase_keys = phase_key_sets[0] if phase_key_sets else set()
-    phase_shape_valid = phase_key_sets and phase_keys == REQUIRED_PHASE_KEYS and all(keys == REQUIRED_PHASE_KEYS for keys in phase_key_sets)
+    phase_shape_valid = bool(phase_key_sets) and phase_keys == REQUIRED_PHASE_KEYS and all(keys == REQUIRED_PHASE_KEYS for keys in phase_key_sets)
     phase_gates = {}
     if phase_shape_valid:
         for key in sorted(phase_keys):
