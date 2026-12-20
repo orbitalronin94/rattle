@@ -83,7 +83,7 @@ class RootfsSecretScanTests(unittest.TestCase):
 
     def test_wheel_gid_alias_is_rejected(self):
         files = self.clean_files()
-        files["./etc/group"] += "staff:x:10:other\n"
+        files["./etc/group"] += "staff:x:010:other\n"
         temp, path = self.make_archive(files)
         with temp, self.assertRaisesRegex(SecretScanError, "Wheel group GID"):
             scan_rootfs(path)
