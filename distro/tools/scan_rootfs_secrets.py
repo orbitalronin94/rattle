@@ -11,15 +11,16 @@ from typing import Any, BinaryIO
 
 MAX_SHADOW_BYTES = 1024 * 1024
 SCAN_CHUNK_BYTES = 1024 * 1024
+SECRET_OVERLAP_BYTES = 512
 SECRET_PATTERNS = {
     "private_key_pem": re.compile(
         rb"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"
         rb"|-----BEGIN ENCRYPTED PRIVATE KEY-----"
         rb"|-----BEGIN PGP PRIVATE KEY BLOCK-----"
     ),
-    "github_token": re.compile(rb"(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})"),
+    "github_token": re.compile(rb"(?:gh[pousr]_[A-Za-z0-9]{20,256}|github_pat_[A-Za-z0-9_]{20,256})"),
     "aws_access_key": re.compile(rb"AKIA[0-9A-Z]{16}"),
-    "slack_token": re.compile(rb"xox[baprs]-[A-Za-z0-9-]{10,}"),
+    "slack_token": re.compile(rb"xox[baprs]-[A-Za-z0-9-]{10,128}"),
 }
 
 
@@ -48,7 +49,7 @@ def member_contains_secret(archive: tarfile.TarFile, member: tarfile.TarInfo) ->
     stream: BinaryIO | None = archive.extractfile(member)
     if stream is None:
         raise SecretScanError(f"Cannot read rootfs member {member.name}.")
-    overlap_size = max(len(pattern.pattern) for pattern in SECRET_PATTERNS.values()) - 1
+    overlap_size = SECRET_OVERLAP_BYTES
     overlap = b""
     found: set[str] = set()
     with stream:
