@@ -56,6 +56,20 @@
 6. Volver a comprobar la identidad del destino justo antes de la primera escritura para evitar carreras por renumeración o hot-plug.
 7. Adquirir un bloqueo exclusivo del instalador y registrar el plan sin secretos.
 
+### Physical target boundary / Límite del destino físico
+
+**ES:**
+- Solo los discos físicos completos pueden aparecer como destinos. Los dispositivos dm, md, loop, ram y zram son capas virtuales y nunca se ofrecen como destino.
+- Seguir los slaves de device-mapper/RAID hasta los discos físicos que respaldan root, boot y swap.
+- Registrar los holders de cada disco y partición. Rechazar cualquier disco con holders, cualquier partición con holders y cualquier estado de holders que no pueda inspeccionarse; esto evita ofrecer PVs LVM o miembros RAID activos como discos vacíos.
+- El inventario de montajes basado en /proc/self/mountinfo solo describe el namespace actual. Antes de habilitar escrituras físicas hay que inspeccionar todos los namespaces accesibles o exigir un entorno live controlado; cualquier namespace no inspeccionable bloquea la instalación.
+
+**EN:**
+- Only whole physical disks may be offered as targets. dm, md, loop, ram and zram devices are virtual layers and must never be selectable targets.
+- Follow device-mapper/RAID slaves to the physical disks backing root, boot and swap.
+- Record holders for every disk and partition. Reject any disk with holders, any partition with holders, and any holder state that cannot be inspected; this prevents active LVM PVs or RAID members from being presented as empty disks.
+- Mount inventory based on /proc/self/mountinfo describes only the current namespace. Before enabling physical writes, inspect all accessible namespaces or require a controlled live environment; any uninspectable namespace blocks installation.
+
 ### 2. Partition and format / Particionado y formato
 
 **Initial proposal, subject to VM tests / Propuesta inicial, sujeta a pruebas VM:**
