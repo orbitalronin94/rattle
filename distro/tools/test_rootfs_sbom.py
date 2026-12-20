@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from generate_rootfs_sbom import (
+    MAX_APK_DB_BYTES,
     SbomError,
     create_spdx_document,
     parse_apk_installed,
