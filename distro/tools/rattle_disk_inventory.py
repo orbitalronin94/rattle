@@ -90,6 +90,8 @@ def _device_record(node: Path, parent_name: str | None = None) -> dict[str, Any]
         "serial": read_text(device_dir / "serial") or None,
         "wwid": read_text(node / "wwid") or read_text(device_dir / "wwid") or None,
         "transport": read_text(device_dir / "transport") or None,
+        "holders_resolved": (node / "holders").is_dir(),
+        "holders": sorted(p.name for p in (node / "holders").iterdir()) if (node / "holders").is_dir() else [],
         "mountpoints": [],
         "active_swap": False,
         "backs_root": False,
@@ -209,6 +211,8 @@ def build_inventory(
         disk["mountpoints"] = mountpoints_by_dev.get(disk["major_minor"] or "", [])
         disk["active_swap"] = False
         disk["partitions"] = partitions
+        disk["holders_resolved"] = disk["holders_resolved"] and all(part["holders_resolved"] for part in partitions)
+        disk["has_holders"] = bool(disk["holders"]) or any(part["holders"] for part in partitions)
         if disk["major_minor"]:
             dev_to_path[disk["major_minor"]] = node
         disks.append(disk)
