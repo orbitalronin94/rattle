@@ -30,10 +30,36 @@ done
 [ -f "$REPO_ROOT/ronin-core/rust/Cargo.toml" ] || { echo "Missing in-tree RONIN Core Rust crate" >&2; exit 2; }
 [ -f "$REPO_ROOT/distro/packages/ronin-core/APKBUILD" ] || { echo "Missing RONIN Core APKBUILD" >&2; exit 2; }
 
+# Canonicalize output paths before any recursive deletion. ROOTFS_DIR must
+# be a child of OUT_DIR; reject dot components, symlink targets and paths
+# that escape the artifact directory.
+mkdir -p "$OUT_DIR"
+OUT_DIR="$(cd "$OUT_DIR" && pwd -P)"
+[ "$OUT_DIR" != "/" ] || { echo "Refusing filesystem root as OUT_DIR" >&2; exit 2; }
+case "$ROOTFS_DIR" in
+  /*) ;;
+  *) ROOTFS_DIR="$PWD/$ROOTFS_DIR" ;;
+esac
+while [ "$ROOTFS_DIR" != "/" ] && [ "${ROOTFS_DIR%/}" != "$ROOTFS_DIR" ]; do
+  ROOTFS_DIR="${ROOTFS_DIR%/}"
+done
+ROOTFS_BASE="$(basename "$ROOTFS_DIR")"
+case "$ROOTFS_BASE" in
+  ""|"."|"..") echo "Refusing unsafe ROOTFS_DIR basename: $ROOTFS_BASE" >&2; exit 2 ;;
+esac
+ROOTFS_PARENT="$(dirname "$ROOTFS_DIR")"
+[ -d "$ROOTFS_PARENT" ] || { echo "ROOTFS_DIR parent must already exist: $ROOTFS_PARENT" >&2; exit 2; }
+ROOTFS_PARENT="$(cd "$ROOTFS_PARENT" && pwd -P)"
+ROOTFS_DIR="$ROOTFS_PARENT/$ROOTFS_BASE"
+case "$ROOTFS_DIR" in
+  "$OUT_DIR"/*) ;;
+  *) echo "Refusing ROOTFS_DIR outside OUT_DIR: $ROOTFS_DIR" >&2; exit 2 ;;
+esac
+[ "$ROOTFS_DIR" != "$OUT_DIR" ] || { echo "Refusing OUT_DIR as ROOTFS_DIR" >&2; exit 2; }
+[ ! -L "$ROOTFS_DIR" ] || { echo "Refusing symlink ROOTFS_DIR: $ROOTFS_DIR" >&2; exit 2; }
 rm -rf "$ROOTFS_DIR"
-mkdir -p "$ROOTFS_DIR" "$OUT_DIR"
-ROOTFS_DIR="$(cd "$ROOTFS_DIR" && pwd)"
-OUT_DIR="$(cd "$OUT_DIR" && pwd)"
+mkdir -p "$ROOTFS_DIR"
+ROOTFS_DIR="$(cd "$ROOTFS_DIR" && pwd -P)"
 
 # Pin the repository branch; package revisions are captured in the manifest.
 printf '%s\n' \
@@ -43,7 +69,7 @@ printf '%s\n' \
 
 apk --root "$ROOTFS_DIR" --initdb --arch "$ARCH" \
   --keys-dir /etc/apk/keys --repositories-file "$OUT_DIR/repositories" \
-  add alpine-base openrc linux-virt evtest
+  add alpine-base openrc linux-virt evtest doas
 
 # Build the in-tree RONIN Core APK with an ephemeral CI signing key, trust its
 # public half inside the target rootfs, and install the signed local package.
@@ -61,6 +87,10 @@ APK_FILE="$(find "$REPO_ROOT" "$HOME" -type f -name 'ronin-core-*.apk' -print -q
 [ -n "$APK_FILE" ] && [ -f "$APK_FILE" ] || { echo "RONIN Core APK was not produced" >&2; exit 2; }
 apk --root "$ROOTFS_DIR" --repositories-file "$OUT_DIR/repositories" \
   --keys-dir "$ROOTFS_DIR/etc/apk/keys" add "$APK_FILE"
+# Remove Alpine's disabled sample policy and any drop-ins. C2 creates the
+# only active policy after the first user has set a password.
+rm -f "$ROOTFS_DIR/etc/doas.conf"
+rm -rf "$ROOTFS_DIR/etc/doas.d"
 if ! chroot "$ROOTFS_DIR" /usr/bin/ronin-core --version > "$OUT_DIR/ronin-core-version.txt"; then
   echo "RONIN Core chroot version probe failed; inspecting loader and binary" >&2
   ls -l "$ROOTFS_DIR/usr/bin/ronin-core" "$ROOTFS_DIR/lib/ld-musl-$ARCH.so.1" >&2 || true
@@ -84,10 +114,20 @@ if grep -q '^root::' "$ROOTFS_DIR/etc/shadow"; then
   sed -i 's/^root::/root:!:/' "$ROOTFS_DIR/etc/shadow"
 fi
 grep -q '^root:!:' "$ROOTFS_DIR/etc/shadow"
-if ! grep -q '^ttyS0:' "$ROOTFS_DIR/etc/inittab"; then
-  printf '%s\n' 'ttyS0::respawn:/sbin/getty -L 115200 ttyS0 vt100' >> "$ROOTFS_DIR/etc/inittab"
+# The first-boot wrapper owns ttyS0, then execs getty after provisioning.
+sed -i '/^ttyS0:/d' "$ROOTFS_DIR/etc/inittab"
+install -Dm755 "$REPO_ROOT/distro/tools/rattle-firstboot-console.sh" \
+  "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console"
+sh -n "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console"
+printf '%s\n' 'ttyS0::respawn:/usr/sbin/rattle-firstboot-console' >> "$ROOTFS_DIR/etc/inittab"
+grep -q 'rattle-firstboot-console' "$ROOTFS_DIR/etc/inittab"
+test -x "$ROOTFS_DIR/usr/bin/doas"
+if ! grep -q '^wheel:' "$ROOTFS_DIR/etc/group"; then
+  chroot "$ROOTFS_DIR" addgroup -S wheel
 fi
-grep -q '^ttyS0::respawn:' "$ROOTFS_DIR/etc/inittab"
+grep -q '^wheel:' "$ROOTFS_DIR/etc/group"
+test ! -e "$ROOTFS_DIR/etc/doas.conf"
+test ! -e "$ROOTFS_DIR/etc/doas.d"
 
 # Run the RONIN Core CLI from the booted guest, not only in the build chroot.
 mkdir -p "$ROOTFS_DIR/etc/local.d"
@@ -215,6 +255,9 @@ printf '%s\n' "schema=rattle-ronin-rootfs-manifest-v2" \
   "alpine_branch=$ALPINE_BRANCH" "architecture=$ARCH" \
   "kernel_package=linux-virt" "init=OpenRC" "libc=musl" \
   "ronin_core=installed-from-in-tree-signed-apk" \
+  "firstboot_console=local-interactive-user-provisioning" \
+  "privilege_tool=doas" "admin_group=wheel" "doas_requires_password=yes" \
+  "root_account=locked" \
   "ronin_core_version=$(cat "$OUT_DIR/ronin-core-version.txt")" \
   "package_count=$(wc -l < "$OUT_DIR/packages.txt" | tr -d ' ')" \
   > "$OUT_DIR/rootfs-manifest.txt"
