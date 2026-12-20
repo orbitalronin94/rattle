@@ -1,6 +1,6 @@
 # Rattle Ronin — roadmap empírico de la distribución / Evidence-driven distribution roadmap
 
-**Última actualización / Last updated: 2026-12-19**
+**Última actualización / Last updated: 2026-12-20**
 
 Este documento es la fuente de verdad del estado de los checkpoints de la distribución. El README raíz resume este roadmap. Cada avance debe actualizar ambos documentos en el mismo cambio y enlazar pruebas y artefactos reales.
 
