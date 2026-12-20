@@ -6,6 +6,7 @@ on:
       - "distro/tools/build_alpine_rootfs.sh"
       - "distro/tools/build_alpine_reference_rootfs.sh"
       - "distro/tools/build_uefi_disk.sh"
+      - "distro/tools/test_uefi_disk_output_paths.sh"
       - "distro/tools/rattle-firstboot-console.sh"
       - "distro/tools/rattle-firstboot-launcher.sh"
       - "distro/tools/build_firstboot_launcher.sh"
@@ -45,6 +46,7 @@ jobs:
           sh -n distro/tools/build_alpine_rootfs.sh
           sh -n distro/tools/build_alpine_reference_rootfs.sh
           sh -n distro/tools/build_uefi_disk.sh
+          sh -n distro/tools/test_uefi_disk_output_paths.sh
           sh -n distro/tools/rattle-firstboot-console.sh
           sh -n distro/tools/build_firstboot_launcher.sh
           sh -n distro/tools/test_firstboot_launcher.sh
@@ -89,8 +91,8 @@ jobs:
           OUT_DIR="$GITHUB_WORKSPACE/out/alpine" \
           DISK_IMG="$GITHUB_WORKSPACE/out/alpine/rattle-ronin-uefi.img" \
           sh distro/tools/build_uefi_disk.sh
-          (cd out/rattle && sha256sum -c SHA256SUMS)
-          (cd out/alpine && sha256sum -c SHA256SUMS)
+          (cd out/rattle && sha256sum -c SHA256SUMS && sha256sum -c uefi-SHA256SUMS)
+          (cd out/alpine && sha256sum -c SHA256SUMS && sha256sum -c uefi-SHA256SUMS)
           sed -E 's#/.*/rattle-ronin-uefi.img#IMAGE#g; s#uuid=[0-9A-Fa-f-]+#uuid=PARTUUID#g' out/rattle/partition-table.txt > out/rattle/partition-table.normalized.txt
           sed -E 's#/.*/rattle-ronin-uefi.img#IMAGE#g; s#uuid=[0-9A-Fa-f-]+#uuid=PARTUUID#g' out/alpine/partition-table.txt > out/alpine/partition-table.normalized.txt
           cmp out/rattle/partition-table.normalized.txt out/alpine/partition-table.normalized.txt
@@ -105,10 +107,12 @@ jobs:
             out/rattle/partition-table.txt
             out/rattle/image-manifest.txt
             out/rattle/SHA256SUMS
+            out/rattle/uefi-SHA256SUMS
             out/alpine/rattle-ronin-uefi.img
             out/alpine/partition-table.txt
             out/alpine/image-manifest.txt
             out/alpine/SHA256SUMS
+            out/alpine/uefi-SHA256SUMS
           if-no-files-found: error
           retention-days: 7
 
@@ -137,8 +141,8 @@ jobs:
       - name: Verify disk images and test scripts
         run: |
           set -eu
-          (cd out/rattle && sha256sum -c SHA256SUMS)
-          (cd out/alpine && sha256sum -c SHA256SUMS)
+          (cd out/rattle && sha256sum -c SHA256SUMS && sha256sum -c uefi-SHA256SUMS)
+          (cd out/alpine && sha256sum -c SHA256SUMS && sha256sum -c uefi-SHA256SUMS)
           python3 -m py_compile distro/tools/rattle_uefi_smoke.py distro/tools/benchmark_uefi_pair.py
       - name: Run two fresh paired first-boots
         env:
