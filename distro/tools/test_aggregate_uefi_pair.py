@@ -87,6 +87,20 @@ class UefiAggregationTests(unittest.TestCase):
         self.assertFalse(result["strict_v1_boot_gate"]["passed"])
         self.assertEqual(result["strict_v1_boot_gate"]["rattle_cycle_losses"], 1)
 
+    def test_one_substage_loss_blocks_strict_gate(self):
+        reports = self.reports()
+        pair = reports[0]["pairs"][0]
+        key = "qemu_start_to_firstboot_prompt_seconds"
+        pair["rattle_phase_timings"][key] = 11.0
+        pair["rattle_ronin"]["phase_timings"][key] = 11.0
+        pair["phase_speedups"][key] = pair["alpine_phase_timings"][key] / 11.0
+        result = MODULE.summarize(reports)
+        gate = result["strict_v1_boot_gate"]
+        self.assertFalse(gate["passed"])
+        self.assertFalse(gate["phase_passed"])
+        self.assertFalse(gate["phase_gates"][key]["passed"])
+        self.assertEqual(gate["phase_gates"][key]["losses"], 1)
+
     def test_missing_group_fails_closed(self):
         with self.assertRaises(ValueError):
             MODULE.summarize(self.reports()[:-1])
