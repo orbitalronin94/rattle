@@ -111,16 +111,25 @@ class RootfsPairTests(unittest.TestCase):
             "default_services": "acpid,bootmisc,crond,syslog",
             "shutdown_services": "killprocs,mount-ro,savecache",
         }
+        service_fields = (
+            "sysinit_services", "boot_services",
+            "default_services", "shutdown_services",
+        )
         alpine = dict(fields)
         rattle = dict(fields)
-        # Serialization order is irrelevant when the service sets are equal.
-        alpine["shutdown_services"] = "savecache,killprocs,mount-ro"
+        # Service ordering is irrelevant in every OpenRC runlevel.
+        for key in service_fields:
+            alpine[key] = ",".join(reversed(fields[key].split(",")))
         self.assertEqual(MODULE.feature_mismatches(alpine, rattle), {})
 
-        rattle["shutdown_services"] += ",extra"
-        mismatches = MODULE.feature_mismatches(alpine, rattle)
-        self.assertIn("shutdown_services", mismatches)
-        self.assertEqual(mismatches["shutdown_services"]["extra_rattle"], ["extra"])
+        # A one-sided extra service in any runlevel invalidates equivalence.
+        for key in service_fields:
+            with self.subTest(runlevel=key):
+                asymmetric = dict(rattle)
+                asymmetric[key] = asymmetric[key] + ",extra"
+                mismatches = MODULE.feature_mismatches(alpine, asymmetric)
+                self.assertIn(key, mismatches)
+                self.assertEqual(mismatches[key]["extra_rattle"], ["extra"])
 
     def test_c2_network_and_acpi_fingerprints_are_required_and_equal(self):
         fields = {
