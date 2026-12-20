@@ -36,6 +36,9 @@ def sample_inventory():
                 "backs_boot": True,
                 "mounted": True,
                 "has_active_swap": False,
+                "holders_resolved": True,
+                "holders": [],
+                "has_holders": False,
                 "partitions": [],
             },
             {
@@ -138,6 +141,28 @@ class InstallPreflightTests(unittest.TestCase):
         with self.assertRaises(PreflightError):
             build_install_plan(inventory, "/dev/vdb")
 
+    def test_disk_held_by_device_mapper_or_raid_is_refused(self):
+        inventory = sample_inventory()
+        inventory["devices"][1]["has_holders"] = True
+        with self.assertRaises(PreflightError):
+            build_install_plan(inventory, "/dev/vdb")
+
+        inventory = sample_inventory()
+        inventory["devices"][1]["partitions"] = [
+            {
+                "path": "/dev/vdb1", "mountpoints": [], "active_swap": False,
+                "holders_resolved": True, "holders": ["dm-2"],
+            }
+        ]
+        with self.assertRaises(PreflightError):
+            build_install_plan(inventory, "/dev/vdb")
+
+    def test_unknown_holder_inventory_fails_closed(self):
+        inventory = sample_inventory()
+        inventory["devices"][1]["holders_resolved"] = False
+        with self.assertRaises(PreflightError):
+            build_install_plan(inventory, "/dev/vdb")
+
     def test_read_only_disk_is_refused(self):
         inventory = sample_inventory()
         inventory["devices"][1]["read_only"] = True
@@ -164,7 +189,7 @@ class InstallPreflightTests(unittest.TestCase):
             build_install_plan(inventory, "/dev/vdb")
 
     def test_missing_target_safety_flags_fail_closed(self):
-        for flag in ("backs_root", "backs_boot", "mounted", "has_active_swap", "active_swap", "read_only", "mountpoints", "partitions"):
+        for flag in ("backs_root", "backs_boot", "mounted", "has_active_swap", "active_swap", "read_only", "holders_resolved", "holders", "has_holders", "mountpoints", "partitions"):
             inventory = sample_inventory()
             del inventory["devices"][1][flag]
             with self.subTest(flag=flag), self.assertRaises(PreflightError):
