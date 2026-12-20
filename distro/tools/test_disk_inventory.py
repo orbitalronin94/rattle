@@ -191,7 +191,7 @@ class DiskInventoryTests(unittest.TestCase):
         self._write(part / "partition", "1")
         self._write(part / "start", "2048")
         self.mountinfo.write_text(
-            "36 25 253:2 / / rw,relatime - ext4 /dev/dm-1p1 rw\\n",
+            "36 25 253:2 / / rw,relatime - ext4 /dev/dm-1p1 rw\n",
             encoding="utf-8",
         )
         result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
