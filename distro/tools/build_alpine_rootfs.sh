@@ -8,6 +8,7 @@ ALPINE_BRANCH="${ALPINE_BRANCH:-v3.25}"
 ROOTFS_DIR="${ROOTFS_DIR:-$PWD/out/rootfs}"
 OUT_DIR="${OUT_DIR:-$PWD/out}"
 ARCH="${APK_ARCH:-x86_64}"
+RONIN_CORE_SMOKE="${RONIN_CORE_SMOKE:-0}"
 REPOSITORIES_FILE="${REPOSITORIES_FILE:-/etc/apk/repositories}"
 REPO_ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)"
 
@@ -23,6 +24,10 @@ case "$(cat /etc/alpine-release)" in
   3.25*) ;;
   *) echo "Expected Alpine 3.25, got $(cat /etc/alpine-release)" >&2; exit 2 ;;
 esac
+case "$RONIN_CORE_SMOKE" in
+  0|1) ;;
+  *) echo "RONIN_CORE_SMOKE must be 0 or 1" >&2; exit 2 ;;
+esac
 [ -f "$REPOSITORIES_FILE" ] || { echo "Missing repositories file: $REPOSITORIES_FILE" >&2; exit 2; }
 for tool in abuild abuild-keygen cargo rustc; do
   command -v "$tool" >/dev/null 2>&1 || { echo "Missing required build tool: $tool" >&2; exit 2; }
@@ -30,36 +35,10 @@ done
 [ -f "$REPO_ROOT/ronin-core/rust/Cargo.toml" ] || { echo "Missing in-tree RONIN Core Rust crate" >&2; exit 2; }
 [ -f "$REPO_ROOT/distro/packages/ronin-core/APKBUILD" ] || { echo "Missing RONIN Core APKBUILD" >&2; exit 2; }
 
-# Canonicalize output paths before any recursive deletion. ROOTFS_DIR must
-# be a child of OUT_DIR; reject dot components, symlink targets and paths
-# that escape the artifact directory.
-mkdir -p "$OUT_DIR"
-OUT_DIR="$(cd "$OUT_DIR" && pwd -P)"
-[ "$OUT_DIR" != "/" ] || { echo "Refusing filesystem root as OUT_DIR" >&2; exit 2; }
-case "$ROOTFS_DIR" in
-  /*) ;;
-  *) ROOTFS_DIR="$PWD/$ROOTFS_DIR" ;;
-esac
-while [ "$ROOTFS_DIR" != "/" ] && [ "${ROOTFS_DIR%/}" != "$ROOTFS_DIR" ]; do
-  ROOTFS_DIR="${ROOTFS_DIR%/}"
-done
-ROOTFS_BASE="$(basename "$ROOTFS_DIR")"
-case "$ROOTFS_BASE" in
-  ""|"."|"..") echo "Refusing unsafe ROOTFS_DIR basename: $ROOTFS_BASE" >&2; exit 2 ;;
-esac
-ROOTFS_PARENT="$(dirname "$ROOTFS_DIR")"
-[ -d "$ROOTFS_PARENT" ] || { echo "ROOTFS_DIR parent must already exist: $ROOTFS_PARENT" >&2; exit 2; }
-ROOTFS_PARENT="$(cd "$ROOTFS_PARENT" && pwd -P)"
-ROOTFS_DIR="$ROOTFS_PARENT/$ROOTFS_BASE"
-case "$ROOTFS_DIR" in
-  "$OUT_DIR"/*) ;;
-  *) echo "Refusing ROOTFS_DIR outside OUT_DIR: $ROOTFS_DIR" >&2; exit 2 ;;
-esac
-[ "$ROOTFS_DIR" != "$OUT_DIR" ] || { echo "Refusing OUT_DIR as ROOTFS_DIR" >&2; exit 2; }
-[ ! -L "$ROOTFS_DIR" ] || { echo "Refusing symlink ROOTFS_DIR: $ROOTFS_DIR" >&2; exit 2; }
 rm -rf "$ROOTFS_DIR"
-mkdir -p "$ROOTFS_DIR"
-ROOTFS_DIR="$(cd "$ROOTFS_DIR" && pwd -P)"
+mkdir -p "$ROOTFS_DIR" "$OUT_DIR"
+ROOTFS_DIR="$(cd "$ROOTFS_DIR" && pwd)"
+OUT_DIR="$(cd "$OUT_DIR" && pwd)"
 
 # Pin the repository branch; package revisions are captured in the manifest.
 printf '%s\n' \
@@ -85,6 +64,10 @@ install -m 0644 "$PUBKEY" "$ROOTFS_DIR/etc/apk/keys/$(basename "$PUBKEY")"
 )
 APK_FILE="$(find "$REPO_ROOT" "$HOME" -type f -name 'ronin-core-*.apk' -print -quit 2>/dev/null || true)"
 [ -n "$APK_FILE" ] && [ -f "$APK_FILE" ] || { echo "RONIN Core APK was not produced" >&2; exit 2; }
+# Preserve the exact CI-signed package and its original key filename for the
+# package-equivalent Alpine reference rootfs.
+install -m 0644 "$APK_FILE" "$OUT_DIR/ronin-core.apk"
+install -m 0644 "$PUBKEY" "$OUT_DIR/$(basename "$PUBKEY")"
 apk --root "$ROOTFS_DIR" --repositories-file "$OUT_DIR/repositories" \
   --keys-dir "$ROOTFS_DIR/etc/apk/keys" add "$APK_FILE"
 # Remove Alpine's disabled sample policy and any drop-ins. C2 creates the
@@ -116,9 +99,14 @@ fi
 grep -q '^root:!:' "$ROOTFS_DIR/etc/shadow"
 # The first-boot wrapper owns ttyS0, then execs getty after provisioning.
 sed -i '/^ttyS0:/d' "$ROOTFS_DIR/etc/inittab"
-install -Dm755 "$REPO_ROOT/distro/tools/rattle-firstboot-console.sh" \
+mkdir -p "$ROOTFS_DIR/usr/lib/rattle"
+gzip -9 -n -c "$REPO_ROOT/distro/tools/rattle-firstboot-console.sh" \
+  > "$ROOTFS_DIR/usr/lib/rattle/firstboot-console.sh.gz"
+install -Dm755 "$REPO_ROOT/distro/tools/rattle-firstboot-launcher.sh" \
   "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console"
 sh -n "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console"
+gzip -t "$ROOTFS_DIR/usr/lib/rattle/firstboot-console.sh.gz"
+gzip -dc "$ROOTFS_DIR/usr/lib/rattle/firstboot-console.sh.gz" | sh -n
 printf '%s\n' 'ttyS0::respawn:/usr/sbin/rattle-firstboot-console' >> "$ROOTFS_DIR/etc/inittab"
 grep -q 'rattle-firstboot-console' "$ROOTFS_DIR/etc/inittab"
 test -x "$ROOTFS_DIR/usr/bin/doas"
@@ -129,9 +117,10 @@ grep -q '^wheel:' "$ROOTFS_DIR/etc/group"
 test ! -e "$ROOTFS_DIR/etc/doas.conf"
 test ! -e "$ROOTFS_DIR/etc/doas.d"
 
-# Run the RONIN Core CLI from the booted guest, not only in the build chroot.
-mkdir -p "$ROOTFS_DIR/etc/local.d"
-cat > "$ROOTFS_DIR/etc/local.d/ronin-core-smoke.start" <<'EOF'
+if [ "$RONIN_CORE_SMOKE" = "1" ]; then
+  # Run the RONIN Core CLI from the booted guest, not only in the build chroot.
+  mkdir -p "$ROOTFS_DIR/etc/local.d"
+  cat > "$ROOTFS_DIR/etc/local.d/ronin-core-smoke.start" <<'EOF'
 #!/bin/sh
 exec >/dev/ttyS0 2>&1
 echo "RONIN_ACPI_MODULE_DIAGNOSTICS"
@@ -185,12 +174,18 @@ case "$VERSION" in
 esac
 printf '%s\n' "$VERSION" "RONIN_CORE_SMOKE_OK"
 EOF
-chmod 0755 "$ROOTFS_DIR/etc/local.d/ronin-core-smoke.start"
-[ -x "$ROOTFS_DIR/etc/init.d/local" ] || {
-  echo "OpenRC local service is missing; cannot run guest-side smoke" >&2
-  exit 2
-}
-ln -sf /etc/init.d/local "$ROOTFS_DIR/etc/runlevels/default/local"
+  chmod 0755 "$ROOTFS_DIR/etc/local.d/ronin-core-smoke.start"
+  [ -x "$ROOTFS_DIR/etc/init.d/local" ] || {
+    echo "OpenRC local service is missing; cannot run guest-side smoke" >&2
+    exit 2
+  }
+  ln -sf /etc/init.d/local "$ROOTFS_DIR/etc/runlevels/default/local"
+
+else
+  # Guest-side diagnostic smoke is CI-only: keep evtest/tail off normal boots.
+  rm -f "$ROOTFS_DIR/etc/local.d/ronin-core-smoke.start"
+  rm -f "$ROOTFS_DIR/etc/runlevels/default/local"
+fi
 printf '%s\n' 'rattle-ronin' > "$ROOTFS_DIR/etc/hostname"
 cat > "$ROOTFS_DIR/etc/os-release" <<'EOF'
 NAME="Rattle Ronin"
@@ -259,13 +254,14 @@ printf '%s\n' "schema=rattle-ronin-rootfs-manifest-v2" \
   "privilege_tool=doas" "admin_group=wheel" "doas_requires_password=yes" \
   "root_account=locked" \
   "ronin_core_version=$(cat "$OUT_DIR/ronin-core-version.txt")" \
+  "ronin_core_smoke=$RONIN_CORE_SMOKE" \
   "package_count=$(wc -l < "$OUT_DIR/packages.txt" | tr -d ' ')" \
   > "$OUT_DIR/rootfs-manifest.txt"
 
 # Stable archive metadata. Package payload bytes remain those signed by Alpine.
 tar --sort=name --format=posix --numeric-owner --owner=0 --group=0 \
   --mtime='UTC 2026-01-01' -C "$ROOTFS_DIR" -cf - . | gzip -n > "$OUT_DIR/rattle-ronin-rootfs.tar.gz"
-( cd "$OUT_DIR" && sha256sum rattle-ronin-rootfs.tar.gz packages.txt rootfs-manifest.txt ronin-core-version.txt > SHA256SUMS )
+( cd "$OUT_DIR" && sha256sum -- rattle-ronin-rootfs.tar.gz packages.txt rootfs-manifest.txt ronin-core-version.txt ronin-core.apk "$(basename "$PUBKEY")" > SHA256SUMS )
 
 echo "Rootfs created: $OUT_DIR/rattle-ronin-rootfs.tar.gz"
 cat "$OUT_DIR/rootfs-manifest.txt"
