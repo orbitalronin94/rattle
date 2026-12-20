@@ -9,7 +9,10 @@ mkdir -p "$(dirname "$OUTPUT")"
 [ ! -d "$OUTPUT" ] || { echo "Refusing directory output: $OUTPUT" >&2; exit 2; }
 umask 077
 TMP="$(mktemp "${OUTPUT}.tmp.XXXXXX")"
-trap 'rm -f "$TMP"' EXIT HUP INT TERM
+trap 'rm -f "$TMP"' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 {
 cat <<'LAUNCHER_HEADER'
 #!/bin/sh
@@ -18,7 +21,10 @@ umask 077
 RUNTIME_DIR="${RATTLE_FIRSTBOOT_RUNTIME_DIR:-/run}"
 [ -d "$RUNTIME_DIR" ] && [ ! -L "$RUNTIME_DIR" ] || { echo "Invalid first-boot runtime directory" >&2; exit 2; }
 RUNTIME="$(mktemp "$RUNTIME_DIR/rattle-firstboot-console.XXXXXX")"
-trap 'rm -f "$RUNTIME"' EXIT HUP INT TERM
+trap 'rm -f "$RUNTIME"' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 awk '
   /^# BEGIN_RATTLE_FIRSTBOOT_PAYLOAD$/ { payload=1; next }
   /^# END_RATTLE_FIRSTBOOT_PAYLOAD$/ { payload=0; next }
