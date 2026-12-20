@@ -21,7 +21,7 @@ Nunca se mezclarán resultados de A y B. / Results from A and B must never be mi
 
 1. Fijar commits, versiones, imágenes, dependencias, configuración y comandos. / Pin commits, versions, images, dependencies, configuration, and commands.
 2. Ejecutar las variantes bajo la misma máquina, arquitectura, límites y workload. / Run variants on the same machine, architecture, limits, and workload.
-3. Alternar el orden A/B y usar al menos diez parejas para comparaciones de rendimiento cuando sea viable. / Alternate A/B order and use at least ten pairs for performance comparisons where practical.
+3. Alternar el orden A/B y usar al menos diez parejas por celda de rendimiento; aceptar una victoria solo con 10/10 victorias pareadas y sin empates. / Alternate A/B order and use at least ten pairs per performance cell; accept a win only with 10/10 paired wins and no ties.
 4. Publicar muestras individuales, mediana, p95, dispersión, wins/ties/losses y JSON bruto. / Publish individual samples, median, p95, spread, wins/ties/losses, and raw JSON.
 5. Conservar logs, artefactos, manifiestos, hashes y limitaciones. / Retain logs, artifacts, manifests, hashes, and limitations.
 6. No confundir create/start/stop de contenedor con arranque de firmware, kernel o sistema completo. / Do not confuse container create/start/stop with firmware, kernel, or full-system boot.
@@ -48,6 +48,8 @@ Nunca se mezclarán resultados de A y B. / Results from A and B must never be mi
 - No fusionar una matriz de fiabilidad si falta una sola condición de aceptación. / Do not merge a reliability matrix while any acceptance condition is missing.
 - No afirmar seguridad, compatibilidad o rendimiento global a partir de un smoke test. / Do not claim global security, compatibility, or performance from a smoke test.
 - Mantener rollback sencillo y evidencia reproducible para cada cambio experimental. / Keep experimental changes reversible and evidence reproducible.
+- **No habrá v1 hasta ganar en ambas líneas independientes: Rattle upstream y Alpine.** Una sola celda obligatoria fallida bloquea v1; no se permiten promedios que compensen derrotas. / **There will be no v1 until both independent tracks are won: upstream Rattle and Alpine.** Any failed required cell blocks v1; averages may not offset losses.
+- La puerta completa, los componentes comparables y los criterios por métrica están en [docs/DUAL-COMPETITIVE-ACCEPTANCE.md](../docs/DUAL-COMPETITIVE-ACCEPTANCE.md). / The complete gate, comparable components, and per-metric criteria are in [docs/DUAL-COMPETITIVE-ACCEPTANCE.md](../docs/DUAL-COMPETITIVE-ACCEPTANCE.md).
 
 ## 1. Checkpoints / Checkpoints
 
@@ -127,9 +129,9 @@ Nunca se mezclarán resultados de A y B. / Results from A and B must never be mi
 
 **Objetivo / Goal:** integrar herramientas formales de forma acotada y con garantías explícitas. / Integrate formal tools within bounded scopes and explicit guarantees.
 
-**Trabajo / Work:** fijar versiones, probar toolchain, documentar trusted base, ejecutar ejemplos y delimitar qué se verifica y qué no. / Pin versions, test the toolchain, document the trusted base, run examples, and define exactly what is and is not verified.
+**Trabajo / Work:** fijar el commit upstream de Rattle/AnTT/modelo x86; comparar bootstrap, builds fríos y calientes, compilación incremental, RSS, suite de tests/pruebas y workloads del modelo con las mismas opciones y obligaciones de prueba. Registrar por separado compiler, AnTT y x86-model; no comparar builds probados con builds sin pruebas. / Pin the upstream Rattle/AnTT/x86-model commit; compare bootstrap, cold and warm builds, incremental compilation, RSS, test/proof suites, and model workloads with identical options and proof obligations. Report compiler, AnTT, and x86-model separately; never compare proved builds with unproved builds.
 
-**Aceptación / Acceptance:** builds reproducibles, pruebas de regresión y claims limitados a las obligaciones realmente comprobadas. / Reproducible builds, regression tests, and claims limited to obligations actually checked.
+**Aceptación / Acceptance:** paridad completa de corrección, tests y pruebas formales; builds reproducibles; ninguna obligación omitida; y 10/10 victorias pareadas en cada workload de rendimiento que se afirme mejorar frente al commit upstream fijado. / Full correctness, test, and proof parity; reproducible builds; no omitted obligations; and 10/10 paired wins in every performance workload claimed as improved over the pinned upstream commit.
 
 **Estado / Status: PENDIENTE / PENDING.** El fork y la documentación existen; falta una integración de distro con garantías de extremo a extremo. / The fork and documentation exist; end-to-end distribution integration guarantees remain.
 
@@ -147,11 +149,11 @@ Nunca se mezclarán resultados de A y B. / Results from A and B must never be mi
 
 **Objetivo / Goal:** mejorar el sistema completo sin ocultar costes ni comparar imágenes no equivalentes como si lo fueran. / Improve the complete system without hiding costs or treating non-equivalent images as equivalent.
 
-**Trabajo / Work:** A/B pareado con Alpine equivalente; medir boot, memoria, latencia, throughput, tamaño y coste de mantenimiento; torneo de hipótesis individuales y combinaciones. / Paired A/B against equivalent Alpine; measure boot, memory, latency, throughput, size, and maintenance cost; tournament individual hypotheses and combinations.
+**Trabajo / Work:** A/B pareado con Alpine funcionalmente equivalente y referencia Alpine estándar separada; medir firmware-a-login, servicios, apagado, memoria, CPU, latencia, throughput, rootfs, imagen, instalación, actualización, rollback y recuperación. Ejecutar torneos de hipótesis individuales y combinaciones. / Paired A/B against functionally equivalent Alpine plus a separate stock-Alpine reference; measure firmware-to-login, services, shutdown, memory, CPU, latency, throughput, rootfs, image, installation, update, rollback, and recovery. Run tournaments of individual and combined hypotheses.
 
-**Aceptación / Acceptance:** mejoras repetibles en al menos tres workloads de alto valor, sin regresiones en puertas de calidad; publicar también pérdidas. / Repeatable improvements on at least three high-value workloads, with no quality-gate regressions; publish losses too.
+**Aceptación / Acceptance:** cada celda obligatoria debe obtener 10/10 victorias pareadas (o todas las victorias en campañas mayores), sin empates ni regresiones funcionales; las métricas de huella/recursos también deben ganar según la dirección de cada métrica. No se acepta una media global que oculte una derrota. / Every required cell must achieve 10/10 paired wins (or all wins in larger campaigns), with no ties or functional regressions; footprint/resource metrics must also win according to each metric's direction. No global average may hide a loss.
 
-**Estado / Status: PENDIENTE / PENDING.** El benchmark Docker más reciente es diagnóstico limitado, no una victoria de rendimiento. Run [50483272269](https://github.com/orbitalronin94/rattle/actions/runs/50483272269): diez parejas; mediana independiente Alpine 164,615 ms y Rattle 162,715 ms, pero razón pareada mediana 0,9558; Rattle ganó 4 parejas y Alpine 6. La mediana simple favorece levemente a Rattle, mientras que la comparación pareada favorece a Alpine: resultado mixto, sin ganador concluyente. Imágenes no equivalentes (16 vs 43 paquetes; 8.888 vs 81.864 KiB de rootfs). / The latest Docker benchmark is limited diagnostic evidence, not a performance win. Run [50483272269](https://github.com/orbitalronin94/rattle/actions/runs/50483272269): ten pairs; independent Alpine median 164.615 ms and Rattle 162.715 ms, but paired median ratio 0.9558; Rattle won 4 pairs and Alpine 6. The simple median slightly favours Rattle, while the paired comparison favours Alpine: mixed result, with no conclusive winner. Images are not equivalent (16 vs 43 packages; 8,888 vs 81,864 KiB rootfs).
+**Estado / Status: PENDIENTE / PENDING.** El run [50538181173](https://github.com/orbitalronin94/rattle/actions/runs/50538181173) de la PR #46 no llegó a medir tiempos: falló una prueba estática porque el fixture de equivalencia no incluía todos los campos C2. El fixture se amplió en `7a47e78`; después se endureció la comparación para exigir igualdad y presencia de huellas C2, red y ACPI en `cc5b730` y se añadieron pruebas de regresión en `c14fb5d`. Estos commits aún no tienen una ejecución CI posterior verificada. La PR #46 también corrige la omisión de servicios OpenRC de apagado detectada en las campañas anteriores; las mediciones previas afectadas no se aceptan como victorias equivalentes. / Run [50538181173](https://github.com/orbitalronin94/rattle/actions/runs/50538181173) for PR #46 did not reach timing measurements: a static test failed because the equivalence fixture omitted C2 fields. The fixture was extended in `7a47e78`; the comparison was then hardened to require matching and present C2, network, and ACPI fingerprints in `cc5b730`, with regression coverage added in `c14fb5d`. These commits do not yet have a verified subsequent CI run. PR #46 also corrects the omission of OpenRC shutdown services found in earlier campaigns; affected earlier measurements are not accepted as equivalent wins.
 
 ### C9 — Compatibilidad y hardware real / Real hardware and compatibility
 
@@ -183,7 +185,10 @@ Nunca se mezclarán resultados de A y B. / Results from A and B must never be mi
 - Hardware soportado definido y probado. / Supported hardware defined and tested.
 - SBOM, procedencia y política de seguridad. / SBOM, provenance, and security policy.
 - Builds y pruebas automatizadas. / Automated builds and tests.
-- Herramientas Rattle integradas con alcance de verificación explícito. / Rattle tools integrated with explicit verification scope.
+- Herramientas Rattle integradas con alcance de verificación explícito y paridad demostrada frente al upstream fijado. / Rattle tools integrated with explicit verification scope and parity demonstrated against pinned upstream.
+- Victoria demostrada frente a Rattle upstream en cada componente modificado o afirmado como mejorado, mediante la matriz A. / Demonstrated win over upstream Rattle in every modified or claimed-improved component, using Track A.
+- Victoria demostrada frente a Alpine en todos los perfiles y workloads obligatorios funcionalmente equivalentes, mediante la matriz B. / Demonstrated win over Alpine in all required functionally equivalent profiles and workloads, using Track B.
+- Todas las celdas de rendimiento aceptadas con 10/10 victorias pareadas o más, sin empates ni regresiones. / All performance cells accepted with 10/10 paired wins or more, with no ties or regressions.
 - Comparación pública con Alpine y publicación de resultados negativos. / Public comparison with Alpine and publication of negative results.
 - Ningún fallo crítico conocido sin mitigación. / No known critical issue without mitigation.
 - Proceso real de mantenimiento y publicación. / Real maintenance and release process.
