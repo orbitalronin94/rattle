@@ -174,7 +174,7 @@ La decisión está aplazada. Antes de anunciar soporte se probarán dispositivos
 |---|---|---|
 | C0 | Baseline reproducible de Alpine | Parcial |
 | C1 | Imagen D0, arranque y apagado fiables | Superado e integrado: 20/20 en run 50483272297 |
-| C2 | Sistema mínimo utilizable y usuario no-root | Implementación en PR #30; abierta y no integrada en main |
+| C2 | Sistema mínimo utilizable y usuario no-root | PR #30: política doas exacta, root único bloqueado y registros passwd/shadow únicos; regresiones en HEAD f96d88e; sin CI; abierta y no integrada |
 | C3 | Instalador y recuperación | Imagen de instalación respaldada por archivo en PR #36; abierta; instalación física y recuperación aún pendientes |
 | C4 | Actualizaciones seguras y rollback | Pendiente |
 | C5 | Seguridad y cadena de suministro | SBOM en PR #34; escáner PR #35 con PKCS#8 cifrado, lectura por bloques, límite de shadow, rechazo de aliases y rutas absolutas/traversal; 18 regresiones y workflow configurado; ejecución sobre HEAD actual pendiente; nada integrado |
@@ -380,7 +380,7 @@ The decision is deferred. Before announcing support, real ARM64 devices will be 
 |---|---|---|
 | C0 | Reproducible Alpine baseline | Partial |
 | C1 | D0 image, reliable boot and shutdown | Passed and merged: 20/20 in run 50483272297 |
-| C2 | Usable minimal system and non-root user | Implementation in PR #30; open and not merged into main |
+| C2 | Usable minimal system and non-root user | PR #30: exact doas policy, single locked root entry, unique passwd/shadow records; regressions on HEAD f96d88e; no CI; open and not merged |
 | C3 | Installer and recovery | File-backed install image in PR #36; open; physical installation and recovery remain pending |
 | C4 | Safe updates and rollback | Pending |
 | C5 | Security and supply chain | SBOM in PR #34; PR #35 scanner detects encrypted PKCS#8, scans incrementally, bounds shadow size, rejects shadow aliases and absolute/traversal paths; 18 regression tests and workflow configured; current-HEAD run pending; nothing merged |
