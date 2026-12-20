@@ -53,9 +53,11 @@ def build_install_plan(
         raise PreflightError("Target must match exactly one inventoried whole-disk path.")
     target = matches[0]
 
-    for key in ("backs_root", "backs_boot", "mounted", "has_active_swap", "active_swap"):
+    for key in ("backs_root", "backs_boot", "mounted", "has_active_swap", "active_swap", "has_holders"):
         if target.get(key) is not False:
             raise PreflightError(f"Target safety flag {key} is true or unknown; refusing plan.")
+    if target.get("holders_resolved") is not True:
+        raise PreflightError("Target holder inventory is missing or unresolved; refusing plan.")
     if target.get("read_only") is not False:
         raise PreflightError("Target read-only state is true or unknown; refusing plan.")
     if target.get("removable") is not True and target.get("removable") is not False:
@@ -68,9 +70,14 @@ def build_install_plan(
         raise PreflightError("Target partition inventory is missing or malformed.")
     for part in partitions:
         part_mounts = part.get("mountpoints")
+        part_holders = part.get("holders")
         if not isinstance(part_mounts, list) or part_mounts or part.get("active_swap") is not False:
             raise PreflightError(
                 f"Child partition mount/swap state is true or unknown: {part.get('path', 'unknown')}."
+            )
+        if part.get("holders_resolved") is not True or not isinstance(part_holders, list) or part_holders:
+            raise PreflightError(
+                f"Child partition is held by a stacked block device or holder state is unknown: {part.get('path', 'unknown')}."
             )
 
     size_bytes = target.get("size_bytes")
