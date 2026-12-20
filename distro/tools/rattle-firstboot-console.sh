@@ -72,6 +72,14 @@ valid_username() {
   return 0
 }
 
+# Accept exactly the single intended rule. A matching line plus additional
+# directives is not equivalent to the least-privilege first-boot policy.
+doas_policy_is_exact() {
+  [ -f "$DOAS_FILE" ] && [ ! -L "$DOAS_FILE" ] || return 1
+  awk 'NR == 1 && $0 == "permit :wheel as root" { ok=1 }
+       END { exit !(NR == 1 && ok) }' "$DOAS_FILE"
+}
+
 validate_account() {
   name="$1"
   user_exists "$name" || return 1
@@ -88,10 +96,9 @@ validate_account() {
   user_is_wheel "$name" || return 1
   root_is_locked || return 1
   [ ! -e "$DOAS_DIR" ] && [ ! -L "$DOAS_DIR" ] || return 1
-  [ -f "$DOAS_FILE" ] && [ ! -L "$DOAS_FILE" ] || return 1
+  doas_policy_is_exact || return 1
   [ "$(stat -c '%u' "$DOAS_FILE")" = "0" ] || return 1
   [ "$(stat -c '%a' "$DOAS_FILE")" = "400" ] || return 1
-  grep -qx 'permit :wheel as root' "$DOAS_FILE" || return 1
   doas -C "$DOAS_FILE" >/dev/null 2>&1 || return 1
   return 0
 }
@@ -181,7 +188,7 @@ if [ -e "$DOAS_FILE" ] || [ -L "$DOAS_FILE" ]; then
   [ -f "$DOAS_FILE" ] && [ ! -L "$DOAS_FILE" ] || fail "doas configuration is not a regular file"
   [ "$(stat -c '%u' "$DOAS_FILE")" = "0" ] || fail "doas configuration is not root-owned"
   [ "$(stat -c '%a' "$DOAS_FILE")" = "400" ] || fail "doas configuration permissions are not 0400"
-  grep -qx 'permit :wheel as root' "$DOAS_FILE" || fail "unexpected doas policy; refusing to overwrite it"
+  doas_policy_is_exact || fail "unexpected doas policy; refusing to overwrite it"
 else
   doas_tmp="$(mktemp "$DOAS_FILE.tmp.XXXXXX")"
   printf '%s\n' 'permit :wheel as root' > "$doas_tmp"
