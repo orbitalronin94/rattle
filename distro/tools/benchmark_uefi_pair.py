@@ -19,29 +19,60 @@ RONIN_IMAGE = Path(os.environ.get("RONIN_DISK_IMAGE", "out/rattle/rattle-ronin-u
 
 
 def strict_boot_gate(samples: list[dict]) -> dict:
-    cycle_speedups = [item["cycle_speedup"] for item in samples]
-    boot_speedups = [item["boot_speedup"] for item in samples]
-    shutdown_speedups = [item["shutdown_speedup"] for item in samples]
+    cycle_speedups = [float(item["cycle_speedup"]) for item in samples]
+    boot_speedups = [float(item["boot_speedup"]) for item in samples]
+    shutdown_speedups = [float(item["shutdown_speedup"]) for item in samples]
+
+    # Every required phase is its own acceptance cell. A fast shutdown must
+    # never hide a slower boot, and no sub-stage may be hidden by a faster total.
+    boot_passed = bool(samples) and all(value > 1.0 for value in boot_speedups)
+    shutdown_passed = bool(samples) and all(value > 1.0 for value in shutdown_speedups)
     cycle_passed = bool(samples) and all(value > 1.0 for value in cycle_speedups)
+
+    phase_key_sets = [set(item.get("phase_speedups") or {}) for item in samples]
+    phase_keys = phase_key_sets[0] if phase_key_sets else set()
+    phase_shape_valid = bool(phase_keys) and all(keys == phase_keys for keys in phase_key_sets)
+    phase_gates = {}
+    if phase_shape_valid:
+        for key in sorted(phase_keys):
+            ratios = [float(item["phase_speedups"][key]) for item in samples]
+            phase_gates[key] = {
+                "passed": all(value > 1.0 for value in ratios),
+                "wins": sum(value > 1.0 for value in ratios),
+                "ties": sum(value == 1.0 for value in ratios),
+                "losses": sum(value < 1.0 for value in ratios),
+                "median_speedup": round(statistics.median(ratios), 4),
+            }
+    phase_passed = phase_shape_valid and all(item["passed"] for item in phase_gates.values())
+
     boot_median = statistics.median(boot_speedups) if samples else 0.0
     shutdown_median = statistics.median(shutdown_speedups) if samples else 0.0
-    boot_guardrail = boot_median > 1.0
-    shutdown_guardrail = shutdown_median >= 1.0
+    cycle_median = statistics.median(cycle_speedups) if samples else 0.0
     return {
-        "passed": cycle_passed and boot_guardrail and shutdown_guardrail,
+        "passed": boot_passed and shutdown_passed and cycle_passed and phase_passed,
+        "boot_passed": boot_passed,
+        "shutdown_passed": shutdown_passed,
         "cycle_passed": cycle_passed,
-        "boot_median_guardrail_passed": boot_guardrail,
-        "shutdown_median_guardrail_passed": shutdown_guardrail,
+        "phase_shape_valid": phase_shape_valid,
+        "phase_passed": phase_passed,
+        "phase_gates": phase_gates,
         "rule": (
-            "Rattle must win every paired boot+shutdown cycle; median boot must be faster; "
-            "median shutdown must not regress"
+            "Rattle must win every paired boot phase, every paired shutdown phase, "
+            "every paired total cycle, and every measured sub-stage; ties or losses "
+            "in any required cell fail"
         ),
+        "rattle_boot_wins": sum(value > 1.0 for value in boot_speedups),
+        "boot_ties": sum(value == 1.0 for value in boot_speedups),
+        "rattle_boot_losses": sum(value < 1.0 for value in boot_speedups),
+        "rattle_shutdown_wins": sum(value > 1.0 for value in shutdown_speedups),
+        "shutdown_ties": sum(value == 1.0 for value in shutdown_speedups),
+        "rattle_shutdown_losses": sum(value < 1.0 for value in shutdown_speedups),
         "rattle_cycle_wins": sum(value > 1.0 for value in cycle_speedups),
-        "ties": sum(value == 1.0 for value in cycle_speedups),
+        "cycle_ties": sum(value == 1.0 for value in cycle_speedups),
         "rattle_cycle_losses": sum(value < 1.0 for value in cycle_speedups),
         "median_boot_speedup": round(boot_median, 4),
         "median_shutdown_speedup": round(shutdown_median, 4),
-        "median_cycle_speedup": round(statistics.median(cycle_speedups), 4) if samples else 0.0,
+        "median_cycle_speedup": round(cycle_median, 4),
     }
 
 
@@ -80,6 +111,10 @@ def run_side(side: str, image: Path, pair: int) -> dict:
         "disk_sha256": data["disk_sha256"],
         "qemu_version": data["qemu_version"],
         "boot_seconds": float(run["boot_seconds"]),
+        "phase_timings": {
+            str(key): float(value)
+            for key, value in (run.get("phase_timings") or {}).items()
+        },
         "shutdown_seconds": float(run["shutdown_seconds"]),
         "cycle_seconds": float(run["boot_seconds"]) + float(run["shutdown_seconds"]),
         "checks": data["checks"],
@@ -117,12 +152,19 @@ def main() -> int:
             "boot_speedup": alpine["boot_seconds"] / rattle["boot_seconds"],
             "shutdown_speedup": alpine["shutdown_seconds"] / rattle["shutdown_seconds"],
             "cycle_speedup": alpine["cycle_seconds"] / rattle["cycle_seconds"],
+            "alpine_phase_timings": alpine["phase_timings"],
+            "rattle_phase_timings": rattle["phase_timings"],
+            "phase_speedups": {
+                key: alpine["phase_timings"][key] / rattle["phase_timings"][key]
+                for key in alpine["phase_timings"]
+                if key in rattle["phase_timings"] and rattle["phase_timings"][key] > 0
+            },
             "alpine": alpine,
             "rattle_ronin": rattle,
         })
     gate = strict_boot_gate(samples)
     result = {
-        "schema": "rattle-ronin-alpine-c2-paired-uefi-v1",
+        "schema": "rattle-ronin-alpine-c2-paired-uefi-v2",
         "scope": "first-boot-to-authenticated-user-and-clean-acpi-shutdown",
         "comparison": "same Alpine 3.25 package set, same RONIN Core APK, same C2 source, same kernel/initramfs, same GPT geometry, same QEMU/OVMF host",
         "host_runner": os.environ.get("RUNNER_NAME", "unknown"),
@@ -139,7 +181,8 @@ def main() -> int:
         "limitations": [
             "Measures QEMU TCG first-boot path, user provisioning, login, doas and ACPI shutdown; not physical hardware.",
             "Both images use a disposable QEMU snapshot overlay and fresh OVMF variables for every sample.",
-            "Alpine runs the uncompressed C2 source; Rattle runs the self-extracting compressed launcher for the same source.",
+            "Both images run the same uncompressed C2 source directly; the Rattle rootfs installation is byte-for-byte identical to the Alpine reference.",
+            "The build job verifies identical sysinit, boot, default, and shutdown OpenRC runlevel symlink sets before benchmarking.",
             "A/B order alternates; each sample is a new QEMU process on the same runner.",
         ],
     }
