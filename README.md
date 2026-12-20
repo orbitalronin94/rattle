@@ -174,7 +174,7 @@ La decisión está aplazada. Antes de anunciar soporte se probarán dispositivos
 |---|---|---|
 | C0 | Baseline reproducible de Alpine | Parcial |
 | C1 | Imagen D0, arranque y apagado fiables | Superado e integrado: 20/20 en run 50483272297 |
-| C2 | Sistema mínimo utilizable y usuario no-root | PR #30: política doas exacta, root único bloqueado y registros passwd/shadow únicos; regresiones en HEAD f96d88e; sin CI; abierta y no integrada |
+| C2 | Sistema mínimo utilizable y usuario no-root | PR #30: política doas exacta, root passwd/shadow únicos y wheel único; regresiones en HEAD 33c6c79; sin CI; abierta y no integrada |
 | C3 | Instalador y recuperación | PR #32 inventario read-only (WWID, 8 tests definidos; CI nuevo pendiente); #33 preflight fail-closed (17 tests; CI nuevo pendiente); #36 imagen file-backed UEFI con checks previos verdes; sin escritura física ni rescate |
 | C4 | Actualizaciones seguras y rollback | Pendiente |
 | C5 | Seguridad y cadena de suministro | SBOM PR #34 endurecido contra rutas absolutas/traversal y aliases duplicados (13 tests definidos); escáner PR #35 con PKCS#8 cifrado, lectura por bloques, límite de shadow y rechazo de aliases (19 tests); CI de ambos HEAD pendiente; nada integrado |
@@ -380,7 +380,7 @@ The decision is deferred. Before announcing support, real ARM64 devices will be 
 |---|---|---|
 | C0 | Reproducible Alpine baseline | Partial |
 | C1 | D0 image, reliable boot and shutdown | Passed and merged: 20/20 in run 50483272297 |
-| C2 | Usable minimal system and non-root user | PR #30: exact doas policy, single locked root entry, unique passwd/shadow records; regressions on HEAD f96d88e; no CI; open and not merged |
+| C2 | Usable minimal system and non-root user | PR #30: exact doas policy, unique root passwd/shadow records and unique wheel group; regressions on HEAD 33c6c79; no CI; open and not merged |
 | C3 | Installer and recovery | PR #32 read-only inventory (WWID, 8 tests defined; fresh CI pending); #33 fail-closed preflight (17 tests; fresh CI pending); #36 file-backed UEFI image with prior green checks; no physical-disk writer or rescue yet |
 | C4 | Safe updates and rollback | Pending |
 | C5 | Security and supply chain | PR #34 SBOM input now rejects absolute/traversal paths and duplicate canonical aliases (13 tests defined); PR #35 scanner detects encrypted PKCS#8, scans incrementally, bounds shadow size, and rejects aliases (19 tests); CI for both current heads pending; nothing merged |
