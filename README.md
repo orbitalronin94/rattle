@@ -180,7 +180,7 @@ La decisión está aplazada. Antes de anunciar soporte se probarán dispositivos
 | C5 | Seguridad y cadena de suministro | SBOM en PR #34; escáner PR #35 con PKCS#8 cifrado, lectura por bloques, límite de shadow, rechazo de aliases y rutas absolutas/traversal; 18 regresiones y workflow configurado; ejecución sobre HEAD actual pendiente; nada integrado |
 | C6 | Integración Rattle + AnTT | Auditoría y torneo de caché AnTT stage 0 preparados; sin ejecución ni victoria; integración pendiente |
 | C7 | RONIN Core como herramienta de la distro | Runtime, APK y smoke guest; suite funcional ampliada pendiente |
-| C8 | Torneo de rendimiento | No aceptado: PR #39 solo aporta referencia package-equivalent para diagnóstico de contenedor, no equivalencia de distro; PR #46 corrige el gate UEFI; CI/matriz pendiente |
+| C8 | Torneo de rendimiento | Campaña C2 UEFI de 10 pares (run 50515389749): 9/10 ciclos ganados; mediana +1,41 % boot, +10,71 % apagado, +2,61 % ciclo; gate FAIL por par 8 (-0,119 s); PR #46 añade timings por fase, aún sin nueva ejecución; sin victoria aceptada ni comparación upstream |
 | C9 | Pruebas en hardware real | Pendiente |
 | C10 | Beta pública | Pendiente |
 | C11 | Rattle Ronin 1.0 mantenible | BLOQUEADO hasta superar las líneas Rattle upstream y Alpine y cerrar todos los gates |
@@ -361,7 +361,7 @@ The two views of the same sample are not conclusive: the unpaired median slightl
 
 ### Subsequent audit
 
-The paired UEFI campaign in PR #46 (run [50538181173](https://github.com/orbitalronin94/rattle/actions/runs/50538181173)) produced no measurements: a static test failed because a fixture was incomplete. The fixture was corrected in `7a47e78`, and the comparison was subsequently hardened to require complete C2, network, and ACPI fingerprints (`cc5b730`, `c14fb5d`). A later CI run is still required to validate these changes. PR #46 also corrects omitted OpenRC shutdown services in earlier campaigns; affected results do not count as equivalent wins.
+The earlier ten-pair C2 UEFI campaign [50515389749](https://github.com/orbitalronin94/rattle/actions/runs/50515389749) did produce measurements: Rattle won 9/10 complete cycles. Median speedups were 1.0141× boot (+1.41%), 1.1071× shutdown (+10.71%), and 1.0261× cycle (+2.61%). The strict gate correctly failed because pair 8 lost by 0.119 s (47.359 s Rattle vs 47.240 s Alpine), despite the positive medians. This is a promising diagnostic result, not an accepted win. A later campaign [50538181173](https://github.com/orbitalronin94/rattle/actions/runs/50538181173) produced no timings because a static fixture was incomplete; that fixture was corrected in `7a47e78`, and the comparator was hardened to require complete C2, network, and ACPI fingerprints (`cc5b730`, `c14fb5d`). PR #46 adds per-phase timings and validates report integrity by recomputing ratios from raw values, but its latest HEAD has no Actions run. The next valid step is a fresh ten-pair run on the hardened HEAD, using phase data to diagnose the pair-8 regression. PR #39 remains a separate package-equivalent container diagnostic only, not full distro equivalence; no comparison against upstream Rattle has yet been demonstrated.
 
 ## 6. Android as a v1 deployment target
 
@@ -386,7 +386,7 @@ The decision is deferred. Before announcing support, real ARM64 devices will be 
 | C5 | Security and supply chain | SBOM in PR #34; PR #35 scanner detects encrypted PKCS#8, scans incrementally, bounds shadow size, rejects shadow aliases and absolute/traversal paths; 18 regression tests and workflow configured; current-HEAD run pending; nothing merged |
 | C6 | Rattle + AnTT integration | AnTT stage-0 cache audit and tournament prepared; not run and no win claimed; integration pending |
 | C7 | RONIN Core as a distribution tool | Runtime, APK, and guest smoke test; expanded functional suite pending |
-| C8 | Performance tournament | Not accepted: PR #39 provides only a package-equivalent container diagnostic, not distro equivalence; PR #46 hardens the UEFI gate; CI/matrix pending |
+| C8 | Performance tournament | 10-pair C2 UEFI campaign (run 50515389749): 9/10 cycle wins; median +1.41% boot, +10.71% shutdown, +2.61% cycle; gate FAIL on pair 8 (-0.119 s); PR #46 adds per-phase timings, not yet rerun; no accepted win or upstream comparison |
 | C9 | Real hardware testing | Pending |
 | C10 | Public beta | Pending |
 | C11 | Maintainable Rattle Ronin 1.0 | BLOCKED until both upstream Rattle and Alpine tracks pass and all gates close |
