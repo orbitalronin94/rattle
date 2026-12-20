@@ -17,7 +17,7 @@ DISK_SIZE=1G
 [ -f "$ROOTFS_DIR/boot/vmlinuz-virt" ] || { echo "Missing kernel" >&2; exit 2; }
 [ -f "$ROOTFS_DIR/boot/initramfs-virt" ] || { echo "Missing initramfs" >&2; exit 2; }
 grep -q '^root:!:' "$ROOTFS_DIR/etc/shadow" || { echo "Root account is not locked" >&2; exit 2; }
-for tool in grub-mkstandalone mkfs.fat mmd mcopy mkfs.ext4 sfdisk dd truncate sha256sum; do
+for tool in grub-mkstandalone mkfs.fat mmd mcopy mkfs.ext4 sfdisk dd truncate sha256sum mktemp ln; do
   command -v "$tool" >/dev/null 2>&1 || { echo "Missing required tool: $tool" >&2; exit 2; }
 done
 
