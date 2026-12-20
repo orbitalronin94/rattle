@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "distro/tools/build_alpine_rootfs.sh"
+      - "distro/tools/rattle-firstboot-console.sh"
+      - "distro/tools/test_firstboot_user.sh"
       - "distro/tools/benchmark_rootfs_pair.py"
       - "distro/packages/ronin-core/**"
       - "ronin-core/rust/**"
@@ -12,6 +14,8 @@ on:
     branches: [main]
     paths:
       - "distro/tools/build_alpine_rootfs.sh"
+      - "distro/tools/rattle-firstboot-console.sh"
+      - "distro/tools/test_firstboot_user.sh"
       - "distro/tools/benchmark_rootfs_pair.py"
       - "distro/packages/ronin-core/**"
       - "ronin-core/rust/**"
@@ -35,9 +39,12 @@ jobs:
         run: apk add --no-cache alpine-sdk cargo rust bash coreutils tar gzip python3
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Validate builder and benchmark syntax
+      - name: Validate builder, first-boot state machine, and benchmark syntax
         run: |
           sh -n distro/tools/build_alpine_rootfs.sh
+          sh -n distro/tools/rattle-firstboot-console.sh
+          sh -n distro/tools/test_firstboot_user.sh
+          sh distro/tools/test_firstboot_user.sh
           python3 -m py_compile distro/tools/benchmark_rootfs_pair.py
       - name: Build rootfs and install RONIN Core
         run: |
