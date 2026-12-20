@@ -180,7 +180,7 @@ La decisión está aplazada. Antes de anunciar soporte se probarán dispositivos
 | C5 | Seguridad y cadena de suministro | SBOM en PR #34; escáner PR #35 ampliado con PKCS#8 cifrado, lectura por bloques, límite de shadow y rechazo de aliases symlink/duplicados; CI del HEAD actual pendiente; nada integrado |
 | C6 | Integración Rattle + AnTT | Auditoría y torneo de caché AnTT stage 0 preparados; sin ejecución ni victoria; integración pendiente |
 | C7 | RONIN Core como herramienta de la distro | Runtime, APK y smoke guest; suite funcional ampliada pendiente |
-| C8 | Torneo de rendimiento | No aceptado: PR #46 corrige equivalencia y añade instrumentación; matriz pendiente de CI válida |
+| C8 | Torneo de rendimiento | No aceptado: PR #39 solo aporta referencia package-equivalent para diagnóstico de contenedor, no equivalencia de distro; PR #46 corrige el gate UEFI; CI/matriz pendiente |
 | C9 | Pruebas en hardware real | Pendiente |
 | C10 | Beta pública | Pendiente |
 | C11 | Rattle Ronin 1.0 mantenible | BLOQUEADO hasta superar las líneas Rattle upstream y Alpine y cerrar todos los gates |
@@ -386,7 +386,7 @@ The decision is deferred. Before announcing support, real ARM64 devices will be 
 | C5 | Security and supply chain | SBOM in PR #34; PR #35 scanner now detects encrypted PKCS#8, scans incrementally, bounds shadow size, and rejects shadow symlink/duplicate aliases; current-head CI pending; nothing merged |
 | C6 | Rattle + AnTT integration | AnTT stage-0 cache audit and tournament prepared; not run and no win claimed; integration pending |
 | C7 | RONIN Core as a distribution tool | Runtime, APK, and guest smoke test; expanded functional suite pending |
-| C8 | Performance tournament | Not accepted: PR #46 corrects equivalence and adds instrumentation; valid CI matrix still pending |
+| C8 | Performance tournament | Not accepted: PR #39 provides only a package-equivalent container diagnostic, not distro equivalence; PR #46 hardens the UEFI gate; CI/matrix pending |
 | C9 | Real hardware testing | Pending |
 | C10 | Public beta | Pending |
 | C11 | Maintainable Rattle Ronin 1.0 | BLOCKED until both upstream Rattle and Alpine tracks pass and all gates close |
