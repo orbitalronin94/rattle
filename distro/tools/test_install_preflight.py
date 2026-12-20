@@ -163,6 +163,31 @@ class InstallPreflightTests(unittest.TestCase):
         with self.assertRaises(PreflightError):
             build_install_plan(inventory, "/dev/vdb")
 
+    def test_missing_target_safety_flags_fail_closed(self):
+        for flag in ("backs_root", "backs_boot", "mounted", "has_active_swap", "active_swap", "read_only", "mountpoints", "partitions"):
+            inventory = sample_inventory()
+            del inventory["devices"][1][flag]
+            with self.subTest(flag=flag), self.assertRaises(PreflightError):
+                build_install_plan(inventory, "/dev/vdb")
+
+    def test_malformed_child_partition_state_fails_closed(self):
+        inventory = sample_inventory()
+        inventory["devices"][1]["partitions"] = [
+            {"path": "/dev/vdb1", "active_swap": False}
+        ]
+        with self.assertRaises(PreflightError):
+            build_install_plan(inventory, "/dev/vdb")
+
+    def test_non_device_target_path_is_refused(self):
+        for path in ("vdb", "relative/vdb", "/tmp/vdb", "/dev/"):
+            with self.subTest(path=path), self.assertRaises(PreflightError):
+                build_install_plan(sample_inventory(), path)
+
+    def test_invalid_minimum_size_type_is_refused(self):
+        for value in (True, 1.5, 0, -1):
+            with self.subTest(value=value), self.assertRaises(PreflightError):
+                build_install_plan(sample_inventory(), "/dev/vdb", value)
+
     def test_unknown_inventory_schema_or_write_state_is_refused(self):
         inventory = sample_inventory()
         inventory["schema"] = "unknown"
