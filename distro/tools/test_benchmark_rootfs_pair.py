@@ -120,7 +120,7 @@ class RootfsPairTests(unittest.TestCase):
         rattle["shutdown_services"] += ",extra"
         mismatches = MODULE.feature_mismatches(alpine, rattle)
         self.assertIn("shutdown_services", mismatches)
-        self.assertEqual(mismatches["shutdown_services"]["missing_from_alpine"], ["extra"])
+        self.assertEqual(mismatches["shutdown_services"]["extra_rattle"], ["extra"])
 
     def test_c2_network_and_acpi_fingerprints_are_required_and_equal(self):
         fields = {
