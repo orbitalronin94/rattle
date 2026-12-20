@@ -1,0 +1,94 @@
+name: Upstream Rattle — AnTT stage-0 cache tournament
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  paired-stage0-cache:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Checkout Rattle Ronin candidate
+        uses: actions/checkout@v4
+
+      - name: Install build prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y build-essential curl git python3
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          "$HOME/.cargo/bin/rustup" toolchain install nightly-2026-08-15 --profile minimal
+          "$HOME/.cargo/bin/rustup" target add x86_64-unknown-linux-musl --toolchain nightly-2026-08-15
+
+      - name: Fetch pinned upstream Rattle
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --filter=blob:none https://github.com/anthropics/rattle.git "$RUNNER_TEMP/upstream-rattle"
+          git -C "$RUNNER_TEMP/upstream-rattle" checkout --detach 3237c1496bb7566637d2bacf51c67d8c984d4e56
+
+      - name: Prepare identical stage-0 inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash "$GITHUB_WORKSPACE/rattle/tools/prepare_bootstrap_stage0.sh" "$RUNNER_TEMP/upstream-rattle/rattle"
+          bash "$GITHUB_WORKSPACE/rattle/tools/prepare_bootstrap_stage0.sh" "$GITHUB_WORKSPACE/rattle"
+
+      - name: Warm candidate persistent AnTT cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE/rattle"
+          RATTLE_PERSIST_ANTT_CACHE=1 JOBS=2 bash "$GITHUB_WORKSPACE/rattle/tools/benchmark_stage0_pair.sh"
+
+      - name: Run ten paired stage-0 cache comparisons
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/artifacts"
+          python3 rattle/tools/benchmark_pair.py \
+            --baseline-dir "$RUNNER_TEMP/upstream-rattle/rattle" \
+            --candidate-dir "$GITHUB_WORKSPACE/rattle" \
+            --output "$GITHUB_WORKSPACE/artifacts/stage0-cache-paired.json" \
+            --repeats 10 \
+            --timeout-seconds 1800 \
+            --sample-ms 250 \
+            --cache-state variant-specific \
+            --baseline-env RATTLE_PERSIST_ANTT_CACHE=0 \
+            --baseline-env JOBS=2 \
+            --candidate-env RATTLE_PERSIST_ANTT_CACHE=1 \
+            --candidate-env JOBS=2 \
+            -- bash "$GITHUB_WORKSPACE/rattle/tools/benchmark_stage0_pair.sh"
+
+      - name: Verify identical stage-0 compiler artifacts
+        if: always()
+        shell: bash
+        run: |
+          if [[ -f "$GITHUB_WORKSPACE/artifacts/stage0-cache-paired.json" ]]; then
+            python3 rattle/tools/validate_stage0_pair.py "$GITHUB_WORKSPACE/artifacts/stage0-cache-paired.json"
+          else
+            echo "No paired report was produced."
+            exit 1
+          fi
+
+      - name: Apply strict paired performance gate
+        if: success()
+        shell: bash
+        run: |
+          python3 rattle/tools/benchmark_gate.py \
+            artifacts/stage0-cache-paired.json \
+            --require-memory-nonregression
+
+      - name: Upload raw reports and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: upstream-rattle-stage0-cache-tournament
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 14
