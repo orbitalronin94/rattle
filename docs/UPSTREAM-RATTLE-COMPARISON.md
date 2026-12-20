@@ -126,9 +126,9 @@ The initial runner is implemented in `rattle/tools/benchmark_pair.py`. It execut
 
 ## 6. Estado / Status
 
-**Estado:** runner pareado y gate estricto implementados; el runner ya admite variables de entorno distintas por variante y valida su registro. El primer torneo stage 0 tiene workflow manual, scripts de preparación y verificación byte a byte, pero aún no se ha ejecutado. No existe todavía una cifra válida de ventaja frente a upstream.
+**Estado:** runner pareado y gate estricto implementados; el runner ya admite variables de entorno distintas por variante y valida su registro. El primer torneo stage 0 tiene tests unitarios del harness, workflow manual, scripts de preparación, validación de política de caché y verificación byte a byte, pero aún no se ha ejecutado. No existe todavía una cifra válida de ventaja frente a upstream.
 
-**Status:** paired runner and strict gate implemented; the runner now supports variant-specific environment variables and validates their recorded values. The first stage-0 tournament has a manual workflow, preparation scripts, and byte-identity validation, but has not run yet. There is still no valid measured claim of an upstream win.
+**Status:** paired runner and strict gate implemented; the runner now supports variant-specific environment variables and validates their recorded values. The first stage-0 tournament has harness unit tests, a manual workflow, preparation scripts, cache-policy validation, and byte-identity validation, but has not run yet. There is still no valid measured claim of an upstream win.
 
 
 ## 7. Auditoría del bootstrap y primer torneo de caché / Bootstrap audit and first cache tournament
