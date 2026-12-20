@@ -2,9 +2,9 @@
 
 ## Status / Estado
 
-**ES:** Diseño y prototipos read-only/dry-run, no instalador implementado. PR #32 define 13 tests y excluye dm/md/loop/ram/zram de los targets; sigue backing y registra holders. PR #33 define 19 tests y rechaza discos o particiones con holders (LVM/RAID/device-mapper). Los HEADs actuales no tienen CI; el run 50488644728 solo valida revisiones anteriores (7/13 tests). El inventario cubre únicamente /proc/self/mountinfo del namespace actual. No se acepta confirmación ni se escribe ningún disco.
+**ES:** Diseño y prototipos read-only/dry-run, no instalador implementado. PR #32 define 13 tests y excluye dm/md/loop/ram/zram de los targets; sigue backing y registra holders. PR #33 define 20 tests y rechaza discos o particiones con holders (LVM/RAID/device-mapper). Los HEADs actuales no tienen CI; el run 50488644728 solo valida revisiones anteriores (7/13 tests). El inventario cubre únicamente /proc/self/mountinfo del namespace actual. No se acepta confirmación ni se escribe ningún disco.
 
-**EN:** Read-only/dry-run prototypes, not an implemented installer. PR #32 defines 13 tests and excludes dm/md/loop/ram/zram from targets; it follows backing and records holders. PR #33 defines 19 tests and rejects disks or partitions with holders (LVM/RAID/device-mapper). Current heads have no CI; run 50488644728 validates earlier revisions only (7/13 tests). Inventory covers only /proc/self/mountinfo in the current namespace. No confirmation is accepted and no disk is written.
+**EN:** Read-only/dry-run prototypes, not an implemented installer. PR #32 defines 13 tests and excludes dm/md/loop/ram/zram from targets; it follows backing and records holders. PR #33 defines 20 tests and rejects disks or partitions with holders (LVM/RAID/device-mapper). Current heads have no CI; run 50488644728 validates earlier revisions only (7/13 tests). Inventory covers only /proc/self/mountinfo in the current namespace. No confirmation is accepted and no disk is written.
 
 ## Goals / Objetivos
 
