@@ -131,6 +131,10 @@ Alcance limitado: no escanea el historial Git, código fuente, logs de CI, secre
 
 Limited scope: it does not scan Git history, source code, CI logs, connected-account secrets, or every possible secret format. It is not a CVE scanner and does not replace GitHub secret scanning, manual review, or key-custody controls. Zero findings means none of the defined patterns matched, not that universal absence of secrets has been proven.
 
+**ES — Revisión del escáner (PR #35, pendiente de CI):** una revisión posterior detectó que un archivo tar podía incluir una entrada regular y un alias symlink con el mismo nombre normalizado `etc/shadow`. El escáner ahora exige exactamente una entrada total y que sea un fichero regular; se añadió una regresión para el alias symlink. Además, el escaneo de ficheros regulares es incremental (bloques de 1 MiB con solapamiento acotado), limita `/etc/shadow` a 1 MiB y añade regresiones para tokens partidos en límites de bloque y para `/etc/shadow` sobredimensionado. También se detecta el encabezado PKCS#8 cifrado. Estos cambios aún no tienen una ejecución Actions asociada al HEAD actual; el resultado histórico 11/11 no los valida.
+
+**EN — Scanner review (PR #35, CI pending):** a later review found that a tar archive could contain both a regular entry and a symlink alias with the same normalized `etc/shadow` name. The scanner now requires exactly one total entry and requires it to be a regular file; a symlink-alias regression was added. Regular files are also scanned incrementally (1 MiB chunks with bounded overlap), `/etc/shadow` is capped at 1 MiB, and regressions cover tokens split across chunk boundaries and oversized shadow files. Encrypted PKCS#8 headers are also detected. These changes do not yet have an Actions run associated with the current HEAD; the historical 11/11 result does not validate them.
+
 ## Open controls and decisions / Controles y decisiones pendientes
 
 - **Release signing:** design an offline root key and delegated release/repository keys. Do not reuse the ephemeral CI APK key.
