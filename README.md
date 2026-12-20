@@ -147,7 +147,7 @@ La decisión está aplazada. Antes de anunciar soporte se probarán dispositivos
 | C0 | Baseline reproducible de Alpine | Parcial |
 | C1 | Imagen D0, arranque y apagado fiables | Superado e integrado: 20/20 en run 50483272297 |
 | C2 | Sistema mínimo utilizable y usuario no-root | 20/20 ciclos QEMU superados en PR #30; merge y revisión pendientes |
-| C3 | Instalador y recuperación | #31 diseño; #32 inventario read-only (13 tests definidos, excluye dm/md/loop y detecta holders); #33 preflight (19 tests definidos, rechaza holders/LVM/RAID); CI exact-HEAD pendiente; sin escritor físico |
+| C3 | Instalador y recuperación | #31 diseño; #32 inventario read-only (13 tests definidos, excluye dm/md/loop y detecta holders); #33 preflight (20 tests definidos, rechaza holders/LVM/RAID); CI exact-HEAD pendiente; sin escritor físico |
 | C4 | Actualizaciones seguras y rollback | Pendiente |
 | C5 | Seguridad y cadena de suministro | Threat model inicial en PR #31; controles pendientes |
 | C6 | Integración Rattle + AnTT | Pendiente |
@@ -334,7 +334,7 @@ The decision is deferred. Before announcing support, real ARM64 devices will be 
 | C0 | Reproducible Alpine baseline | Partial |
 | C1 | D0 image, reliable boot and shutdown | Passed and merged: 20/20 in run 50483272297 |
 | C2 | Usable minimal system and non-root user | 20/20 QEMU cycles passed in PR #30; merge and review pending |
-| C3 | Installer and recovery | #31 design; #32 read-only inventory (13 tests defined, excludes dm/md/loop and detects holders); #33 preflight (19 tests defined, rejects holders/LVM/RAID); exact-head CI pending; no physical writer |
+| C3 | Installer and recovery | #31 design; #32 read-only inventory (13 tests defined, excludes dm/md/loop and detects holders); #33 preflight (20 tests defined, rejects holders/LVM/RAID); exact-head CI pending; no physical writer |
 | C4 | Safe updates and rollback | Pending |
 | C5 | Security and supply chain | Initial threat model in PR #31; controls pending |
 | C6 | Rattle + AnTT integration | Pending |
