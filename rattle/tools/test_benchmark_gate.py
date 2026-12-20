@@ -169,6 +169,15 @@ class BenchmarkGateTests(unittest.TestCase):
         self.assertFalse(passed)
         self.assertTrue(any("reported candidate_wins" in item for item in errors))
 
+    def test_invalid_gate_thresholds_fail_closed(self):
+        report = sample_report()
+        passed, errors, _ = MODULE.evaluate(report, min_pairs=0)
+        self.assertFalse(passed)
+        self.assertTrue(any("minimum pair count" in item for item in errors))
+        passed, errors, _ = MODULE.evaluate(report, min_speedup=float("nan"))
+        self.assertFalse(passed)
+        self.assertTrue(any("minimum speedup" in item for item in errors))
+
     def test_oversized_integer_numeric_value_fails_closed(self):
         self.assertFalse(MODULE.number(10 ** 1000))
 
