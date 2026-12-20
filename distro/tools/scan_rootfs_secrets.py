@@ -9,6 +9,8 @@ import tarfile
 from pathlib import Path
 from typing import Any, BinaryIO
 
+MAX_SHADOW_BYTES = 1024 * 1024
+SCAN_CHUNK_BYTES = 1024 * 1024
 SECRET_PATTERNS = {
     "private_key_pem": re.compile(
         rb"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"
@@ -30,11 +32,36 @@ def normalized_member_path(name: str) -> str:
 
 
 def read_member(archive: tarfile.TarFile, member: tarfile.TarInfo) -> bytes:
+    if member.size < 0 or member.size > MAX_SHADOW_BYTES:
+        raise SecretScanError(f"Invalid or oversized /etc/shadow member ({member.size} bytes).")
     stream: BinaryIO | None = archive.extractfile(member)
     if stream is None:
         raise SecretScanError(f"Cannot read rootfs member {member.name}.")
     with stream:
-        return stream.read()
+        return stream.read(MAX_SHADOW_BYTES + 1)
+
+
+def member_contains_secret(archive: tarfile.TarFile, member: tarfile.TarInfo) -> list[str]:
+    """Scan a regular tar member incrementally, retaining overlap across chunks."""
+    if member.size < 0:
+        raise SecretScanError(f"Invalid negative size for rootfs member {member.name}.")
+    stream: BinaryIO | None = archive.extractfile(member)
+    if stream is None:
+        raise SecretScanError(f"Cannot read rootfs member {member.name}.")
+    overlap_size = max(len(pattern.pattern) for pattern in SECRET_PATTERNS.values()) - 1
+    overlap = b""
+    found: set[str] = set()
+    with stream:
+        while True:
+            chunk = stream.read(SCAN_CHUNK_BYTES)
+            if not chunk:
+                break
+            window = overlap + chunk
+            for kind, pattern in SECRET_PATTERNS.items():
+                if pattern.search(window):
+                    found.add(kind)
+            overlap = window[-overlap_size:] if overlap_size else b""
+    return sorted(found)
 
 
 def scan_rootfs(rootfs_tar: Path) -> dict[str, Any]:
@@ -71,10 +98,8 @@ def scan_rootfs(rootfs_tar: Path) -> dict[str, Any]:
                 if not member.isfile():
                     continue
                 scanned_files += 1
-                content = read_member(archive, member)
-                for kind, pattern in SECRET_PATTERNS.items():
-                    if pattern.search(content):
-                        findings.append({"type": kind, "path": normalized_member_path(member.name)})
+                for kind in member_contains_secret(archive, member):
+                    findings.append({"type": kind, "path": normalized_member_path(member.name)})
             if findings:
                 kinds = ", ".join(sorted({item["type"] for item in findings}))
                 raise SecretScanError(f"Credential material detected in rootfs ({kinds}).")
