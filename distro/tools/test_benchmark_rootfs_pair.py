@@ -29,6 +29,10 @@ class RootfsPairTests(unittest.TestCase):
             "acpi_modules": "button-evdev",
             "login_banner": "issue-no-motd", "root_passwd_identity": "unique-uid0-root",
             "root_shadow_identity": "unique-locked", "wheel_gid": "10", "wheel_gid_unique": "unique",
+            "sysinit_services": "devfs,dmesg,mdev",
+            "boot_services": "hostname,hwdrivers,modules,networking",
+            "default_services": "acpid,bootmisc,crond,syslog",
+            "shutdown_services": "killprocs,mount-ro,savecache",
         }
         self.assertEqual(MODULE.feature_mismatches(fields, dict(fields)), {})
 
@@ -51,9 +55,182 @@ class RootfsPairTests(unittest.TestCase):
             "acpi_modules": "button-evdev",
             "login_banner": "issue-no-motd", "root_passwd_identity": "unique-uid0-root",
             "root_shadow_identity": "unique-locked", "wheel_gid": "10", "wheel_gid_unique": "unique",
+            "sysinit_services": "devfs,dmesg,mdev",
+            "boot_services": "hostname,hwdrivers,modules,networking",
+            "default_services": "acpid,bootmisc,crond,syslog",
+            "shutdown_services": "killprocs,mount-ro,savecache",
         }
         mismatches = MODULE.feature_mismatches(fields, dict(fields))
         self.assertIn("c2_firstboot", mismatches)
+
+    def test_matching_extra_shutdown_service_is_allowed(self):
+        left = {
+            "release": "3.25.1",
+            "arch": "x86_64",
+            "packages": "44",
+            "package_manifest_sha256": "a" * 64,
+            "openrc": "present",
+            "kernel": "linux-virt-present",
+            "ronin_core": "RONIN Core 0.1.0",
+            "c2_firstboot": "enabled",
+            "c2_source_sha256": "b" * 64,
+            "root_account": "locked",
+            "wheel_group": "present",
+            "doas_policy": "firstboot-only",
+            "network_config_sha256": "c" * 64,
+            "acpi_handler_sha256": "d" * 64,
+            "acpi_modules": "button-evdev",
+            "login_banner": "issue-no-motd", "root_passwd_identity": "unique-uid0-root",
+            "root_shadow_identity": "unique-locked", "wheel_gid": "10", "wheel_gid_unique": "unique",
+            "sysinit_services": "devfs,dmesg,mdev",
+            "boot_services": "hostname,hwdrivers,modules,networking",
+            "default_services": "acpid,bootmisc,crond,syslog,extra",
+            "shutdown_services": "killprocs,mount-ro,savecache,extra",
+        }
+        right = dict(left)
+        self.assertEqual(MODULE.feature_mismatches(left, right), {})
+
+
+    def test_one_sided_extra_runlevel_service_is_not_comparable(self):
+        fields = {
+            "release": "3.25.1",
+            "arch": "x86_64",
+            "packages": "44",
+            "package_manifest_sha256": "a" * 64,
+            "openrc": "present",
+            "kernel": "linux-virt-present",
+            "ronin_core": "RONIN Core 0.1.0",
+            "c2_firstboot": "enabled",
+            "c2_source_sha256": "b" * 64,
+            "root_account": "locked",
+            "wheel_group": "present",
+            "doas_policy": "firstboot-only",
+            "network_config_sha256": "c" * 64,
+            "acpi_handler_sha256": "d" * 64,
+            "acpi_modules": "button-evdev",
+            "login_banner": "issue-no-motd", "root_passwd_identity": "unique-uid0-root",
+            "root_shadow_identity": "unique-locked", "wheel_gid": "10", "wheel_gid_unique": "unique",
+            "sysinit_services": "devfs,dmesg,mdev",
+            "boot_services": "hostname,hwdrivers,modules,networking",
+            "default_services": "acpid,bootmisc,crond,syslog",
+            "shutdown_services": "killprocs,mount-ro,savecache",
+        }
+        service_fields = (
+            "sysinit_services", "boot_services",
+            "default_services", "shutdown_services",
+        )
+        alpine = dict(fields)
+        rattle = dict(fields)
+        # Service ordering is irrelevant in every OpenRC runlevel.
+        for key in service_fields:
+            alpine[key] = ",".join(reversed(fields[key].split(",")))
+        self.assertEqual(MODULE.feature_mismatches(alpine, rattle), {})
+
+        # A one-sided extra service in any runlevel invalidates equivalence.
+        for key in service_fields:
+            with self.subTest(runlevel=key):
+                asymmetric = dict(rattle)
+                asymmetric[key] = asymmetric[key] + ",extra"
+                mismatches = MODULE.feature_mismatches(alpine, asymmetric)
+                self.assertIn(key, mismatches)
+                self.assertEqual(mismatches[key]["extra_rattle"], ["extra"])
+
+    def test_c2_network_and_acpi_fingerprints_are_required_and_equal(self):
+        fields = {
+            "release": "3.25.1",
+            "arch": "x86_64",
+            "packages": "44",
+            "package_manifest_sha256": "a" * 64,
+            "openrc": "present",
+            "kernel": "linux-virt-present",
+            "ronin_core": "RONIN Core 0.1.0",
+            "c2_firstboot": "enabled",
+            "c2_source_sha256": "b" * 64,
+            "root_account": "locked",
+            "wheel_group": "present",
+            "doas_policy": "firstboot-only",
+            "network_config_sha256": "c" * 64,
+            "acpi_handler_sha256": "d" * 64,
+            "acpi_modules": "button-evdev",
+            "login_banner": "issue-no-motd", "root_passwd_identity": "unique-uid0-root",
+            "root_shadow_identity": "unique-locked", "wheel_gid": "10", "wheel_gid_unique": "unique",
+            "sysinit_services": "devfs,dmesg,mdev",
+            "boot_services": "hostname,hwdrivers,modules,networking",
+            "default_services": "acpid,bootmisc,crond,syslog",
+            "shutdown_services": "killprocs,mount-ro,savecache",
+        }
+        alpine = dict(fields)
+        rattle = dict(fields)
+        self.assertEqual(MODULE.feature_mismatches(alpine, rattle), {})
+
+        rattle["acpi_handler_sha256"] = "e" * 64
+        self.assertIn("acpi_handler_sha256", MODULE.feature_mismatches(alpine, rattle))
+
+        alpine.pop("network_config_sha256")
+        rattle.pop("network_config_sha256")
+        self.assertIn("network_config_sha256", MODULE.feature_mismatches(alpine, rattle))
+
+    def test_c2_source_hash_must_match(self):
+        fields = {
+            "release": "3.25.1", "arch": "x86_64", "packages": "44",
+            "package_manifest_sha256": "a" * 64, "openrc": "present",
+            "kernel": "linux-virt-present", "ronin_core": "RONIN Core 0.1.0",
+            "c2_firstboot": "enabled", "c2_source_sha256": "b" * 64,
+            "root_account": "locked", "wheel_group": "present",
+            "doas_policy": "firstboot-only", "network_config_sha256": "c" * 64,
+            "acpi_handler_sha256": "d" * 64, "acpi_modules": "button-evdev",
+            "login_banner": "issue-no-motd", "root_passwd_identity": "unique-uid0-root",
+            "root_shadow_identity": "unique-locked", "wheel_gid": "10", "wheel_gid_unique": "unique",
+            "sysinit_services": "devfs,dmesg,mdev",
+            "boot_services": "hostname,hwdrivers,modules,networking",
+            "default_services": "acpid,bootmisc,crond,syslog",
+            "shutdown_services": "killprocs,mount-ro,savecache",
+        }
+        changed = dict(fields)
+        changed["c2_source_sha256"] = "e" * 64
+        self.assertIn("c2_source_sha256", MODULE.feature_mismatches(fields, changed))
+
+    def test_unlocked_root_or_preinstalled_doas_policy_is_rejected(self):
+        fields = {
+            "release": "3.25.1", "arch": "x86_64", "packages": "44",
+            "package_manifest_sha256": "a" * 64, "openrc": "present",
+            "kernel": "linux-virt-present", "ronin_core": "RONIN Core 0.1.0",
+            "c2_firstboot": "enabled", "c2_source_sha256": "b" * 64,
+            "root_account": "locked", "wheel_group": "present",
+            "doas_policy": "firstboot-only", "network_config_sha256": "c" * 64,
+            "acpi_handler_sha256": "d" * 64, "acpi_modules": "button-evdev",
+            "login_banner": "issue-no-motd", "root_passwd_identity": "unique-uid0-root",
+            "root_shadow_identity": "unique-locked", "wheel_gid": "10", "wheel_gid_unique": "unique",
+            "sysinit_services": "devfs,dmesg,mdev",
+            "boot_services": "hostname,hwdrivers,modules,networking",
+            "default_services": "acpid,bootmisc,crond,syslog",
+            "shutdown_services": "killprocs,mount-ro,savecache",
+        }
+        changed = dict(fields)
+        changed["root_account"] = "unlocked"
+        changed["doas_policy"] = "preinstalled"
+        mismatches = MODULE.feature_mismatches(fields, changed)
+        self.assertIn("root_account", mismatches)
+        self.assertIn("doas_policy", mismatches)
+
+    def test_shutdown_runlevel_mismatch_is_not_comparable(self):
+        left = {
+            "release": "3.25.1",
+            "arch": "x86_64",
+            "packages": "44",
+            "package_manifest_sha256": "a" * 64,
+            "openrc": "present",
+            "kernel": "linux-virt-present",
+            "ronin_core": "RONIN Core 0.1.0",
+            "sysinit_services": "devfs,dmesg,mdev",
+            "boot_services": "hostname,hwdrivers,modules,networking",
+            "default_services": "acpid,bootmisc,crond,syslog",
+            "shutdown_services": "killprocs,mount-ro,savecache",
+        }
+        right = dict(left)
+        right["shutdown_services"] = ""
+        mismatches = MODULE.feature_mismatches(left, right)
+        self.assertIn("shutdown_services", mismatches)
 
     def test_package_version_fingerprint_mismatch_is_not_comparable(self):
         left = {"package_manifest_sha256": "a" * 64, "packages": "44"}
@@ -82,75 +259,6 @@ class RootfsPairTests(unittest.TestCase):
         }
         mismatches = MODULE.feature_mismatches(fields, dict(fields))
         self.assertIn("openrc", mismatches)
-
-    def test_different_c2_source_hash_is_not_comparable(self):
-        fields = {
-            "release": "3.25.1", "arch": "x86_64", "packages": "44",
-            "package_manifest_sha256": "a" * 64, "openrc": "present",
-            "kernel": "linux-virt-present", "ronin_core": "RONIN Core 0.1.0",
-            "c2_firstboot": "enabled", "c2_source_sha256": "b" * 64,
-            "root_account": "locked", "wheel_group": "present",
-            "doas_policy": "firstboot-only", "network_config_sha256": "c" * 64,
-            "acpi_handler_sha256": "d" * 64, "acpi_modules": "button-evdev",
-            "login_banner": "issue-no-motd", "root_passwd_identity": "unique-uid0-root",
-            "root_shadow_identity": "unique-locked", "wheel_gid": "10", "wheel_gid_unique": "unique",
-        }
-        changed = dict(fields)
-        changed["c2_source_sha256"] = "e" * 64
-        self.assertIn("c2_source_sha256", MODULE.feature_mismatches(fields, changed))
-
-    def test_network_and_acpi_fingerprints_must_match(self):
-        fields = {
-            "release": "3.25.1", "arch": "x86_64", "packages": "44",
-            "package_manifest_sha256": "a" * 64, "openrc": "present",
-            "kernel": "linux-virt-present", "ronin_core": "RONIN Core 0.1.0",
-            "c2_firstboot": "enabled", "c2_source_sha256": "b" * 64,
-            "root_account": "locked", "wheel_group": "present",
-            "doas_policy": "firstboot-only", "network_config_sha256": "c" * 64,
-            "acpi_handler_sha256": "d" * 64, "acpi_modules": "button-evdev",
-            "login_banner": "issue-no-motd", "root_passwd_identity": "unique-uid0-root",
-            "root_shadow_identity": "unique-locked", "wheel_gid": "10", "wheel_gid_unique": "unique",
-        }
-        changed = dict(fields)
-        changed["network_config_sha256"] = "e" * 64
-        changed["acpi_handler_sha256"] = "f" * 64
-        mismatches = MODULE.feature_mismatches(fields, changed)
-        self.assertIn("network_config_sha256", mismatches)
-        self.assertIn("acpi_handler_sha256", mismatches)
-
-    def test_unlocked_root_and_active_doas_policy_are_not_comparable(self):
-        fields = {
-            "release": "3.25.1", "arch": "x86_64", "packages": "44",
-            "package_manifest_sha256": "a" * 64, "openrc": "present",
-            "kernel": "linux-virt-present", "ronin_core": "RONIN Core 0.1.0",
-            "c2_firstboot": "enabled", "c2_source_sha256": "b" * 64,
-            "root_account": "locked", "wheel_group": "present",
-            "doas_policy": "firstboot-only", "network_config_sha256": "c" * 64,
-            "acpi_handler_sha256": "d" * 64, "acpi_modules": "button-evdev",
-            "login_banner": "issue-no-motd", "root_passwd_identity": "unique-uid0-root",
-            "root_shadow_identity": "unique-locked", "wheel_gid": "10", "wheel_gid_unique": "unique",
-        }
-        changed = dict(fields)
-        changed["root_account"] = "unlocked"
-        changed["doas_policy"] = "preinstalled"
-        mismatches = MODULE.feature_mismatches(fields, changed)
-        self.assertIn("root_account", mismatches)
-        self.assertIn("doas_policy", mismatches)
-
-    def test_missing_feature_hash_fails_closed_even_when_both_sides_match(self):
-        fields = {
-            "release": "3.25.1", "arch": "x86_64", "packages": "44",
-            "package_manifest_sha256": "a" * 64, "openrc": "present",
-            "kernel": "linux-virt-present", "ronin_core": "RONIN Core 0.1.0",
-            "c2_firstboot": "enabled", "c2_source_sha256": "b" * 64,
-            "root_account": "locked", "wheel_group": "present",
-            "doas_policy": "firstboot-only", "network_config_sha256": "",
-            "acpi_handler_sha256": "d" * 64, "acpi_modules": "button-evdev",
-            "login_banner": "issue-no-motd", "root_passwd_identity": "unique-uid0-root",
-            "root_shadow_identity": "unique-locked", "wheel_gid": "10", "wheel_gid_unique": "unique",
-        }
-        mismatches = MODULE.feature_mismatches(fields, dict(fields))
-        self.assertIn("network_config_sha256", mismatches)
 
     def test_uid_zero_and_wheel_identity_are_required(self):
         fields = {
