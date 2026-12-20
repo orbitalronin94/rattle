@@ -41,3 +41,4 @@ jobs:
           python3 rattle/tools/test_benchmark_pair.py
           python3 rattle/tools/test_benchmark_gate.py
           python3 rattle/tools/test_validate_stage0_pair.py
+          python3 rattle/tools/test_benchmark_stage0_pair.py
