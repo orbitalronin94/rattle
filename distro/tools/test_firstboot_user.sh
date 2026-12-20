@@ -105,52 +105,7 @@ grep -qx 'permit :wheel as root' "$ROOT1/etc/doas.conf"
 [ "$(stat -c '%a' "$ROOT1/var/lib/rattle-ronin/firstboot-v1")" = 600 ]
 grep -q '^root:!:' "$ROOT1/etc/shadow"
 grep -q '^ronintest:\$6\$test-only-hash:' "$ROOT1/etc/shadow"
-grep -q '^wheel:x:10:root,ronintestrun_firstboot "$ROOT1" '' "$TMP/reboot.log"
-! grep -q 'RATTLE_FIRSTBOOT_USERNAME' "$TMP/reboot.log"
-grep -q 'RONIN_GETTY_EXECUTED' "$TMP/reboot.log"
-
-# A password interruption leaves the account locked and no completion marker;
-# a second boot resumes without duplicating the account.
-ROOT2="$TMP/interrupted"
-new_root "$ROOT2"
-: > "$ROOT2/fail-passwd-once"
-if run_firstboot "$ROOT2" 'resumeuser\nunused\nunused\n' "$TMP/interrupted.log"; then
-  echo "expected simulated passwd interruption to fail" >&2
-  exit 1
-fi
-grep -q '^resumeuser:!:' "$ROOT2/etc/shadow"
-[ ! -e "$ROOT2/var/lib/rattle-ronin/firstboot-v1" ]
-run_firstboot "$ROOT2" 'resumeuser\nresume-pass\nresume-pass\n' "$TMP/resume.log"
-[ "$(grep -c '^resumeuser:' "$ROOT2/etc/passwd")" -eq 1 ]
-grep -q '^resumeuser:\$6\$test-only-hash:' "$ROOT2/etc/shadow"
-grep -q 'RATTLE_FIRSTBOOT_COMPLETE' "$TMP/resume.log"
-! grep -q 'resume-pass' "$TMP/resume.log"
-
-# A malformed marker enters safe repair; it never silently reaches getty
-# without completing the account invariants again.
-printf '%s\n' 'tampered' > "$ROOT1/var/lib/rattle-ronin/firstboot-v1"
-if run_firstboot "$ROOT1" '' "$TMP/tamper.log"; then
-  echo "expected malformed marker repair to require console input" >&2
-  exit 1
-fi
-grep -q 'RATTLE_FIRSTBOOT_MARKER_INVALID' "$TMP/tamper.log"
-! grep -q 'RONIN_GETTY_EXECUTED' "$TMP/tamper.log"
-grep -q '^root:!:' "$ROOT1/etc/shadow"
-
-echo "RATTLE_C2_FIRSTBOOT_TESTS_OK"
- "$ROOT1/etc/group"
-
-# A policy containing the intended rule plus an extra directive is not valid.
-ROOT3="$TMP/extra-doas-policy"
-new_root "$ROOT3"
-printf '%s\\n' 'permit :wheel as root' 'permit root as root' > "$ROOT3/etc/doas.conf"
-chmod 0400 "$ROOT3/etc/doas.conf"
-if run_firstboot "$ROOT3" 'policyuser\\npolicy-pass\\npolicy-pass\\n' "$TMP/extra-policy.log"; then
-  echo "expected an extra doas directive to be rejected" >&2
-  exit 1
-fi
-grep -q 'unexpected doas policy' "$TMP/extra-policy.log"
-[ ! -e "$ROOT3/var/lib/rattle-ronin/firstboot-v1" ]
+grep -q '^wheel:x:10:root,ronintest$' "$ROOT1/etc/group"
 
 # A valid marker must bypass the wizard on subsequent boots.
 run_firstboot "$ROOT1" '' "$TMP/reboot.log"
@@ -184,5 +139,18 @@ fi
 grep -q 'RATTLE_FIRSTBOOT_MARKER_INVALID' "$TMP/tamper.log"
 ! grep -q 'RONIN_GETTY_EXECUTED' "$TMP/tamper.log"
 grep -q '^root:!:' "$ROOT1/etc/shadow"
+
+# A pre-existing policy must be exactly the single intended rule.
+# An extra directive must stop setup before the completion marker is written.
+ROOT3="$TMP/extra-doas-policy"
+new_root "$ROOT3"
+printf '%s\n' 'permit :wheel as root' 'permit root as root' > "$ROOT3/etc/doas.conf"
+chmod 0400 "$ROOT3/etc/doas.conf"
+if run_firstboot "$ROOT3" 'policyuser\npolicy-pass\npolicy-pass\n' "$TMP/extra-policy.log"; then
+  echo "expected an extra doas directive to be rejected" >&2
+  exit 1
+fi
+grep -q 'unexpected doas policy' "$TMP/extra-policy.log"
+[ ! -e "$ROOT3/var/lib/rattle-ronin/firstboot-v1" ]
 
 echo "RATTLE_C2_FIRSTBOOT_TESTS_OK"
