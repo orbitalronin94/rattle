@@ -51,6 +51,22 @@ class Stage0PairValidationTests(unittest.TestCase):
         self.assertFalse(passed)
         self.assertTrue(any("artifacts differ" in item for item in summary["errors"]))
 
+    def test_duplicate_variant_sample_fails_closed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            report = self.make_report(Path(temporary))
+            report["samples"].append(dict(report["samples"][0]))
+            passed, summary = MODULE.validate(report)
+        self.assertFalse(passed)
+        self.assertTrue(any("duplicate upstream sample" in item for item in summary["errors"]))
+
+    def test_missing_pair_index_fails_closed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            report = self.make_report(Path(temporary))
+            report["samples"][0]["pair_index"] = 2
+            passed, summary = MODULE.validate(report)
+        self.assertFalse(passed)
+        self.assertTrue(any("cover each attempted pair" in item for item in summary["errors"]))
+
     def test_wrong_cache_policy_fails(self):
         with tempfile.TemporaryDirectory() as temporary:
             report = self.make_report(Path(temporary), candidate_policy="per-stage-cold")
