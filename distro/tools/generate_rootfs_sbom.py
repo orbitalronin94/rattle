@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import posixpath
 import tarfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -60,12 +61,23 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def normalized_member_path(name: str) -> str:
+    if name.startswith("/"):
+        raise SbomError(f"Absolute path in rootfs archive: {name}.")
+    normalized = posixpath.normpath(name)
+    if normalized == ".." or normalized.startswith("../"):
+        raise SbomError(f"Path traversal in rootfs archive: {name}.")
+    return normalized
+
+
 def read_installed_database(rootfs_tar: Path) -> str:
     try:
         with tarfile.open(rootfs_tar, "r:gz") as archive:
+            members = archive.getmembers()
+            normalized = [(member, normalized_member_path(member.name)) for member in members]
             candidates = [
-                member for member in archive.getmembers()
-                if member.name.removeprefix("./").lstrip("/") == "lib/apk/db/installed"
+                member for member, path in normalized
+                if path == "lib/apk/db/installed"
             ]
             if len(candidates) != 1 or not candidates[0].isfile():
                 raise SbomError("Rootfs archive must contain exactly one regular lib/apk/db/installed file.")
