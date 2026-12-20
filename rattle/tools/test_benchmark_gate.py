@@ -132,6 +132,20 @@ class BenchmarkGateTests(unittest.TestCase):
         self.assertFalse(passed)
         self.assertTrue(any("failed or timed out" in item for item in errors))
 
+    def test_duplicate_raw_variant_sample_blocks_gate(self):
+        report = sample_report()
+        report["samples"].append(dict(report["samples"][0]))
+        passed, errors, _ = MODULE.evaluate(report)
+        self.assertFalse(passed)
+        self.assertTrue(any("duplicate raw sample" in item for item in errors))
+
+    def test_noncontiguous_pair_indexes_block_gate(self):
+        report = sample_report()
+        report["paired_comparison"]["pairs"][0]["pair_index"] = 11
+        passed, errors, _ = MODULE.evaluate(report)
+        self.assertFalse(passed)
+        self.assertTrue(any("contiguous range" in item for item in errors))
+
     def test_raw_sample_metrics_must_match_paired_row(self):
         report = sample_report()
         report["samples"][1]["wall_seconds"] = 0.1
