@@ -12,6 +12,7 @@ from typing import Any, BinaryIO
 SECRET_PATTERNS = {
     "private_key_pem": re.compile(
         rb"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"
+        rb"|-----BEGIN ENCRYPTED PRIVATE KEY-----"
         rb"|-----BEGIN PGP PRIVATE KEY BLOCK-----"
     ),
     "github_token": re.compile(rb"(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})"),
