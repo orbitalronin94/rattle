@@ -123,15 +123,13 @@ if grep -q '^root::' "$ROOTFS_DIR/etc/shadow"; then
   sed -i 's/^root::/root:!:/' "$ROOTFS_DIR/etc/shadow"
 fi
 grep -q '^root:!:' "$ROOTFS_DIR/etc/shadow"
-# The first-boot wrapper owns ttyS0, then execs getty after provisioning.
+# The direct C2 state machine owns ttyS0, then execs getty after provisioning.
 sed -i '/^ttyS0:/d' "$ROOTFS_DIR/etc/inittab"
-sh "$REPO_ROOT/distro/tools/build_firstboot_launcher.sh" \
-  "$REPO_ROOT/distro/tools/rattle-firstboot-console.sh" \
+install -m 0755 "$REPO_ROOT/distro/tools/rattle-firstboot-console.sh" \
+  "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console"
+cmp "$REPO_ROOT/distro/tools/rattle-firstboot-console.sh" \
   "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console"
 sh -n "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console"
-for applet in awk base64 gzip; do
-  chroot "$ROOTFS_DIR" sh -c "command -v $applet >/dev/null"
-done
 printf '%s\n' 'ttyS0::respawn:/usr/sbin/rattle-firstboot-console' >> "$ROOTFS_DIR/etc/inittab"
 grep -q 'rattle-firstboot-console' "$ROOTFS_DIR/etc/inittab"
 test -x "$ROOTFS_DIR/usr/bin/doas"
@@ -198,6 +196,18 @@ done
 for service in bootmisc syslog crond acpid; do
   [ -x "$ROOTFS_DIR/etc/init.d/$service" ] && ln -sf "/etc/init.d/$service" "$ROOTFS_DIR/etc/runlevels/default/$service"
 done
+# Match Alpine's complete shutdown runlevel; omitting these would make the
+# benchmark appear faster by skipping normal process cleanup and filesystem sync.
+for service in killprocs savecache mount-ro; do
+  [ -x "$ROOTFS_DIR/etc/init.d/$service" ] || {
+    echo "Missing required OpenRC shutdown service: $service" >&2
+    exit 2
+  }
+  ln -sf "/etc/init.d/$service" "$ROOTFS_DIR/etc/runlevels/shutdown/$service"
+done
+for service in killprocs savecache mount-ro; do
+  test -L "$ROOTFS_DIR/etc/runlevels/shutdown/$service"
+done
 test -x "$ROOTFS_DIR/etc/init.d/modules"
 test -x "$ROOTFS_DIR/etc/init.d/acpid"
 grep -qx 'button' "$ROOTFS_DIR/etc/modules"
@@ -229,6 +239,7 @@ printf '%s\n' "schema=rattle-ronin-rootfs-manifest-v2" \
   "privilege_tool=doas" "admin_group=wheel" "doas_requires_password=yes" \
   "root_account=locked" \
   "network_config=openrc-ifupdown-eth0-dhcp" \
+  "shutdown_services=killprocs,mount-ro,savecache" \
   "ronin_core_version=$(cat "$OUT_DIR/ronin-core-version.txt")" \
   "ronin_core_smoke=$RONIN_CORE_SMOKE" \
   "package_count=$(wc -l < "$OUT_DIR/packages.txt" | tr -d ' ')" \

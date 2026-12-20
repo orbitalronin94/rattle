@@ -4,20 +4,9 @@ set -eu
 [ "$(id -u)" -eq 0 ] || { echo "Run this test as root (Alpine CI container)." >&2; exit 2; }
 SCRIPT="${SCRIPT:-distro/tools/rattle-firstboot-console.sh}"
 SCRIPT="$(CDPATH= cd -- "$(dirname -- "$SCRIPT")" && pwd)/$(basename -- "$SCRIPT")"
-WRAPPER="${WRAPPER:-distro/tools/rattle-firstboot-launcher.sh}"
-WRAPPER="$(CDPATH= cd -- "$(dirname -- "$WRAPPER")" && pwd)/$(basename -- "$WRAPPER")"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
-
-# Verify the compressed launcher executes its payload and creates a private runtime copy.
-printf '%s\n' "printf '%s\\n' RATTLE_FIRSTBOOT_LAUNCHER_OK" > "$TMP/launcher-payload.sh"
-gzip -9 -n -c "$TMP/launcher-payload.sh" > "$TMP/launcher-payload.sh.gz"
-launcher_output="$(RATTLE_FIRSTBOOT_ARCHIVE="$TMP/launcher-payload.sh.gz" \
-  RATTLE_FIRSTBOOT_RUNTIME_SCRIPT="$TMP/launcher-runtime.sh" sh "$WRAPPER")"
-[ "$launcher_output" = "RATTLE_FIRSTBOOT_LAUNCHER_OK" ]
-[ -f "$TMP/launcher-runtime.sh" ]
-[ "$(stat -c '%a' "$TMP/launcher-runtime.sh")" = 700 ]
-[ "$(stat -c '%u' "$TMP/launcher-runtime.sh")" = 0 ]
+sh -n "$SCRIPT"
 
 MOCK="$TMP/mock-bin"
 mkdir -p "$MOCK"
