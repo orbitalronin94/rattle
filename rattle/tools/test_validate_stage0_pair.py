@@ -86,6 +86,35 @@ class Stage0PairValidationTests(unittest.TestCase):
         self.assertFalse(passed)
         self.assertTrue(any("cover each attempted pair" in item for item in summary["errors"]))
 
+    def test_candidate_without_warm_cache_fails(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            report = self.make_report(Path(temporary))
+            path = Path(report["samples"][1]["log_path"])
+            log = path.read_text(encoding="utf-8").replace("RONIN_ANTT_CACHE_FILES_BEFORE=12", "RONIN_ANTT_CACHE_FILES_BEFORE=0")
+            path.write_text(log, encoding="utf-8")
+            passed, summary = MODULE.validate(report)
+        self.assertFalse(passed)
+        self.assertTrue(any("populated persistent cache" in item for item in summary["errors"]))
+
+    def test_upstream_must_start_with_cold_cache(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            report = self.make_report(Path(temporary))
+            path = Path(report["samples"][0]["log_path"])
+            log = path.read_text(encoding="utf-8").replace("RONIN_ANTT_CACHE_FILES_BEFORE=0", "RONIN_ANTT_CACHE_FILES_BEFORE=3")
+            path.write_text(log, encoding="utf-8")
+            passed, summary = MODULE.validate(report)
+        self.assertFalse(passed)
+        self.assertTrue(any("empty cold cache" in item for item in summary["errors"]))
+
+    def test_missing_cache_counters_fail_closed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            report = self.make_report(Path(temporary))
+            path = Path(report["samples"][1]["log_path"])
+            path.write_text(path.read_text(encoding="utf-8").replace("RONIN_ANTT_CACHE_FILES_AFTER=18\n", ""), encoding="utf-8")
+            passed, summary = MODULE.validate(report)
+        self.assertFalse(passed)
+        self.assertTrue(any("cache file counts" in item for item in summary["errors"]))
+
     def test_wrong_cache_policy_fails(self):
         with tempfile.TemporaryDirectory() as temporary:
             report = self.make_report(Path(temporary), candidate_policy="per-stage-cold")
