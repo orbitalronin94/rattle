@@ -232,11 +232,17 @@ def parse_environment_overrides(values: list[str]) -> dict[str, str]:
     reserved = {"RONIN_BENCHMARK_VARIANT", "RONIN_BENCHMARK_PAIR_INDEX"}
     for item in values:
         key, separator, value = item.partition("=")
-        if not separator or not key or not key.replace("_", "A").isalnum() or key[0].isdigit():
+        if (
+            not separator
+            or not key
+            or not key.isascii()
+            or not (key[0].isalpha() or key[0] == "_")
+            or not all(character.isalnum() or character == "_" for character in key)
+        ):
             raise ValueError(f"invalid environment override: {item!r}; expected KEY=VALUE")
         if key in reserved:
             raise ValueError(f"{key} is reserved by the benchmark harness")
-        if any(part in key.upper() for part in ("TOKEN", "PASSWORD", "SECRET", "CREDENTIAL", "PRIVATE_KEY")):
+        if any(part in key.upper() for part in ("TOKEN", "PASSWORD", "SECRET", "CREDENTIAL", "PRIVATE_KEY", "API_KEY")):
             raise ValueError(f"refusing to record secret-like environment variable: {key}")
         if key in overrides:
             raise ValueError(f"duplicate environment override: {key}")
