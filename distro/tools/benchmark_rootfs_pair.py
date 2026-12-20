@@ -87,8 +87,24 @@ def parse_probe(output: str) -> dict[str, str]:
 
 def feature_mismatches(left: dict[str, str], right: dict[str, str]) -> dict[str, dict[str, str | None]]:
     mismatches: dict[str, dict[str, str | None]] = {}
+    service_fields = {
+        "sysinit_services", "boot_services", "default_services", "shutdown_services",
+    }
     for key in REQUIRED_EQUIVALENCE_FIELDS:
-        if left.get(key) != right.get(key):
+        if key in service_fields:
+            # Compare runlevel membership, not serialization order. Both images
+            # must execute the exact same service set; a one-sided extra service
+            # changes the workload just as surely as a missing required service.
+            left_services = set(filter(None, left.get(key, "").split(",")))
+            right_services = set(filter(None, right.get(key, "").split(",")))
+            if left_services != right_services:
+                mismatches[key] = {
+                    "alpine_reference": left.get(key),
+                    "rattle_ronin": right.get(key),
+                    "missing_from_alpine": sorted(right_services - left_services),
+                    "missing_from_rattle": sorted(left_services - right_services),
+                }
+        elif left.get(key) != right.get(key):
             mismatches[key] = {
                 "alpine_reference": left.get(key),
                 "rattle_ronin": right.get(key),
@@ -129,12 +145,14 @@ def feature_mismatches(left: dict[str, str], right: dict[str, str]) -> dict[str,
             right_services = set(filter(None, right_value.split(",")))
             missing_left = sorted(required_services - left_services)
             missing_right = sorted(required_services - right_services)
-            if missing_left or missing_right:
+            if missing_left or missing_right or left_services != right_services:
                 mismatches[key] = {
                     "alpine_reference": left_value,
                     "rattle_ronin": right_value,
                     "missing_required_alpine": missing_left,
                     "missing_required_rattle": missing_right,
+                    "extra_alpine": sorted(left_services - required_services),
+                    "extra_rattle": sorted(right_services - required_services),
                 }
         elif left_value != expected or right_value != expected:
             mismatches[key] = {
