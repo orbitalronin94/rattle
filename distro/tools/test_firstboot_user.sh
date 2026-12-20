@@ -140,11 +140,23 @@ grep -q 'RATTLE_FIRSTBOOT_MARKER_INVALID' "$TMP/tamper.log"
 ! grep -q 'RONIN_GETTY_EXECUTED' "$TMP/tamper.log"
 grep -q '^root:!:' "$ROOT1/etc/shadow"
 
+# An unlocked root hash must fail closed before any user prompt.
+ROOT6="$TMP/unlocked-root"
+new_root "$ROOT6"
+sed 's/^root:!:/root:$6$not-locked:/' "$ROOT6/etc/shadow" > "$TMP/unlocked.shadow"
+mv "$TMP/unlocked.shadow" "$ROOT6/etc/shadow"
+if run_firstboot "$ROOT6" '' "$TMP/unlocked-root.log"; then
+  echo "expected an unlocked root account to be rejected" >&2
+  exit 1
+fi
+grep -q 'root account is not locked' "$TMP/unlocked-root.log"
+[ ! -e "$ROOT6/var/lib/rattle-ronin/firstboot-v1" ]
+
 # Duplicate root shadow entries must fail closed even when the first is locked.
 ROOT4="$TMP/duplicate-root-shadow"
 new_root "$ROOT4"
-printf '%s\\n' 'root:!:20600:0:99999:7:::' >> "$ROOT4/etc/shadow"
-if run_firstboot "$ROOT4" 'ignoreduser\\nignored-pass\\nignored-pass\\n' "$TMP/duplicate-root.log"; then
+printf '%s\n' 'root:!:20600:0:99999:7:::' >> "$ROOT4/etc/shadow"
+if run_firstboot "$ROOT4" '' "$TMP/duplicate-root.log"; then
   echo "expected duplicate root shadow entries to be rejected" >&2
   exit 1
 fi
@@ -154,9 +166,9 @@ grep -q 'root account is not locked' "$TMP/duplicate-root.log"
 # Duplicate local account records must not be reused or validated as unique.
 ROOT5="$TMP/duplicate-user-records"
 new_root "$ROOT5"
-printf '%s\\n' 'dupeuser:x:1000:1000::/home/dupeuser:/bin/ash' 'dupeuser:x:1001:1001::/home/dupeuser:/bin/ash' >> "$ROOT5/etc/passwd"
-printf '%s\\n' 'dupeuser:$6$existing:20600:0:99999:7:::' >> "$ROOT5/etc/shadow"
-if run_firstboot "$ROOT5" 'dupeuser\\nunused\\nunused\\n' "$TMP/duplicate-user.log"; then
+printf '%s\n' 'dupeuser:x:1000:1000::/home/dupeuser:/bin/ash' 'dupeuser:x:1001:1001::/home/dupeuser:/bin/ash' >> "$ROOT5/etc/passwd"
+printf '%s\n' 'dupeuser:$6$existing:20600:0:99999:7:::' >> "$ROOT5/etc/shadow"
+if run_firstboot "$ROOT5" 'dupeuser\ndupeuser\ndupeuser\n' "$TMP/duplicate-user.log"; then
   echo "expected duplicate passwd records to be rejected" >&2
   exit 1
 fi
