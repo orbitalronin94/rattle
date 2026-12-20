@@ -62,8 +62,8 @@ class RootfsSecretScanTests(unittest.TestCase):
     def test_encrypted_pkcs8_private_key_is_rejected(self):
         files = self.clean_files()
         files["./etc/ssl/private/encrypted.key"] = (
-            "-----BEGIN ENCRYPTED PRIVATE KEY-----\\nnot-a-real-key\\n"
-            "-----END ENCRYPTED PRIVATE KEY-----\\n"
+            "-----BEGIN ENCRYPTED PRIVATE KEY-----\nnot-a-real-key\n"
+            "-----END ENCRYPTED PRIVATE KEY-----\n"
         )
         temp, path = self.make_archive(files)
         with temp, self.assertRaises(SecretScanError):
@@ -135,9 +135,23 @@ class RootfsSecretScanTests(unittest.TestCase):
 
     def test_shadow_duplicate_with_dot_path_alias_is_rejected(self):
         files = self.clean_files()
-        files["././etc/shadow"] = "root:!:20000:0:99999:7:::" + "\\n"
+        files["././etc/shadow"] = "root:!:20000:0:99999:7:::" + "\n"
         temp, path = self.make_archive(files)
         with temp, self.assertRaises(SecretScanError):
+            scan_rootfs(path)
+
+    def test_absolute_archive_paths_are_rejected(self):
+        files = self.clean_files()
+        files["/etc/ronin/unsafe.conf"] = "not-secret"
+        temp, path = self.make_archive(files)
+        with temp, self.assertRaisesRegex(SecretScanError, "Absolute path"):
+            scan_rootfs(path)
+
+    def test_parent_directory_traversal_is_rejected(self):
+        files = self.clean_files()
+        files["./../../etc/ronin/unsafe.conf"] = "not-secret"
+        temp, path = self.make_archive(files)
+        with temp, self.assertRaisesRegex(SecretScanError, "Path traversal"):
             scan_rootfs(path)
 
     def test_missing_shadow_is_rejected(self):
