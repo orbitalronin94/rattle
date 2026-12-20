@@ -202,3 +202,10 @@ Son objetivos de servicio propuestos, no una promesa de soporte publicada:
 This document is a baseline threat model, not proof that Rattle Ronin is secure. The current system remains a laboratory image. C5 is not complete until the open controls are implemented, tested, and reviewed.
 
 Este documento es un threat model inicial, no una prueba de que Rattle Ronin sea seguro. El sistema actual sigue siendo una imagen de laboratorio. C5 no está completo hasta implementar, probar y revisar los controles pendientes.
+
+
+## C5 archive path validation / Validación de rutas del archivo C5
+
+**EN:** The secret scanner now rejects absolute tar member paths and any normalized path that escapes the rootfs through parent-directory traversal. This prevents a credential scan from passing an archive that could write outside the intended root when consumed by an extractor. Regression tests cover absolute paths and `../` traversal. The scanner still requires exactly one regular `/etc/shadow`, rejects aliases, scans regular files incrementally, and detects encrypted PKCS#8 private-key headers. These changes are implemented in PR #35; they are not accepted as validated until the current commit has an actual CI run.
+
+**ES:** El escáner de secretos ahora rechaza rutas absolutas dentro del tar y cualquier ruta normalizada que escape del rootfs mediante segmentos de directorio padre. Así se evita que el análisis de credenciales dé el visto bueno a un archivo que, al extraerse, pueda escribir fuera de la raíz prevista. Las pruebas de regresión cubren rutas absolutas y traversal con `../`. El escáner sigue exigiendo un único `/etc/shadow` regular, rechaza aliases, analiza archivos regulares por bloques y detecta cabeceras de claves privadas PKCS#8 cifradas. Estos cambios están implementados en la PR #35; no se consideran validados hasta que el commit actual tenga una ejecución real de CI.
