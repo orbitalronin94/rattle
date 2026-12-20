@@ -18,6 +18,9 @@ on:
       - "rattle/tools/benchmark_gate.py"
       - "rattle/tools/test_benchmark_pair.py"
       - "rattle/tools/test_benchmark_gate.py"
+      - "rattle/tools/validate_stage0_pair.py"
+      - "rattle/tools/test_validate_stage0_pair.py"
+      - ".github/workflows/ronin-upstream-rattle-cache-tournament.yml"
       - ".github/workflows/ronin-benchmark-gate-tests.yml"
 
 permissions:
