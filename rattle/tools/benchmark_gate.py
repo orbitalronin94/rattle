@@ -28,6 +28,12 @@ def evaluate(
     require_memory_nonregression: bool = False,
 ) -> tuple[bool, list[str], dict[str, Any]]:
     errors: list[str] = []
+    if not isinstance(min_pairs, int) or isinstance(min_pairs, bool) or min_pairs < 1:
+        errors.append("minimum pair count must be a positive integer")
+        min_pairs = 10
+    if not number(min_speedup) or min_speedup < 1.0:
+        errors.append("minimum speedup must be finite and >= 1.0")
+        min_speedup = 1.0
     if not isinstance(report, dict):
         return False, ["benchmark report must be a JSON object"], {
             "passed": False, "errors": ["benchmark report must be a JSON object"]
