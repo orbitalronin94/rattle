@@ -15,6 +15,7 @@ from pathlib import Path
 
 
 def wait_serial(sock: socket.socket, log, pattern: bytes, timeout: int) -> bytes:
+    wait_serial._dsr_answered = False
     sock.settimeout(1)
     data = bytearray()
     deadline = time.monotonic() + timeout
@@ -29,7 +30,14 @@ def wait_serial(sock: socket.socket, log, pattern: bytes, timeout: int) -> bytes
         log.write(chunk)
         log.flush()
         data.extend(chunk)
+        # A raw QEMU serial console has no terminal emulator. BusyBox ash may
+        # issue a VT100 cursor-position query after drawing its prompt; answer
+        # Device Status Report so readline can proceed instead of hanging.
+        if b"\x1b[6n" in data and not getattr(wait_serial, "_dsr_answered", False):
+            sock.sendall(b"\x1b[1;1R")
+            wait_serial._dsr_answered = True
         if re.search(pattern, bytes(data), re.MULTILINE):
+            wait_serial._dsr_answered = False
             return bytes(data)
     raise TimeoutError(
         f"serial pattern not seen within {timeout}s: {pattern!r}; "
@@ -202,7 +210,7 @@ def verify_non_root_and_doas(serial: socket.socket, serial_log) -> bytes:
     # Let BusyBox login finish switching the tty to no-echo mode after its prompt.
     time.sleep(1.0)
     serial.sendall(C2_TEST_PASSWORD + b"\n")
-    data.extend(wait_serial(serial, serial_log, rb"[$#] ?\r?$", 45))
+    data.extend(wait_serial(serial, serial_log, rb"[$#] ?(?:\x1b\[6n)?\s*$", 45))
     serial.sendall(
         b"printf 'RONIN_C2_UID='; id -u; "
         b"doas sh -c 'id -u; echo RONIN_C2_DOAS_OK'\n"
