@@ -106,7 +106,9 @@ def resolve_backing_disks(node: Path, seen: set[str] | None = None) -> set[str] 
     seen.add(identity)
 
     if (resolved / "partition").exists():
-        return {resolved.parent.name}
+        # A partition on a virtual device (dm/md) must be traced through the
+        # parent device's slaves, not reported as a physical target itself.
+        return resolve_backing_disks(resolved.parent, seen)
 
     name = resolved.name
     if name.startswith(("loop", "ram", "zram")):
@@ -133,6 +135,18 @@ SUPPORTED_SINGLE_DEVICE_FILESYSTEMS = {
     "ext2", "ext3", "ext4", "xfs", "f2fs",
     "vfat", "fat", "msdos", "exfat", "ntfs", "ntfs3",
 }
+
+
+def is_virtual_or_non_targetable(node: Path) -> bool:
+    resolved = node.resolve()
+    name = node.name
+    if name.startswith(("dm-", "md", "loop", "ram", "zram")):
+        return True
+    if "/virtual/block/" in str(resolved):
+        return True
+    # A targetable physical disk must expose a device link in sysfs. Unknown
+    # virtual block nodes fail closed instead of being offered as install targets.
+    return not (node / "device").exists()
 
 
 def build_inventory(
@@ -162,8 +176,23 @@ def build_inventory(
     else:
         nodes = []
 
+    name_to_dev: dict[str, str] = {}
     for node in nodes:
         if (node / "partition").exists():
+            continue
+        node_dev = read_text(node / "dev")
+        if node_dev:
+            dev_to_path[node_dev] = node
+            name_to_dev[node.name] = node_dev
+        virtual = is_virtual_or_non_targetable(node)
+        if virtual:
+            # Keep virtual devices in the resolution graph, but never expose
+            # them as whole-disk installation targets.
+            for child in sorted(p for p in node.iterdir() if p.is_dir() and (p / "partition").exists()):
+                child_dev = read_text(child / "dev")
+                if child_dev:
+                    dev_to_path[child_dev] = child
+                    name_to_dev[child.name] = child_dev
             continue
         disk = _device_record(node)
         partitions: list[dict[str, Any]] = []
@@ -182,14 +211,6 @@ def build_inventory(
         if disk["major_minor"]:
             dev_to_path[disk["major_minor"]] = node
         disks.append(disk)
-
-    name_to_dev: dict[str, str] = {}
-    for disk in disks:
-        if disk["major_minor"]:
-            name_to_dev[disk["name"]] = disk["major_minor"]
-        for part in disk["partitions"]:
-            if part["major_minor"]:
-                name_to_dev[part["name"]] = part["major_minor"]
 
     swap_devs: set[str] = set()
     swap_resolved = True
