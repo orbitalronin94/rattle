@@ -97,6 +97,24 @@ class UefiAggregationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             MODULE.summarize(reports)
 
+    def test_tampered_cycle_ratio_fails_closed(self):
+        reports = self.reports()
+        reports[0]["pairs"][0]["cycle_speedup"] = 99.0
+        with self.assertRaisesRegex(ValueError, "does not match raw timings"):
+            MODULE.summarize(reports)
+
+    def test_inconsistent_cycle_duration_fails_closed(self):
+        reports = self.reports()
+        reports[0]["pairs"][0]["rattle_ronin"]["cycle_seconds"] = 1.0
+        with self.assertRaisesRegex(ValueError, "cycle timing does not equal"):
+            MODULE.summarize(reports)
+
+    def test_tampered_phase_ratio_fails_closed(self):
+        reports = self.reports()
+        reports[0]["pairs"][0]["phase_speedups"]["qemu_start_to_firstboot_prompt_seconds"] = 99.0
+        with self.assertRaisesRegex(ValueError, "phase ratio does not match"):
+            MODULE.summarize(reports)
+
     def test_missing_phase_timing_fails_closed(self):
         reports = self.reports()
         del reports[0]["pairs"][0]["phase_speedups"]
