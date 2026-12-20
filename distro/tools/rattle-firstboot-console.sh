@@ -35,11 +35,31 @@ if [ -z "$ROOT" ] && [ ! -t 0 ]; then
 fi
 
 root_is_locked() {
-  root_hash="$(awk -F: '$1 == "root" { print $2; exit }' "$SHADOW_FILE")"
-  case "$root_hash" in
-    '!'*|'*') return 0 ;;
-    *) return 1 ;;
-  esac
+  # Root identity must be unique in both account databases and UID 0.
+  awk -F: '$1 == "root" { root_count++; root_uid=$3 }
+    $3 == "0" { uid_zero_count++; uid_zero_name=$1 }
+    END {
+      exit !(root_count == 1 && root_uid == "0"
+             && uid_zero_count == 1 && uid_zero_name == "root")
+    }' "$PASSWD_FILE" || return 1
+  # A duplicate root shadow entry is ambiguous even if the first hash is locked.
+  awk -F: '$1 == "root" { count++; hash=$2 }
+    END { exit !(count == 1 && hash ~ /^[!*]/) }' "$SHADOW_FILE"
+}
+
+wheel_group_is_unique_or_absent() {
+  wheel_gid="$(awk -F: '$1 == "wheel" { count++; gid=$3 }
+    END { if (count == 0) exit 0; if (count != 1 || gid !~ /^[1-9][0-9]*$/) exit 1; print gid }' "$GROUP_FILE")" || return 1
+  [ -z "$wheel_gid" ] && return 0
+  gid_count="$(awk -F: -v gid="$wheel_gid" '$3 ~ /^[0-9]+$/ && ($3 + 0) == (gid + 0) { count++ } END { print count+0 }' "$GROUP_FILE")"
+  [ "$gid_count" = "1" ]
+}
+
+account_records_are_unique() {
+  name="$1"
+  passwd_count="$(awk -F: -v name="$name" '$1 == name { count++ } END { print count+0 }' "$PASSWD_FILE")"
+  shadow_count="$(awk -F: -v name="$name" '$1 == name { count++ } END { print count+0 }' "$SHADOW_FILE")"
+  [ "$passwd_count" = "1" ] && [ "$shadow_count" = "1" ]
 }
 
 user_hash() {
@@ -53,10 +73,11 @@ user_exists() {
 user_is_wheel() {
   awk -F: -v name="$1" '
     $1 == "wheel" {
+      group_count++
       count = split($4, members, ",")
       for (i = 1; i <= count; i++) if (members[i] == name) found=1
     }
-    END { exit !found }
+    END { exit !(group_count == 1 && found) }
   ' "$GROUP_FILE"
 }
 
@@ -72,9 +93,18 @@ valid_username() {
   return 0
 }
 
+# Accept exactly the single intended rule. A matching line plus additional
+# directives is not equivalent to the least-privilege first-boot policy.
+doas_policy_is_exact() {
+  [ -f "$DOAS_FILE" ] && [ ! -L "$DOAS_FILE" ] || return 1
+  awk 'NR == 1 && $0 == "permit :wheel as root" { ok=1 }
+       END { exit !(NR == 1 && ok) }' "$DOAS_FILE"
+}
+
 validate_account() {
   name="$1"
   user_exists "$name" || return 1
+  account_records_are_unique "$name" || return 1
   account_record="$(awk -F: -v name="$name" '$1 == name { print $3 ":" $6 ":" $7; exit }' "$PASSWD_FILE")"
   uid="${account_record%%:*}"
   account_tail="${account_record#*:}"
@@ -88,15 +118,15 @@ validate_account() {
   user_is_wheel "$name" || return 1
   root_is_locked || return 1
   [ ! -e "$DOAS_DIR" ] && [ ! -L "$DOAS_DIR" ] || return 1
-  [ -f "$DOAS_FILE" ] && [ ! -L "$DOAS_FILE" ] || return 1
+  doas_policy_is_exact || return 1
   [ "$(stat -c '%u' "$DOAS_FILE")" = "0" ] || return 1
   [ "$(stat -c '%a' "$DOAS_FILE")" = "400" ] || return 1
-  grep -qx 'permit :wheel as root' "$DOAS_FILE" || return 1
   doas -C "$DOAS_FILE" >/dev/null 2>&1 || return 1
   return 0
 }
 
-root_is_locked || fail "root account is not locked; refusing first-boot setup"
+root_is_locked || fail "root account is ambiguous or not locked; refusing first-boot setup"
+wheel_group_is_unique_or_absent || fail "wheel group records are ambiguous; refusing first-boot setup"
 
 if [ -e "$MARKER" ] || [ -L "$MARKER" ]; then
   [ -d "$STATE_DIR" ] && [ ! -L "$STATE_DIR" ] || fail "first-boot state directory is invalid"
@@ -139,6 +169,10 @@ while [ "$attempt" -lt 3 ]; do
     continue
   fi
   if user_exists "$username"; then
+    account_records_are_unique "$username" || {
+      printf '%s\\n' 'Existing account has ambiguous passwd/shadow records.'
+      continue
+    }
     account_record="$(awk -F: -v name="$username" '$1 == name { print $3 ":" $6 ":" $7; exit }' "$PASSWD_FILE")"
     uid="${account_record%%:*}"
     account_tail="${account_record#*:}"
@@ -154,6 +188,9 @@ while [ "$attempt" -lt 3 ]; do
   break
 done
 [ -n "$username" ] && valid_username "$username" || fail "no valid username supplied"
+if user_exists "$username"; then
+  account_records_are_unique "$username" || fail "ambiguous passwd/shadow records for selected account"
+fi
 
 if ! user_exists "$username"; then
   adduser -D -h "/home/$username" -s /bin/ash "$username" || fail "could not create the local user"
@@ -181,7 +218,7 @@ if [ -e "$DOAS_FILE" ] || [ -L "$DOAS_FILE" ]; then
   [ -f "$DOAS_FILE" ] && [ ! -L "$DOAS_FILE" ] || fail "doas configuration is not a regular file"
   [ "$(stat -c '%u' "$DOAS_FILE")" = "0" ] || fail "doas configuration is not root-owned"
   [ "$(stat -c '%a' "$DOAS_FILE")" = "400" ] || fail "doas configuration permissions are not 0400"
-  grep -qx 'permit :wheel as root' "$DOAS_FILE" || fail "unexpected doas policy; refusing to overwrite it"
+  doas_policy_is_exact || fail "unexpected doas policy; refusing to overwrite it"
 else
   doas_tmp="$(mktemp "$DOAS_FILE.tmp.XXXXXX")"
   printf '%s\n' 'permit :wheel as root' > "$doas_tmp"
