@@ -349,6 +349,8 @@ def main() -> int:
         parser.error("both worktree directories must already exist")
     if baseline == candidate:
         parser.error("baseline and candidate must be different directories")
+    if args.baseline_label == args.candidate_label:
+        parser.error("baseline and candidate labels must be distinct")
     baseline_status_before = git_status_porcelain(baseline)
     candidate_status_before = git_status_porcelain(candidate)
     if baseline_status_before is None or candidate_status_before is None:
