@@ -140,6 +140,29 @@ grep -q 'RATTLE_FIRSTBOOT_MARKER_INVALID' "$TMP/tamper.log"
 ! grep -q 'RONIN_GETTY_EXECUTED' "$TMP/tamper.log"
 grep -q '^root:!:' "$ROOT1/etc/shadow"
 
+# Duplicate root shadow entries must fail closed even when the first is locked.
+ROOT4="$TMP/duplicate-root-shadow"
+new_root "$ROOT4"
+printf '%s\\n' 'root:!:20600:0:99999:7:::' >> "$ROOT4/etc/shadow"
+if run_firstboot "$ROOT4" 'ignoreduser\\nignored-pass\\nignored-pass\\n' "$TMP/duplicate-root.log"; then
+  echo "expected duplicate root shadow entries to be rejected" >&2
+  exit 1
+fi
+grep -q 'root account is not locked' "$TMP/duplicate-root.log"
+[ ! -e "$ROOT4/var/lib/rattle-ronin/firstboot-v1" ]
+
+# Duplicate local account records must not be reused or validated as unique.
+ROOT5="$TMP/duplicate-user-records"
+new_root "$ROOT5"
+printf '%s\\n' 'dupeuser:x:1000:1000::/home/dupeuser:/bin/ash' 'dupeuser:x:1001:1001::/home/dupeuser:/bin/ash' >> "$ROOT5/etc/passwd"
+printf '%s\\n' 'dupeuser:$6$existing:20600:0:99999:7:::' >> "$ROOT5/etc/shadow"
+if run_firstboot "$ROOT5" 'dupeuser\\nunused\\nunused\\n' "$TMP/duplicate-user.log"; then
+  echo "expected duplicate passwd records to be rejected" >&2
+  exit 1
+fi
+grep -q 'ambiguous passwd/shadow records' "$TMP/duplicate-user.log"
+[ ! -e "$ROOT5/var/lib/rattle-ronin/firstboot-v1" ]
+
 # A pre-existing policy must be exactly the single intended rule.
 # An extra directive must stop setup before the completion marker is written.
 ROOT3="$TMP/extra-doas-policy"
