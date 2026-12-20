@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import posixpath
 import re
 import tarfile
 from pathlib import Path
@@ -29,7 +30,9 @@ class SecretScanError(ValueError):
 
 
 def normalized_member_path(name: str) -> str:
-    return name.removeprefix("./").lstrip("/")
+    # Treat equivalent tar spellings (./, repeated separators, and absolute
+    # prefixes) as the same rootfs path before enforcing singleton policy files.
+    return posixpath.normpath(name.lstrip("/"))
 
 
 def read_member(archive: tarfile.TarFile, member: tarfile.TarInfo) -> bytes:
