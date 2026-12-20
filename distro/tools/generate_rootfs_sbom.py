@@ -81,10 +81,19 @@ def read_installed_database(rootfs_tar: Path) -> str:
             ]
             if len(candidates) != 1 or not candidates[0].isfile():
                 raise SbomError("Rootfs archive must contain exactly one regular lib/apk/db/installed file.")
-            stream = archive.extractfile(candidates[0])
+            member = candidates[0]
+            if member.size < 0 or member.size > MAX_APK_DB_BYTES:
+                raise SbomError(
+                    f"APK installed database is oversized or invalid ({member.size} bytes)."
+                )
+            stream = archive.extractfile(member)
             if stream is None:
                 raise SbomError("Could not read APK installed database from rootfs archive.")
-            return stream.read().decode("utf-8", errors="strict")
+            with stream:
+                payload = stream.read(MAX_APK_DB_BYTES + 1)
+            if len(payload) > MAX_APK_DB_BYTES:
+                raise SbomError("APK installed database exceeds the configured size limit.")
+            return payload.decode("utf-8", errors="strict")
     except (OSError, tarfile.TarError, UnicodeDecodeError) as exc:
         raise SbomError(f"Cannot read rootfs archive: {exc}") from exc
 
