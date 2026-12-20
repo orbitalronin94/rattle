@@ -160,6 +160,17 @@ class InstallPreflightTests(unittest.TestCase):
         with self.assertRaises(PreflightError):
             build_install_plan(inventory, "/dev/vdb")
 
+    def test_unknown_child_partition_holder_state_fails_closed(self):
+        inventory = sample_inventory()
+        inventory["devices"][1]["partitions"] = [
+            {
+                "path": "/dev/vdb1", "mountpoints": [], "active_swap": False,
+                "holders": [], "holders_resolved": False,
+            }
+        ]
+        with self.assertRaises(PreflightError):
+            build_install_plan(inventory, "/dev/vdb")
+
     def test_unknown_holder_inventory_fails_closed(self):
         inventory = sample_inventory()
         inventory["devices"][1]["holders_resolved"] = False
