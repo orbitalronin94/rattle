@@ -195,7 +195,7 @@ Después de cerrar C1, el orden propuesto es: C2 primer usuario y sistema mínim
 ## 8. Lo que todavía no existe
 
 - No hay ISO de producción ni instalador.
-- El flujo de primer usuario y login no-root existe y pasó 20/20 ciclos QEMU en PR #30, pero aún no está integrado en `main`.
+- El flujo de primer usuario y login no-root está implementado en PR #30. Su revisión anterior pasó 20/20 ciclos QEMU, pero los últimos cambios de endurecimiento de `doas` (`b571a5a`, `5c44363`) aún esperan una nueva CI; no está integrado en `main`.
 - No hay sistema de actualización, rollback o recuperación validado.
 - No hay soporte Android v1 implementado.
 - No hay compatibilidad universal con hardware.
@@ -407,7 +407,7 @@ After C1 closes, the proposed order is: C2 first user and minimal system; C5 sec
 ## 8. What does not exist yet
 
 - No production ISO or installer.
-- The first-user and non-root login flow exists and passed 20/20 QEMU cycles in PR #30, but is not yet integrated into `main`.
+- The first-user and non-root login flow is implemented in PR #30. Its earlier revision passed 20/20 QEMU cycles, but the latest `doas` hardening changes (`b571a5a`, `5c44363`) still await fresh CI; it is not integrated into `main`.
 - No validated update, rollback, or recovery system.
 - No implemented Android v1 support.
 - No universal hardware compatibility.
