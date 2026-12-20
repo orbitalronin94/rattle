@@ -1,0 +1,44 @@
+#!/bin/sh
+set -eu
+REPO_ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)"
+ROOTFS_DIR="\${ROOTFS_DIR:?ROOTFS_DIR must point to a verified rootfs artifact directory}"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT HUP INT TERM
+OUT="$TMP/out"
+mkdir -p "$OUT"
+
+expect_refused() {
+  name="$1"
+  target="$2"
+  log="$TMP/$name.log"
+  if ROOTFS_DIR="$ROOTFS_DIR" OUT_DIR="$OUT" DISK_IMG="$target" \
+      sh "$REPO_ROOT/distro/tools/build_installable_image.sh" >"$log" 2>&1; then
+    echo "expected existing/unsafe output target to be refused: $name" >&2
+    exit 1
+  fi
+  [ -z "$(find "$OUT" -maxdepth 1 -name '.rattle-installable-image.*' -print -quit)" ] || {
+    echo "temporary image leaked after rejected target: $name" >&2
+    exit 1
+  }
+}
+
+printf '%s\n' 'keep-me' > "$OUT/existing.img"
+expect_refused existing "$OUT/existing.img"
+grep -qx 'keep-me' "$OUT/existing.img"
+
+mkdir "$OUT/existing-directory"
+expect_refused directory "$OUT/existing-directory"
+mkfifo "$OUT/existing-fifo"
+expect_refused fifo "$OUT/existing-fifo"
+[ -p "$OUT/existing-fifo" ]
+
+printf '%s\n' 'symlink-target' > "$OUT/sentinel"
+ln -s "$OUT/sentinel" "$OUT/symlink.img"
+expect_refused symlink "$OUT/symlink.img"
+[ -L "$OUT/symlink.img" ]
+grep -qx 'symlink-target' "$OUT/sentinel"
+
+expect_refused outside "$OUT/../outside.img"
+[ ! -e "$TMP/outside.img" ]
+
+echo "RATTLE_INSTALL_IMAGE_OUTPUT_PATH_TESTS_OK"
