@@ -37,30 +37,41 @@ def build_install_plan(
     for key in ("root_backing_resolved", "boot_backing_resolved", "swap_backing_resolved"):
         if inventory.get(key) is not True:
             raise PreflightError(f"Cannot safely resolve current {key.removesuffix('_resolved')} backing.")
+    if not isinstance(target_path, str) or not target_path.startswith("/dev/") or target_path.endswith("/"):
+        raise PreflightError("Target must be an absolute /dev whole-disk path.")
+    if not isinstance(minimum_size_bytes, int) or isinstance(minimum_size_bytes, bool) or minimum_size_bytes <= 0:
+        raise PreflightError("Minimum target size must be a positive integer.")
+    devices = inventory.get("devices")
+    if not isinstance(devices, list) or any(not isinstance(disk, dict) for disk in devices):
+        raise PreflightError("Inventory device records are missing or malformed.")
 
     matches = [
-        disk for disk in inventory.get("devices", [])
+        disk for disk in devices
         if disk.get("path") == target_path
     ]
     if len(matches) != 1:
         raise PreflightError("Target must match exactly one inventoried whole-disk path.")
     target = matches[0]
 
-    if target.get("backs_root") is True:
-        raise PreflightError("Refusing to target the disk backing the running root filesystem.")
-    if target.get("backs_boot") is True:
-        raise PreflightError("Refusing to target the disk backing the running boot filesystem.")
-    if target.get("mounted") is True or target.get("mountpoints"):
-        raise PreflightError("Refusing a disk with mounted filesystems.")
-    if target.get("has_active_swap") is True or target.get("active_swap") is True:
-        raise PreflightError("Refusing a disk used by active swap.")
-    for part in target.get("partitions", []):
-        if part.get("mountpoints") or part.get("active_swap") is True:
+    for key in ("backs_root", "backs_boot", "mounted", "has_active_swap", "active_swap"):
+        if target.get(key) is not False:
+            raise PreflightError(f"Target safety flag {key} is true or unknown; refusing plan.")
+    if target.get("read_only") is not False:
+        raise PreflightError("Target read-only state is true or unknown; refusing plan.")
+    if target.get("removable") not in (True, False):
+        raise PreflightError("Target removable-media state is unknown; refusing plan.")
+    mountpoints = target.get("mountpoints")
+    partitions = target.get("partitions")
+    if not isinstance(mountpoints, list) or mountpoints:
+        raise PreflightError("Target mountpoint inventory is missing, malformed, or non-empty.")
+    if not isinstance(partitions, list) or any(not isinstance(part, dict) for part in partitions):
+        raise PreflightError("Target partition inventory is missing or malformed.")
+    for part in partitions:
+        part_mounts = part.get("mountpoints")
+        if not isinstance(part_mounts, list) or part_mounts or part.get("active_swap") is not False:
             raise PreflightError(
-                f"Refusing a disk with mounted or swap-active child partition: {part.get('path', 'unknown')}."
+                f"Child partition mount/swap state is true or unknown: {part.get('path', 'unknown')}."
             )
-    if target.get("read_only") is True:
-        raise PreflightError("Target disk is marked read-only.")
 
     size_bytes = target.get("size_bytes")
     if not isinstance(size_bytes, int) or isinstance(size_bytes, bool) or size_bytes <= 0:
