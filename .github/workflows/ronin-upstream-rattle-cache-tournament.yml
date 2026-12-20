@@ -14,6 +14,14 @@ jobs:
       - name: Checkout Rattle Ronin candidate
         uses: actions/checkout@v4
 
+      - name: Run paired benchmark harness unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 rattle/tools/test_benchmark_pair.py
+          python3 rattle/tools/test_benchmark_gate.py
+          python3 rattle/tools/test_validate_stage0_pair.py
+
       - name: Install build prerequisites
         shell: bash
         run: |
