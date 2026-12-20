@@ -34,7 +34,7 @@ def group(group_id, pair_ids, speedups):
             "boot_seconds": 10.0,
             "shutdown_seconds": 2.0,
             "cycle_seconds": 12.0,
-            "phase_timings": alpine_phases,
+            "phase_timings": dict(alpine_phases),
         }
         rattle = {
             "checks": checks,
@@ -43,7 +43,7 @@ def group(group_id, pair_ids, speedups):
             "boot_seconds": 10.0 / speedup,
             "shutdown_seconds": 2.0 / speedup,
             "cycle_seconds": 12.0 / speedup,
-            "phase_timings": rattle_phases,
+            "phase_timings": dict(rattle_phases),
         }
         pairs.append({
             "pair": pair_id,
