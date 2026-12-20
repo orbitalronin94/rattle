@@ -23,10 +23,10 @@ class Stage0PairValidationTests(unittest.TestCase):
             cache_before = baseline_cache_before if label == "upstream" else candidate_cache_before
             cache_after = max(cache_before, 1)
             log_path.write_text(
-                f"RONIN_ANTT_CACHE_POLICY={policy}\\n"
-                f"RONIN_ANTT_CACHE_FILES_BEFORE={cache_before}\\n"
-                f"RONIN_ANTT_CACHE_FILES_AFTER={cache_after}\\n"
-                f"RONIN_STAGE0_BOOTSTRAP_SHA256={digest}\\n",
+                f"RONIN_ANTT_CACHE_POLICY={policy}\n"
+                f"RONIN_ANTT_CACHE_FILES_BEFORE={cache_before}\n"
+                f"RONIN_ANTT_CACHE_FILES_AFTER={cache_after}\n"
+                f"RONIN_STAGE0_BOOTSTRAP_SHA256={digest}\n",
                 encoding="utf-8",
             )
             samples.append({
