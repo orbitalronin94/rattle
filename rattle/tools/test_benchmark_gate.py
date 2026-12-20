@@ -18,9 +18,11 @@ def sample_report(wins=10, ties=0, losses=0, valid=10):
         candidate_time = 10.0
         samples.extend([
             {"pair_index": index, "sample_index": 1, "label": "upstream",
+             "benchmark_variant": "upstream", "environment_overrides": {},
              "git_commit": "a" * 40, "exit_code": 0, "timed_out": False,
              "wall_seconds": baseline_time, "peak_sampled_rss_bytes": 1050},
             {"pair_index": index, "sample_index": 2, "label": "ronin",
+             "benchmark_variant": "ronin", "environment_overrides": {"RATTLE_PERSIST_ANTT_CACHE": "1"},
              "git_commit": "b" * 40, "exit_code": 0, "timed_out": False,
              "wall_seconds": candidate_time, "peak_sampled_rss_bytes": 1000},
         ])
@@ -36,7 +38,11 @@ def sample_report(wins=10, ties=0, losses=0, valid=10):
     return {
         "schema": "rattle-ronin-paired-benchmark-v1",
         "runner": {"label": "ubuntu-latest"},
-        "cache_state_label": "cold",
+        "cache_state_label": "warm",
+        "variant_environment_overrides": {
+            "upstream": {},
+            "ronin": {"RATTLE_PERSIST_ANTT_CACHE": "1"},
+        },
         "worktrees_clean_at_start": True,
         "worktrees_clean_after": True,
         "baseline": {"label": "upstream", "git_commit": "a" * 40,
@@ -104,6 +110,13 @@ class BenchmarkGateTests(unittest.TestCase):
         passed, errors, _ = MODULE.evaluate(report, require_memory_nonregression=True)
         self.assertFalse(passed)
         self.assertTrue(any("memory must not regress" in item for item in errors))
+
+    def test_variant_environment_mismatch_blocks_gate(self):
+        report = sample_report()
+        report["samples"][1]["environment_overrides"] = {}
+        passed, errors, _ = MODULE.evaluate(report)
+        self.assertFalse(passed)
+        self.assertTrue(any("environment overrides differ" in item for item in errors))
 
     def test_failed_raw_sample_blocks_gate(self):
         report = sample_report()
