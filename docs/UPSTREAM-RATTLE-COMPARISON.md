@@ -126,6 +126,75 @@ The initial runner is implemented in `rattle/tools/benchmark_pair.py`. It execut
 
 ## 6. Estado / Status
 
-**Estado:** protocolo y runner pareado implementados; CI estática y tests unitarios ejecutados en GitHub Actions. Sigue pendiente una ronda real de bootstrap A/B en worktrees fijados; no hay todavía una cifra válida de ventaja del fork frente a upstream.
+**Estado:** runner pareado y gate estricto implementados; el runner ya admite variables de entorno distintas por variante y valida su registro. El primer torneo stage 0 tiene workflow manual, scripts de preparación y verificación byte a byte, pero aún no se ha ejecutado. No existe todavía una cifra válida de ventaja frente a upstream.
 
-**Status:** protocol and paired runner implemented; static CI and unit tests have run in GitHub Actions. A real paired bootstrap round in pinned worktrees is still pending; there is no valid measured claim yet that the fork outperforms upstream.
+**Status:** paired runner and strict gate implemented; the runner now supports variant-specific environment variables and validates their recorded values. The first stage-0 tournament has a manual workflow, preparation scripts, and byte-identity validation, but has not run yet. There is still no valid measured claim of an upstream win.
+
+
+## 7. Auditoría del bootstrap y primer torneo de caché / Bootstrap audit and first cache tournament
+
+### Hallazgos confirmados / Confirmed findings
+
+Comparing the fork's `main` against upstream commit `3237c1496bb7566637d2bacf51c67d8c984d4e56` shows 24 fork commits and 84 changed files. Most of that work is the Linux distribution, RONIN Core, tests and documentation. Inside the upstream compiler/toolchain tree, the only behavioral source change so far is `rattle/bootstrap.sh`; the Rattle compiler sources, AnTT sources and x86 model have not yet been optimized by this fork.
+
+La comparación de `main` del fork con el commit upstream `3237c1496bb7566637d2bacf51c67d8c984d4e56` muestra 24 commits propios y 84 archivos cambiados. La mayor parte corresponde a la distribución Linux, RONIN Core, tests y documentación. Dentro del árbol upstream del compilador/toolchain, el único cambio de comportamiento hasta ahora está en `rattle/bootstrap.sh`; este fork aún no ha optimizado el código fuente del compilador Rattle, AnTT ni el modelo x86.
+
+That bootstrap change is opt-in: `RATTLE_PERSIST_ANTT_CACHE=1` moves `ANTT_CACHE_DIR` from `build/stage1/antt-cache` to `build/antt-cache`, outside the stage directories deleted at the beginning of each bootstrap. The default remains upstream-compatible. This is a cache-lifetime experiment, not yet a demonstrated compiler speedup.
+
+Ese cambio de bootstrap es opcional: `RATTLE_PERSIST_ANTT_CACHE=1` mueve `ANTT_CACHE_DIR` de `build/stage1/antt-cache` a `build/antt-cache`, fuera de los directorios de etapa que se borran al iniciar cada bootstrap. El comportamiento predeterminado sigue siendo compatible con upstream. Es un experimento sobre la vida útil de la caché, no una mejora de velocidad del compilador demostrada.
+
+Other important observations from source / Otras observaciones importantes del código:
+
+- `rattle/bootstrap.sh` deletes `build/stage1` through `build/stage5`, but does not delete `build/cargo`; Cargo target artifacts can therefore survive a repeated bootstrap.
+- `rattle/bootstrap/steps.sh:build_antt` builds AnTT from its pinned Cargo lock and checks that the generated lock does not introduce crates outside the approved AnTT lock.
+- `compile_with_antt` estimates parallel jobs from `MemAvailable` at roughly 4.3 GB per job, capped by `nproc`. This is a useful memory guardrail, but it reads host `/proc/meminfo`; cgroup limits should be recorded and checked separately.
+- `optimize` caps concurrent crate jobs by `nproc`, without the same explicit per-job memory estimate. This is a candidate for a memory-budget-aware scheduler, not proof that the current scheduler is wrong.
+- `compile` walks crates in dependency order, overlapping an object compile with interface/codegen-interface work for that crate, then waits before moving to the next crate. A dependency-DAG scheduler may expose more parallelism, but must preserve interface ordering.
+- `generate_sources` and `hash_logic` regenerate derived source and call-table material. `bootstrap/mounts/generate.sh` already compares generated directories before replacing them; any cache must preserve that hash-based correctness and not simply skip generation.
+- AnTT release builds use fat LTO and one codegen unit. The trusted existing-compiler path already asks Cargo for LTO off and 16 codegen units when rebuilding AnTT; these modes must be reported separately and never compared as if they offered identical guarantees.
+
+- `rattle/bootstrap.sh` borra `build/stage1` a `build/stage5`, pero no borra `build/cargo`; por tanto, los artefactos de Cargo pueden sobrevivir entre bootstraps.
+- `rattle/bootstrap/steps.sh:build_antt` construye AnTT con su Cargo.lock fijado y comprueba que el lock generado no introduzca crates fuera de la lista aprobada.
+- `compile_with_antt` estima los jobs a partir de `MemAvailable`, aproximadamente 4,3 GB por job, con límite en `nproc`. Es una salvaguarda útil, pero lee `/proc/meminfo` del host; hay que registrar y comprobar por separado los límites cgroup.
+- `optimize` limita los jobs simultáneos por `nproc`, sin la misma estimación explícita de memoria por job. Es una hipótesis para un scheduler consciente del presupuesto de memoria, no una prueba de que el actual sea incorrecto.
+- `compile` recorre los crates en orden de dependencias, solapando la compilación del objeto con el trabajo de interfaz/codegen-interface del crate actual y esperando antes de avanzar. Un scheduler del DAG podría exponer más paralelismo, pero debe preservar el orden de interfaces.
+- `generate_sources` y `hash_logic` regeneran fuentes derivadas y material de la call table. `bootstrap/mounts/generate.sh` ya compara directorios generados antes de reemplazarlos; cualquier caché debe preservar esa corrección basada en hashes y no limitarse a saltarse la generación.
+- Los builds release de AnTT usan fat LTO y una unidad de codegen. La ruta de bootstrap con compilador existente ya pide a Cargo LTO desactivado y 16 unidades de codegen al reconstruir AnTT; estos modos deben informarse por separado y nunca compararse como si ofrecieran las mismas garantías.
+
+### H1 — caché persistente de AnTT en stage 0 / persistent AnTT cache in stage 0
+
+The first isolated tournament compares the AnTT-driven stage-0 compiler build. Upstream uses a per-stage cache that is removed before every measured invocation; the candidate uses a persistent cache that is warmed once before measurement. Both use the same pinned source, host, dependencies, and `JOBS=2`. This is intentionally a **variant-specific cache-policy comparison**, recorded per sample by the paired runner.
+
+El primer torneo aislado compara la construcción del compilador stage 0 dirigida por AnTT. Upstream usa una caché por etapa que se borra antes de cada ejecución medida; el candidato usa una caché persistente, calentada una vez antes de medir. Ambos usan el mismo código fijado, host, dependencias y `JOBS=2`. Es deliberadamente una **comparación con política de caché específica por variante**, registrada por muestra en el runner pareado.
+
+Acceptance / Aceptación:
+
+1. At least 10 valid A/B pairs; strict candidate wall-time win in every pair; zero ties/losses.
+2. Sampled RSS must not regress in any pair.
+3. Every baseline/candidate stage-0 compiler output must have the same SHA-256 within its pair.
+4. Worktrees remain clean, all samples exit successfully, and raw JSON/logs are retained.
+5. The AnTT incremental oracle and full proof/correctness gates remain mandatory before enabling persistent cache by default. The experiment must never share trusted cache contents with untrusted or concurrent builds.
+
+1. Al menos 10 parejas A/B válidas; victoria estricta del candidato en cada pareja; cero empates/derrotas.
+2. El RSS muestreado no debe empeorar en ninguna pareja.
+3. Cada salida del compilador stage 0 de baseline/candidato debe tener el mismo SHA-256 dentro de su pareja.
+4. Worktrees limpios, todas las muestras terminan correctamente y se conservan JSON/logs originales.
+5. El oracle incremental de AnTT y las puertas completas de pruebas/corrección siguen siendo obligatorios antes de activar la caché persistente por defecto. Nunca se compartirán contenidos de caché confiables con builds no confiables o concurrentes.
+
+The manual workflow is `.github/workflows/ronin-upstream-rattle-cache-tournament.yml`. It prepares both worktrees, warms only the candidate cache, runs the ten-pair stage-0 tournament, verifies byte identity, applies the strict paired gate, and uploads raw evidence. It has not been run yet; there is no upstream performance win to claim.
+
+El workflow manual es `.github/workflows/ronin-upstream-rattle-cache-tournament.yml`. Prepara ambos worktrees, calienta solo la caché candidata, ejecuta el torneo stage 0 de diez parejas, verifica identidad byte a byte, aplica el gate pareado estricto y sube la evidencia original. Todavía no se ha ejecutado; no hay ninguna victoria de rendimiento frente a upstream que podamos afirmar.
+
+### Próximas hipótesis, no asumidas / Next hypotheses, not assumed
+
+| ID | Hypothesis / Hipótesis | Main risk / Riesgo principal |
+|---|---|---|
+| H2 | Content-addressed reuse of generated source tables from complete source/model hashes. / Reutilizar tablas generadas con hashes completos de fuentes/modelo. | Stale generated source or proof input. / Fuente o entrada de prueba obsoleta. |
+| H3 | Reuse stage-1 compiler artifacts only when every source, toolchain, flag and proof fingerprint matches. / Reutilizar stage 1 solo si coinciden todas las huellas de fuentes, toolchain, flags y pruebas. | Stale compiler or trusted artifact. / Compilador o artefacto confiable obsoleto. |
+| H4 | Schedule independent crate work from the dependency DAG while preserving interface order. / Planificar crates independientes según el DAG preservando el orden de interfaces. | Incorrect dependency ordering. / Orden de dependencias incorrecto. |
+| H5 | Bound optimize-stage parallelism by measured per-job memory, not only CPU count. / Limitar el paralelismo de optimize por memoria medida, no solo CPU. | Longer wall time if budget is too conservative. / Más tiempo si el presupuesto es demasiado conservador. |
+| H6 | Tournament LTO/codegen-unit profiles for the trusted bootstrap path only. / Torneo de perfiles LTO/codegen-units solo para bootstrap confiable. | Comparing different trust/proof modes. / Comparar modos de confianza/pruebas distintos. |
+| H7 | Cache call-table and x86-model generation with full lock/source hashes. / Cachear call table y modelo x86 con hashes completos de lock/fuentes. | Stale model or call table. / Modelo o call table obsoletos. |
+| H8 | Replace unconditional stage-directory deletion with content-addressed stage generations. / Sustituir el borrado incondicional de etapas por generaciones con contenido direccionado. | High invalidation and trust complexity. / Alta complejidad de invalidación y confianza. |
+| H9 | Measure Cargo target reuse separately from AnTT proof-cache reuse. / Medir por separado la reutilización de Cargo target y la caché de pruebas AnTT. | Confounding two different caches. / Confundir dos cachés diferentes. |
+| H10 | Reduce repeated hashing and generated-source work only after profiling identifies material cost. / Reducir hashing y generación repetida solo si el perfilado demuestra un coste relevante. | Optimizing work that is not on the critical path. / Optimizar trabajo que no está en la ruta crítica. |
