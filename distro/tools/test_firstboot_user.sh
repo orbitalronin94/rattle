@@ -6,8 +6,6 @@ SCRIPT="${SCRIPT:-distro/tools/rattle-firstboot-console.sh}"
 SCRIPT="$(CDPATH= cd -- "$(dirname -- "$SCRIPT")" && pwd)/$(basename -- "$SCRIPT")"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
-sh -n "$SCRIPT"
-
 MOCK="$TMP/mock-bin"
 mkdir -p "$MOCK"
 
@@ -65,7 +63,8 @@ cat > "$MOCK/doas" <<'MOCK'
 #!/bin/sh
 set -eu
 [ "$1" = "-C" ]
-grep -qx 'permit :wheel as root' "$2"
+awk 'NR == 1 && $0 == "permit :wheel as root" { ok=1 }
+     END { exit !(NR == 1 && ok) }' "$2"
 MOCK
 cat > "$MOCK/getty" <<'MOCK'
 #!/bin/sh
@@ -140,5 +139,108 @@ fi
 grep -q 'RATTLE_FIRSTBOOT_MARKER_INVALID' "$TMP/tamper.log"
 ! grep -q 'RONIN_GETTY_EXECUTED' "$TMP/tamper.log"
 grep -q '^root:!:' "$ROOT1/etc/shadow"
+
+# An unlocked root hash must fail closed before any user prompt.
+ROOT6="$TMP/unlocked-root"
+new_root "$ROOT6"
+sed 's/^root:!:/root:$6$not-locked:/' "$ROOT6/etc/shadow" > "$TMP/unlocked.shadow"
+mv "$TMP/unlocked.shadow" "$ROOT6/etc/shadow"
+if run_firstboot "$ROOT6" '' "$TMP/unlocked-root.log"; then
+  echo "expected an unlocked root account to be rejected" >&2
+  exit 1
+fi
+grep -q 'root account is ambiguous or not locked' "$TMP/unlocked-root.log"
+[ ! -e "$ROOT6/var/lib/rattle-ronin/firstboot-v1" ]
+
+# Duplicate root shadow entries must fail closed even when the first is locked.
+ROOT4="$TMP/duplicate-root-shadow"
+new_root "$ROOT4"
+printf '%s\n' 'root:!:20600:0:99999:7:::' >> "$ROOT4/etc/shadow"
+if run_firstboot "$ROOT4" '' "$TMP/duplicate-root.log"; then
+  echo "expected duplicate root shadow entries to be rejected" >&2
+  exit 1
+fi
+grep -q 'root account is ambiguous or not locked' "$TMP/duplicate-root.log"
+[ ! -e "$ROOT4/var/lib/rattle-ronin/firstboot-v1" ]
+
+# Duplicate local account records must not be reused or validated as unique.
+ROOT5="$TMP/duplicate-user-records"
+new_root "$ROOT5"
+printf '%s\n' 'dupeuser:x:1000:1000::/home/dupeuser:/bin/ash' 'dupeuser:x:1001:1001::/home/dupeuser:/bin/ash' >> "$ROOT5/etc/passwd"
+printf '%s\n' 'dupeuser:$6$existing:20600:0:99999:7:::' >> "$ROOT5/etc/shadow"
+if run_firstboot "$ROOT5" 'dupeuser\ndupeuser\ndupeuser\n' "$TMP/duplicate-user.log"; then
+  echo "expected duplicate passwd records to be rejected" >&2
+  exit 1
+fi
+grep -q 'ambiguous passwd/shadow records' "$TMP/duplicate-user.log"
+[ ! -e "$ROOT5/var/lib/rattle-ronin/firstboot-v1" ]
+
+# Duplicate root passwd records must fail closed even with UID 0.
+ROOT7="$TMP/duplicate-root-passwd"
+new_root "$ROOT7"
+printf '%s\n' 'root:x:0:0:root:/root:/bin/ash' >> "$ROOT7/etc/passwd"
+if run_firstboot "$ROOT7" '' "$TMP/duplicate-root-passwd.log"; then
+  echo "expected duplicate root passwd records to be rejected" >&2
+  exit 1
+fi
+grep -q 'root account is ambiguous or not locked' "$TMP/duplicate-root-passwd.log"
+[ ! -e "$ROOT7/var/lib/rattle-ronin/firstboot-v1" ]
+
+# A second UID-0 account is a root-equivalent login even if root itself is locked.
+ROOT9="$TMP/duplicate-uid-zero"
+new_root "$ROOT9"
+printf '%s\n' 'toor:x:0:0:root:/root:/bin/ash' >> "$ROOT9/etc/passwd"
+if run_firstboot "$ROOT9" '' "$TMP/duplicate-uid-zero.log"; then
+  echo "expected a second UID-0 account to be rejected" >&2
+  exit 1
+fi
+grep -q 'root account is ambiguous or not locked' "$TMP/duplicate-uid-zero.log"
+[ ! -e "$ROOT9/var/lib/rattle-ronin/firstboot-v1" ]
+
+# Duplicate wheel groups make doas group authorization ambiguous.
+ROOT8="$TMP/duplicate-wheel-group"
+new_root "$ROOT8"
+printf '%s\n' 'wheel:x:11:other' >> "$ROOT8/etc/group"
+if run_firstboot "$ROOT8" '' "$TMP/duplicate-wheel.log"; then
+  echo "expected duplicate wheel group records to be rejected" >&2
+  exit 1
+fi
+grep -q 'wheel group records are ambiguous' "$TMP/duplicate-wheel.log"
+[ ! -e "$ROOT8/var/lib/rattle-ronin/firstboot-v1" ]
+
+# A pre-existing policy must be exactly the single intended rule.
+# An extra directive must stop setup before the completion marker is written.
+ROOT3="$TMP/extra-doas-policy"
+new_root "$ROOT3"
+printf '%s\n' 'permit :wheel as root' 'permit root as root' > "$ROOT3/etc/doas.conf"
+chmod 0400 "$ROOT3/etc/doas.conf"
+if run_firstboot "$ROOT3" 'policyuser\npolicy-pass\npolicy-pass\n' "$TMP/extra-policy.log"; then
+  echo "expected an extra doas directive to be rejected" >&2
+  exit 1
+fi
+grep -q 'unexpected doas policy' "$TMP/extra-policy.log"
+[ ! -e "$ROOT3/var/lib/rattle-ronin/firstboot-v1" ]
+
+# Wheel must not alias GID 0 or another group name's GID.
+ROOT10="$TMP/wheel-gid-zero"
+new_root "$ROOT10"
+sed 's/^wheel:x:10:/wheel:x:0:/' "$ROOT10/etc/group" > "$TMP/wheel-zero.group"
+mv "$TMP/wheel-zero.group" "$ROOT10/etc/group"
+if run_firstboot "$ROOT10" '' "$TMP/wheel-zero.log"; then
+  echo "expected wheel GID 0 to be rejected" >&2
+  exit 1
+fi
+grep -q 'wheel group records are ambiguous' "$TMP/wheel-zero.log"
+[ ! -e "$ROOT10/var/lib/rattle-ronin/firstboot-v1" ]
+
+ROOT11="$TMP/wheel-gid-alias"
+new_root "$ROOT11"
+printf '%s\n' 'staff:x:010:other' >> "$ROOT11/etc/group"
+if run_firstboot "$ROOT11" '' "$TMP/wheel-alias.log"; then
+  echo "expected a duplicate wheel GID to be rejected" >&2
+  exit 1
+fi
+grep -q 'wheel group records are ambiguous' "$TMP/wheel-alias.log"
+[ ! -e "$ROOT11/var/lib/rattle-ronin/firstboot-v1" ]
 
 echo "RATTLE_C2_FIRSTBOOT_TESTS_OK"
