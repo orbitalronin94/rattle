@@ -49,7 +49,7 @@ root_is_locked() {
 
 wheel_group_is_unique_or_absent() {
   wheel_gid="$(awk -F: '$1 == "wheel" { count++; gid=$3 }
-    END { if (count == 0) exit 0; if (count != 1 || gid !~ /^[1-9][0-9]*$/) exit 1; print gid }' "$GROUP_FILE")" || return 1
+    END { if (count == 0) exit 0; if (count != 1 || gid !~ /^[1-9][0-9]*$/ || length(gid) > 10 || gid + 0 > 4294967295) exit 1; print gid }' "$GROUP_FILE")" || return 1
   [ -z "$wheel_gid" ] && return 0
   gid_count="$(awk -F: -v gid="$wheel_gid" '$3 ~ /^[0-9]+$/ && ($3 + 0) == (gid + 0) { count++ } END { print count+0 }' "$GROUP_FILE")"
   [ "$gid_count" = "1" ]
