@@ -175,6 +175,28 @@ fi
 grep -q 'ambiguous passwd/shadow records' "$TMP/duplicate-user.log"
 [ ! -e "$ROOT5/var/lib/rattle-ronin/firstboot-v1" ]
 
+# Duplicate root passwd records must fail closed even with UID 0.
+ROOT7="$TMP/duplicate-root-passwd"
+new_root "$ROOT7"
+printf '%s\n' 'root:x:0:0:root:/root:/bin/ash' >> "$ROOT7/etc/passwd"
+if run_firstboot "$ROOT7" '' "$TMP/duplicate-root-passwd.log"; then
+  echo "expected duplicate root passwd records to be rejected" >&2
+  exit 1
+fi
+grep -q 'root account is ambiguous or not locked' "$TMP/duplicate-root-passwd.log"
+[ ! -e "$ROOT7/var/lib/rattle-ronin/firstboot-v1" ]
+
+# Duplicate wheel groups make doas group authorization ambiguous.
+ROOT8="$TMP/duplicate-wheel-group"
+new_root "$ROOT8"
+printf '%s\n' 'wheel:x:11:other' >> "$ROOT8/etc/group"
+if run_firstboot "$ROOT8" '' "$TMP/duplicate-wheel.log"; then
+  echo "expected duplicate wheel group records to be rejected" >&2
+  exit 1
+fi
+grep -q 'wheel group records are ambiguous' "$TMP/duplicate-wheel.log"
+[ ! -e "$ROOT8/var/lib/rattle-ronin/firstboot-v1" ]
+
 # A pre-existing policy must be exactly the single intended rule.
 # An extra directive must stop setup before the completion marker is written.
 ROOT3="$TMP/extra-doas-policy"
