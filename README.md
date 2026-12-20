@@ -129,6 +129,12 @@ El benchmark más reciente es el run [50483272269](https://github.com/orbitalron
 
 Las dos vistas de la misma muestra no dan una señal concluyente: la mediana no pareada favorece levemente a Rattle, mientras que la mediana pareada y el recuento de victorias favorecen a Alpine. Debe tratarse como resultado mixto, no como victoria de ninguno. Este test solo mide el ciclo de vida de un contenedor Docker. No mide boot UEFI, tiempo de arranque del kernel, memoria pico, throughput, seguridad ni rendimiento global.
 
+### Auditoría posterior / Subsequent audit
+
+La campaña UEFI pareada de la PR #46 (run [50538181173](https://github.com/orbitalronin94/rattle/actions/runs/50538181173)) no produjo mediciones: falló una prueba estática por un fixture incompleto. El fixture se corrigió en `7a47e78` y la comparación se endureció después para exigir huellas C2, red y ACPI completas (`cc5b730`, `c14fb5d`). Aún falta una ejecución CI posterior que valide esos cambios. Además, la PR #46 corrige servicios OpenRC de apagado omitidos en las campañas anteriores; los resultados afectados no cuentan como victorias equivalentes.
+
+The paired UEFI campaign in PR #46 (run [50538181173](https://github.com/orbitalronin94/rattle/actions/runs/50538181173)) produced no measurements: a static test failed because a fixture was incomplete. The fixture was corrected in `7a47e78`, and the comparison was subsequently hardened to require complete C2, network, and ACPI fingerprints (`cc5b730`, `c14fb5d`). A later CI run is still required to validate these changes. PR #46 also corrects omitted OpenRC shutdown services in earlier campaigns; affected results do not count as equivalent wins.
+
 ## 6. Android como objetivo de despliegue v1
 
 La idea para v1 es ofrecer, si las pruebas lo permiten, un **entorno Linux de usuario ARM64 utilizable desde Android**. No se pretende sustituir Android, instalar una ROM ni arrancar directamente en el teléfono la imagen x86-64/UEFI de escritorio.
