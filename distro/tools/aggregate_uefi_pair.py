@@ -71,6 +71,35 @@ def summarize(group_reports: list[dict]) -> dict:
                 raise ValueError(f"pair {pair_id} {side} cycle timing does not equal boot + shutdown")
             side_timings[side] = values
 
+            # The report duplicates raw timings at the pair level for summaries.
+            # Cross-check those copies against the nested per-side evidence so a
+            # modified summary field cannot silently alter published medians.
+            prefix = "alpine" if side == "alpine" else "rattle"
+            for metric in ("boot", "shutdown", "cycle"):
+                field = f"{prefix}_{metric}_seconds"
+                try:
+                    reported_value = float(sample.get(field))
+                except (TypeError, ValueError):
+                    raise ValueError(f"pair {pair_id} has missing/invalid {field}")
+                if (not math.isfinite(reported_value) or reported_value <= 0
+                        or not math.isclose(reported_value, values[metric], rel_tol=1e-6, abs_tol=1e-6)):
+                    raise ValueError(f"pair {pair_id} {field} does not match nested raw timing")
+
+            nested_phases = detail.get("phase_timings") or {}
+            reported_phases = sample.get(f"{prefix}_phase_timings") or {}
+            if set(nested_phases) != set(reported_phases):
+                raise ValueError(f"pair {pair_id} {side} phase timings do not match nested raw evidence")
+            for phase_name, raw_phase in nested_phases.items():
+                try:
+                    nested_value = float(raw_phase)
+                    reported_value = float(reported_phases[phase_name])
+                except (TypeError, ValueError):
+                    raise ValueError(f"pair {pair_id} {side} has invalid duplicated phase timing for {phase_name}")
+                if (not math.isfinite(nested_value) or nested_value <= 0
+                        or not math.isfinite(reported_value)
+                        or not math.isclose(reported_value, nested_value, rel_tol=1e-6, abs_tol=1e-6)):
+                    raise ValueError(f"pair {pair_id} {side} phase timing {phase_name} does not match nested raw evidence")
+
         for metric in ("boot", "shutdown", "cycle"):
             key = f"{metric}_speedup"
             try:
