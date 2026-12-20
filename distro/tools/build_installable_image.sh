@@ -157,16 +157,22 @@ dd if="$ESP_IMG" of="$DISK_BUILD_IMG" bs=512 seek="$ESP_START_SECTORS" conv=notr
 dd if="$ROOT_IMG" of="$DISK_BUILD_IMG" bs=512 seek="$ROOT_START_SECTORS" conv=notrunc,sparse status=none
 sfdisk --verify "$DISK_BUILD_IMG"
 sfdisk --dump "$DISK_BUILD_IMG" > "$OUT_DIR/install-partition-table.txt"
-mv -n "$DISK_BUILD_IMG" "$DISK_IMG"
-[ ! -e "$DISK_BUILD_IMG" ] && [ ! -L "$DISK_BUILD_IMG" ] || {
+# ln -T is atomic and refuses every existing destination type (including
+# directories, FIFOs, devices and symlinks); both paths are on OUT_DIR.
+ln -T "$DISK_BUILD_IMG" "$DISK_IMG" || {
   echo "Output path appeared during build; refusing to overwrite it" >&2
+  exit 2
+}
+OUTPUT_PUBLISHED=1
+rm -f "$DISK_BUILD_IMG"
+[ ! -e "$DISK_BUILD_IMG" ] && [ ! -L "$DISK_BUILD_IMG" ] || {
+  echo "Could not remove temporary image link" >&2
   exit 2
 }
 [ -f "$DISK_IMG" ] && [ ! -L "$DISK_IMG" ] || {
   echo "Published image is not a regular file" >&2
   exit 2
 }
-OUTPUT_PUBLISHED=1
 
 ROOTFS_SHA256="$(sha256sum "$ROOTFS_DIR/rattle-ronin-rootfs.tar.gz" | awk '{print $1}')"
 printf '%s\n' \
