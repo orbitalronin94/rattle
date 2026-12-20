@@ -92,6 +92,44 @@ R:bin/sample
                 archive.addfile(info, io.BytesIO(payload))
             self.assertEqual(read_installed_database(archive_path), APK_DB)
 
+    def test_absolute_installed_database_path_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            archive_path = Path(temp) / "absolute.tar.gz"
+            with tarfile.open(archive_path, "w:gz") as archive:
+                payload = APK_DB.encode("utf-8")
+                info = tarfile.TarInfo("/lib/apk/db/installed")
+                info.size = len(payload)
+                archive.addfile(info, io.BytesIO(payload))
+            with self.assertRaisesRegex(SbomError, "Absolute path"):
+                read_installed_database(archive_path)
+
+    def test_traversal_member_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            archive_path = Path(temp) / "traversal.tar.gz"
+            with tarfile.open(archive_path, "w:gz") as archive:
+                payload = APK_DB.encode("utf-8")
+                info = tarfile.TarInfo("./lib/apk/db/installed")
+                info.size = len(payload)
+                archive.addfile(info, io.BytesIO(payload))
+                unsafe = b"unexpected"
+                info = tarfile.TarInfo("./../../outside")
+                info.size = len(unsafe)
+                archive.addfile(info, io.BytesIO(unsafe))
+            with self.assertRaisesRegex(SbomError, "Path traversal"):
+                read_installed_database(archive_path)
+
+    def test_duplicate_normalized_installed_database_alias_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            archive_path = Path(temp) / "duplicate.tar.gz"
+            with tarfile.open(archive_path, "w:gz") as archive:
+                for name in ("./lib/apk/db/installed", "././lib/apk/db/installed"):
+                    payload = APK_DB.encode("utf-8")
+                    info = tarfile.TarInfo(name)
+                    info.size = len(payload)
+                    archive.addfile(info, io.BytesIO(payload))
+            with self.assertRaisesRegex(SbomError, "exactly one regular"):
+                read_installed_database(archive_path)
+
     def test_missing_or_ambiguous_installed_database_is_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
             archive_path = Path(temp) / "empty.tar.gz"
