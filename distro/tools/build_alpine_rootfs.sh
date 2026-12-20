@@ -35,10 +35,36 @@ done
 [ -f "$REPO_ROOT/ronin-core/rust/Cargo.toml" ] || { echo "Missing in-tree RONIN Core Rust crate" >&2; exit 2; }
 [ -f "$REPO_ROOT/distro/packages/ronin-core/APKBUILD" ] || { echo "Missing RONIN Core APKBUILD" >&2; exit 2; }
 
+# Canonicalize output paths before any recursive deletion. ROOTFS_DIR must
+# be a child of OUT_DIR; reject dot components, symlink targets and paths
+# that escape the artifact directory.
+mkdir -p "$OUT_DIR"
+OUT_DIR="$(cd "$OUT_DIR" && pwd -P)"
+[ "$OUT_DIR" != "/" ] || { echo "Refusing filesystem root as OUT_DIR" >&2; exit 2; }
+case "$ROOTFS_DIR" in
+  /*) ;;
+  *) ROOTFS_DIR="$PWD/$ROOTFS_DIR" ;;
+esac
+while [ "$ROOTFS_DIR" != "/" ] && [ "${ROOTFS_DIR%/}" != "$ROOTFS_DIR" ]; do
+  ROOTFS_DIR="${ROOTFS_DIR%/}"
+done
+ROOTFS_BASE="$(basename "$ROOTFS_DIR")"
+case "$ROOTFS_BASE" in
+  ""|"."|"..") echo "Refusing unsafe ROOTFS_DIR basename: $ROOTFS_BASE" >&2; exit 2 ;;
+esac
+ROOTFS_PARENT="$(dirname "$ROOTFS_DIR")"
+[ -d "$ROOTFS_PARENT" ] || { echo "ROOTFS_DIR parent must already exist: $ROOTFS_PARENT" >&2; exit 2; }
+ROOTFS_PARENT="$(cd "$ROOTFS_PARENT" && pwd -P)"
+ROOTFS_DIR="$ROOTFS_PARENT/$ROOTFS_BASE"
+case "$ROOTFS_DIR" in
+  "$OUT_DIR"/*) ;;
+  *) echo "Refusing ROOTFS_DIR outside OUT_DIR: $ROOTFS_DIR" >&2; exit 2 ;;
+esac
+[ "$ROOTFS_DIR" != "$OUT_DIR" ] || { echo "Refusing OUT_DIR as ROOTFS_DIR" >&2; exit 2; }
+[ ! -L "$ROOTFS_DIR" ] || { echo "Refusing symlink ROOTFS_DIR: $ROOTFS_DIR" >&2; exit 2; }
 rm -rf "$ROOTFS_DIR"
-mkdir -p "$ROOTFS_DIR" "$OUT_DIR"
-ROOTFS_DIR="$(cd "$ROOTFS_DIR" && pwd)"
-OUT_DIR="$(cd "$OUT_DIR" && pwd)"
+mkdir -p "$ROOTFS_DIR"
+ROOTFS_DIR="$(cd "$ROOTFS_DIR" && pwd -P)"
 
 # Pin the repository branch; package revisions are captured in the manifest.
 printf '%s\n' \
