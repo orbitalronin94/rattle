@@ -30,4 +30,37 @@ grep -q 'symlink ROOTFS_DIR' "$TMP/symlink.log"
 [ -L "$OUT/link" ]
 grep -qx 'keep-me' "$ESCAPE/sentinel"
 
+# The stock-Alpine reference builder must apply the same path boundary.
+REF_OUT="$TMP/reference-out"
+REF_ESCAPE="$TMP/reference-escape"
+mkdir -p "$REF_OUT" "$REF_ESCAPE"
+printf '%s\n' 'keep-reference' > "$REF_ESCAPE/sentinel"
+: > "$REF_OUT/repositories"
+: > "$REF_OUT/ronin-core.apk"
+: > "$REF_OUT/ronin-core.rsa.pub"
+: > "$REF_OUT/packages.txt"
+
+expect_reference_refused() {
+  name="$1"
+  target="$2"
+  log="$TMP/reference-$name.log"
+  if ROOTFS_DIR="$target" OUT_DIR="$REF_OUT" \
+      REPOSITORIES_FILE="$REF_OUT/repositories" \
+      RONIN_CORE_APK="$REF_OUT/ronin-core.apk" \
+      RONIN_CORE_PUBKEY="$REF_OUT/ronin-core.rsa.pub" \
+      EXPECTED_PACKAGES="$REF_OUT/packages.txt" \
+      sh "$REPO_ROOT/distro/tools/build_alpine_reference_rootfs.sh" >"$log" 2>&1; then
+    echo "expected reference rootfs path to be rejected: $name" >&2
+    exit 1
+  fi
+}
+
+expect_reference_refused outside "$REF_ESCAPE"
+grep -qx 'keep-reference' "$REF_ESCAPE/sentinel"
+expect_reference_refused dotdot "$REF_OUT/.."
+ln -s "$REF_ESCAPE" "$REF_OUT/link"
+expect_reference_refused symlink "$REF_OUT/link"
+[ -L "$REF_OUT/link" ]
+grep -qx 'keep-reference' "$REF_ESCAPE/sentinel"
+
 echo "RATTLE_ROOTFS_OUTPUT_PATH_TESTS_OK"
