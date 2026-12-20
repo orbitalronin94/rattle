@@ -8,7 +8,7 @@ import os
 import statistics
 from pathlib import Path
 
-from benchmark_uefi_pair import strict_boot_gate
+from benchmark_uefi_pair import REQUIRED_PHASE_KEYS, strict_boot_gate
 
 RESULTS_DIR = Path(os.environ.get("UEFI_RESULTS_DIR", "uefi-paired-results"))
 OUTPUT = Path(os.environ.get("UEFI_SUMMARY_OUT", "uefi-paired-benchmark-summary.json"))
@@ -124,8 +124,10 @@ def summarize(group_reports: list[dict]) -> dict:
 
     gate = strict_boot_gate(samples)
     phase_keys = set(samples[0].get("alpine_phase_timings") or {})
-    if not phase_keys:
-        raise ValueError("paired samples are missing phase timings")
+    if phase_keys != REQUIRED_PHASE_KEYS:
+        raise ValueError(
+            f"paired samples must contain the complete required phase timing set; got {sorted(phase_keys)}"
+        )
     for sample in samples:
         alpine_phases = sample.get("alpine_phase_timings") or {}
         rattle_phases = sample.get("rattle_phase_timings") or {}
