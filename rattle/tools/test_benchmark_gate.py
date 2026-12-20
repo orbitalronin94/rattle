@@ -33,6 +33,7 @@ def sample_report(wins=10, ties=0, losses=0, valid=10):
             "baseline_peak_sampled_rss_bytes": 1050,
             "candidate_peak_sampled_rss_bytes": 1000,
             "candidate_speedup": speedup,
+            "candidate_time_delta_seconds": candidate_time - baseline_time,
             "candidate_memory_ratio": 1.05,
         })
     return {
