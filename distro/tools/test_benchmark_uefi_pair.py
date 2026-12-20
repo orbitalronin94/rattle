@@ -87,6 +87,28 @@ class UefiPairGateTests(unittest.TestCase):
         self.assertFalse(result["phase_gates"]["prompt"]["passed"])
         self.assertEqual(result["phase_gates"]["prompt"]["ties"], 1)
 
+    def test_non_finite_total_ratio_fails_closed(self):
+        samples = [
+            {"boot_speedup": float("inf"), "shutdown_speedup": 1.1,
+             "cycle_speedup": 1.1, "phase_speedups": {"prompt": 1.1}},
+            {"boot_speedup": 1.1, "shutdown_speedup": 1.1,
+             "cycle_speedup": 1.1, "phase_speedups": {"prompt": 1.1}},
+        ]
+        result = MODULE.strict_boot_gate(samples)
+        self.assertFalse(result["passed"])
+        self.assertFalse(result["boot_passed"])
+
+    def test_non_finite_phase_ratio_fails_closed(self):
+        samples = [
+            {"boot_speedup": 1.1, "shutdown_speedup": 1.1,
+             "cycle_speedup": 1.1, "phase_speedups": {"prompt": float("inf")}},
+            {"boot_speedup": 1.1, "shutdown_speedup": 1.1,
+             "cycle_speedup": 1.1, "phase_speedups": {"prompt": 1.1}},
+        ]
+        result = MODULE.strict_boot_gate(samples)
+        self.assertFalse(result["passed"])
+        self.assertFalse(result["phase_passed"])
+
     def test_empty_sample_set_fails_closed(self):
         result = MODULE.strict_boot_gate([])
         self.assertFalse(result["passed"])
