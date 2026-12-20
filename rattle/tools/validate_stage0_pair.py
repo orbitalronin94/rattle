@@ -11,6 +11,8 @@ from typing import Any
 
 HASH_RE = re.compile(r"^RONIN_STAGE0_BOOTSTRAP_SHA256=([0-9a-f]{64})$", re.MULTILINE)
 CACHE_POLICY_RE = re.compile(r"^RONIN_ANTT_CACHE_POLICY=(per-stage-cold|persistent-warm)$", re.MULTILINE)
+CACHE_BEFORE_RE = re.compile(r"^RONIN_ANTT_CACHE_FILES_BEFORE=([0-9]+)$", re.MULTILINE)
+CACHE_AFTER_RE = re.compile(r"^RONIN_ANTT_CACHE_FILES_AFTER=([0-9]+)$", re.MULTILINE)
 
 
 def validate(report: dict[str, Any]) -> tuple[bool, dict[str, Any]]:
@@ -59,6 +61,21 @@ def validate(report: dict[str, Any]) -> tuple[bool, dict[str, Any]]:
             errors.append(
                 f"{label} pair {pair_index} must report cache policy {expected_policy!r}; got {policies!r}"
             )
+            continue
+        cache_before = CACHE_BEFORE_RE.findall(log)
+        cache_after = CACHE_AFTER_RE.findall(log)
+        if len(cache_before) != 1 or len(cache_after) != 1:
+            errors.append(f"{label} pair {pair_index} must report exactly one cache file count before and after")
+            continue
+        before_count, after_count = int(cache_before[0]), int(cache_after[0])
+        if label == baseline and before_count != 0:
+            errors.append(f"{label} pair {pair_index} must start with an empty per-sample cache")
+            continue
+        if label == candidate and before_count < 1:
+            errors.append(f"{label} pair {pair_index} did not start with a populated persistent cache")
+            continue
+        if label == candidate and after_count < 1:
+            errors.append(f"{label} pair {pair_index} lost its persistent cache during the sample")
             continue
         matches = HASH_RE.findall(log)
         if len(matches) != 1:
