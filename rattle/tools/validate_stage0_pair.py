@@ -117,7 +117,6 @@ def validate(report: dict[str, Any]) -> tuple[bool, dict[str, Any]]:
         "validated_pairs": len(comparisons),
         "byte_identical_pairs": sum(1 for item in comparisons if item["byte_identical"]),
         "cache_policy_verified": not any("cache" in item.lower() for item in errors),
-        "cache_policy_verified": not any("cache" in item.lower() for item in errors),
         "comparisons": comparisons,
         "errors": errors,
     }
