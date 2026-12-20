@@ -26,31 +26,49 @@ done
 
 mkdir -p "$OUT_DIR"
 OUT_DIR="$(cd "$OUT_DIR" && pwd -P)"
+[ "$OUT_DIR" != "/" ] || { echo "Refusing filesystem root as OUT_DIR" >&2; exit 2; }
 case "$DISK_IMG" in
   /*) ;;
   *) DISK_IMG="$OUT_DIR/$(basename "$DISK_IMG")" ;;
 esac
-mkdir -p "$(dirname "$DISK_IMG")"
-DISK_PARENT="$(cd "$(dirname "$DISK_IMG")" && pwd -P)"
+DISK_BASE="$(basename "$DISK_IMG")"
+case "$DISK_BASE" in
+  ""|"."|"..") echo "Refusing unsafe image basename: $DISK_BASE" >&2; exit 2 ;;
+esac
+DISK_PARENT_RAW="$(dirname "$DISK_IMG")"
+[ -d "$DISK_PARENT_RAW" ] || { echo "Image parent directory must already exist: $DISK_PARENT_RAW" >&2; exit 2; }
+DISK_PARENT="$(cd "$DISK_PARENT_RAW" && pwd -P)"
 [ "$DISK_PARENT" = "$OUT_DIR" ] || {
   echo "Output image must be created directly inside OUT_DIR" >&2
   exit 2
 }
-DISK_IMG="$OUT_DIR/$(basename "$DISK_IMG")"
+DISK_IMG="$OUT_DIR/$DISK_BASE"
 case "$DISK_IMG" in
   /dev/*) echo "Refusing block-device namespace; output must be a new regular image file" >&2; exit 2 ;;
 esac
-[ ! -b "$DISK_IMG" ] || { echo "Refusing block device: $DISK_IMG" >&2; exit 2; }
-[ ! -L "$DISK_IMG" ] || { echo "Refusing symlink output path: $DISK_IMG" >&2; exit 2; }
-# noclobber guarantees this command cannot truncate or replace an existing file.
-( set -C; : > "$DISK_IMG" ) 2>/dev/null || {
-  echo "Refusing to overwrite an existing output file: $DISK_IMG" >&2
+[ ! -e "$DISK_IMG" ] && [ ! -L "$DISK_IMG" ] || {
+  echo "Refusing to overwrite any existing output path: $DISK_IMG" >&2
   exit 2
 }
 
-WORK_DIR="$(mktemp -d)"
-cleanup() { rm -rf "$WORK_DIR"; }
+# Build into a fresh regular temporary file, then publish with no-clobber.
+DISK_BUILD_IMG="$(mktemp "$OUT_DIR/.rattle-installable-image.XXXXXX")"
+[ -f "$DISK_BUILD_IMG" ] && [ ! -L "$DISK_BUILD_IMG" ] || {
+  echo "Could not create a regular temporary image file" >&2
+  exit 2
+}
+WORK_DIR=""
+OUTPUT_PUBLISHED=0
+BUILD_SUCCESS=0
+cleanup() {
+  [ -z "$WORK_DIR" ] || [ ! -d "$WORK_DIR" ] || rm -rf "$WORK_DIR"
+  [ -z "$DISK_BUILD_IMG" ] || [ ! -e "$DISK_BUILD_IMG" ] || rm -f "$DISK_BUILD_IMG"
+  if [ "$OUTPUT_PUBLISHED" -eq 1 ] && [ "$BUILD_SUCCESS" -ne 1 ]; then
+    rm -f "$DISK_IMG"
+  fi
+}
 trap cleanup EXIT HUP INT TERM
+WORK_DIR="$(mktemp -d)"
 STAGE="$WORK_DIR/rootfs"
 ESP_IMG="$WORK_DIR/esp.img"
 ROOT_IMG="$WORK_DIR/root.ext4"
@@ -133,12 +151,22 @@ start=$ESP_START_SECTORS, size=$ESP_SIZE_SECTORS, type=C12A7328-F81F-11D2-BA4B-0
 start=$ROOT_START_SECTORS, size=$ROOT_SIZE_SECTORS, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name="RONIN_ROOT"
 EOF
 
-truncate -s "$DISK_SIZE_BYTES" "$DISK_IMG"
-sfdisk "$DISK_IMG" < "$PARTITION_TABLE"
-dd if="$ESP_IMG" of="$DISK_IMG" bs=512 seek="$ESP_START_SECTORS" conv=notrunc,sparse status=none
-dd if="$ROOT_IMG" of="$DISK_IMG" bs=512 seek="$ROOT_START_SECTORS" conv=notrunc,sparse status=none
-sfdisk --verify "$DISK_IMG"
-sfdisk --dump "$DISK_IMG" > "$OUT_DIR/install-partition-table.txt"
+truncate -s "$DISK_SIZE_BYTES" "$DISK_BUILD_IMG"
+sfdisk "$DISK_BUILD_IMG" < "$PARTITION_TABLE"
+dd if="$ESP_IMG" of="$DISK_BUILD_IMG" bs=512 seek="$ESP_START_SECTORS" conv=notrunc,sparse status=none
+dd if="$ROOT_IMG" of="$DISK_BUILD_IMG" bs=512 seek="$ROOT_START_SECTORS" conv=notrunc,sparse status=none
+sfdisk --verify "$DISK_BUILD_IMG"
+sfdisk --dump "$DISK_BUILD_IMG" > "$OUT_DIR/install-partition-table.txt"
+mv -n "$DISK_BUILD_IMG" "$DISK_IMG"
+[ ! -e "$DISK_BUILD_IMG" ] && [ ! -L "$DISK_BUILD_IMG" ] || {
+  echo "Output path appeared during build; refusing to overwrite it" >&2
+  exit 2
+}
+[ -f "$DISK_IMG" ] && [ ! -L "$DISK_IMG" ] || {
+  echo "Published image is not a regular file" >&2
+  exit 2
+}
+OUTPUT_PUBLISHED=1
 
 ROOTFS_SHA256="$(sha256sum "$ROOTFS_DIR/rattle-ronin-rootfs.tar.gz" | awk '{print $1}')"
 printf '%s\n' \
@@ -160,6 +188,7 @@ printf '%s\n' \
   sha256sum "$(basename "$DISK_IMG")" install-partition-table.txt install-image-manifest.txt > install-image-SHA256SUMS
   sha256sum -c install-image-SHA256SUMS
 )
+BUILD_SUCCESS=1
 
 echo "Installable UEFI image created: $DISK_IMG"
 cat "$OUT_DIR/install-image-manifest.txt"
