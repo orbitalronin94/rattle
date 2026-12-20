@@ -243,4 +243,15 @@ fi
 grep -q 'wheel group records are ambiguous' "$TMP/wheel-alias.log"
 [ ! -e "$ROOT11/var/lib/rattle-ronin/firstboot-v1" ]
 
+ROOT12="$TMP/wheel-gid-overflow"
+new_root "$ROOT12"
+sed 's/^wheel:x:10:/wheel:x:4294967296:/' "$ROOT12/etc/group" > "$TMP/wheel-overflow.group"
+mv "$TMP/wheel-overflow.group" "$ROOT12/etc/group"
+if run_firstboot "$ROOT12" '' "$TMP/wheel-overflow.log"; then
+  echo "expected an out-of-range wheel GID to be rejected" >&2
+  exit 1
+fi
+grep -q 'wheel group records are ambiguous' "$TMP/wheel-overflow.log"
+[ ! -e "$ROOT12/var/lib/rattle-ronin/firstboot-v1" ]
+
 echo "RATTLE_C2_FIRSTBOOT_TESTS_OK"
