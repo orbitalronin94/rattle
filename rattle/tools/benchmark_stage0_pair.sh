@@ -25,14 +25,19 @@ case "$RATTLE_PERSIST_ANTT_CACHE" in
     ;;
 esac
 
-rm -rf build/stage1
+output="build/stage1/bootstrap"
+# stage0.sh resumes from OUTPUT.work unless that directory is removed. Clear
+# it for every sample so timings measure a complete stage-0 build, not a
+# progressively warmed/resumed build. Keep only the explicitly selected
+# AnTT cache across candidate samples.
+work_dir="$PWD/$output.work"
+rm -rf build/stage1 "$work_dir"
 mkdir -p build/stage1 "$cache_dir"
 export ANTT_CACHE_DIR="$cache_dir"
 echo "RONIN_ANTT_CACHE_POLICY=$cache_policy"
 echo "RONIN_ANTT_CACHE_DIR=$ANTT_CACHE_DIR"
-compile_with_antt build/stage1/bootstrap
+compile_with_antt "$output"
 
-output="build/stage1/bootstrap"
 if [[ ! -f "$output" ]]; then
   echo "error: stage-0 compiler output is missing: $output" >&2
   exit 1
