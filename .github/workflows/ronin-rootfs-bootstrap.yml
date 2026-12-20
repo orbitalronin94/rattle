@@ -83,7 +83,7 @@ jobs:
           grep -qx './etc/runlevels/shutdown/killprocs' out/rootfs-files.txt
           grep -qx './etc/runlevels/shutdown/mount-ro' out/rootfs-files.txt
           grep -qx './etc/runlevels/shutdown/savecache' out/rootfs-files.txt
-          grep -q '^shutdown_services=killprocs,mount-ro,savecache
+          grep -qx 'shutdown_services=killprocs,mount-ro,savecache' out/rootfs-manifest.txt
           tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/acpi/PWRF/00000080 | grep 'RONIN_ACPI_POWER_EVENT' >/dev/null
           tar -xOf out/rattle-ronin-rootfs.tar.gz ./etc/acpi/PWRF/00000080 | grep 'exec /sbin/poweroff' >/dev/null
           ! grep -qx './etc/local.d/ronin-core-smoke.start' out/rootfs-files.txt
