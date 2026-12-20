@@ -81,6 +81,13 @@ class RootfsSecretScanTests(unittest.TestCase):
         with temp, self.assertRaisesRegex(SecretScanError, "Wheel group"):
             scan_rootfs(path)
 
+    def test_wheel_gid_overflow_is_rejected(self):
+        files = self.clean_files()
+        files["./etc/group"] = files["./etc/group"].replace("wheel:x:10:", "wheel:x:4294967296:")
+        temp, path = self.make_archive(files)
+        with temp, self.assertRaisesRegex(SecretScanError, "Wheel group"):
+            scan_rootfs(path)
+
     def test_wheel_gid_alias_is_rejected(self):
         files = self.clean_files()
         files["./etc/group"] += "staff:x:010:other\n"
