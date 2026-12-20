@@ -36,8 +36,12 @@ fi
 
 root_is_locked() {
   # Root identity must be unique in both account databases and UID 0.
-  awk -F: '$1 == "root" { count++; uid=$3 }
-    END { exit !(count == 1 && uid == "0") }' "$PASSWD_FILE" || return 1
+  awk -F: '$1 == "root" { root_count++; root_uid=$3 }
+    $3 == "0" { uid_zero_count++; uid_zero_name=$1 }
+    END {
+      exit !(root_count == 1 && root_uid == "0"
+             && uid_zero_count == 1 && uid_zero_name == "root")
+    }' "$PASSWD_FILE" || return 1
   # A duplicate root shadow entry is ambiguous even if the first hash is locked.
   awk -F: '$1 == "root" { count++; hash=$2 }
     END { exit !(count == 1 && hash ~ /^[!*]/) }' "$SHADOW_FILE"
