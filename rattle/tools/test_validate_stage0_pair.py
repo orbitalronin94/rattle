@@ -1,0 +1,63 @@
+import importlib.util
+from pathlib import Path
+import tempfile
+import unittest
+
+SCRIPT = Path(__file__).with_name("validate_stage0_pair.py")
+SPEC = importlib.util.spec_from_file_location("validate_stage0_pair", SCRIPT)
+MODULE = importlib.util.module_from_spec(SPEC)
+assert SPEC.loader is not None
+SPEC.loader.exec_module(MODULE)
+
+
+class Stage0PairValidationTests(unittest.TestCase):
+    def make_report(self, directory, baseline_hash="a" * 64, candidate_hash="a" * 64,
+                    baseline_policy="per-stage-cold", candidate_policy="persistent-warm"):
+        samples = []
+        for label, digest, policy in (
+            ("upstream", baseline_hash, baseline_policy),
+            ("ronin", candidate_hash, candidate_policy),
+        ):
+            log_path = directory / f"{label}.log"
+            log_path.write_text(
+                f"RONIN_ANTT_CACHE_POLICY={policy}\n"
+                f"RONIN_STAGE0_BOOTSTRAP_SHA256={digest}\n",
+                encoding="utf-8",
+            )
+            samples.append({
+                "label": label,
+                "pair_index": 1,
+                "exit_code": 0,
+                "timed_out": False,
+                "log_path": str(log_path),
+            })
+        return {
+            "baseline": {"label": "upstream"},
+            "candidate": {"label": "ronin"},
+            "samples": samples,
+            "paired_comparison": {"attempted_pairs": 1},
+        }
+
+    def test_identical_artifact_and_declared_cache_policies_pass(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            passed, summary = MODULE.validate(self.make_report(Path(temporary)))
+        self.assertTrue(passed, summary["errors"])
+        self.assertEqual(summary["byte_identical_pairs"], 1)
+
+    def test_different_stage0_artifact_fails(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            report = self.make_report(Path(temporary), candidate_hash="b" * 64)
+            passed, summary = MODULE.validate(report)
+        self.assertFalse(passed)
+        self.assertTrue(any("artifacts differ" in item for item in summary["errors"]))
+
+    def test_wrong_cache_policy_fails(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            report = self.make_report(Path(temporary), candidate_policy="per-stage-cold")
+            passed, summary = MODULE.validate(report)
+        self.assertFalse(passed)
+        self.assertTrue(any("cache policy" in item for item in summary["errors"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
