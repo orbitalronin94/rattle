@@ -5,14 +5,20 @@ SOURCE=$1
 OUTPUT=$2
 [ -f "$SOURCE" ] || { echo "missing source: $SOURCE" >&2; exit 2; }
 mkdir -p "$(dirname "$OUTPUT")"
-TMP="${OUTPUT}.tmp.$$"
+[ ! -L "$OUTPUT" ] || { echo "Refusing symlink output: $OUTPUT" >&2; exit 2; }
+[ ! -d "$OUTPUT" ] || { echo "Refusing directory output: $OUTPUT" >&2; exit 2; }
+umask 077
+TMP="$(mktemp "${OUTPUT}.tmp.XXXXXX")"
 trap 'rm -f "$TMP"' EXIT HUP INT TERM
 {
 cat <<'LAUNCHER_HEADER'
 #!/bin/sh
 set -eu
 umask 077
-RUNTIME="${RATTLE_FIRSTBOOT_RUNTIME_SCRIPT:-/run/rattle-firstboot-console.sh}"
+RUNTIME_DIR="${RATTLE_FIRSTBOOT_RUNTIME_DIR:-/run}"
+[ -d "$RUNTIME_DIR" ] && [ ! -L "$RUNTIME_DIR" ] || { echo "Invalid first-boot runtime directory" >&2; exit 2; }
+RUNTIME="$(mktemp "$RUNTIME_DIR/rattle-firstboot-console.XXXXXX")"
+trap 'rm -f "$RUNTIME"' EXIT HUP INT TERM
 awk '
   /^# BEGIN_RATTLE_FIRSTBOOT_PAYLOAD$/ { payload=1; next }
   /^# END_RATTLE_FIRSTBOOT_PAYLOAD$/ { payload=0; next }
