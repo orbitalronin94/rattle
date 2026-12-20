@@ -1,0 +1,43 @@
+name: Rattle Ronin — benchmark harness tests
+
+on:
+  pull_request:
+    paths:
+      - "rattle/tools/**"
+      - ".github/workflows/ronin-benchmark-tools-tests.yml"
+      - ".github/workflows/ronin-upstream-rattle-cache-tournament.yml"
+  push:
+    branches:
+      - "docs/strict-dual-upstream-release-gate"
+    paths:
+      - "rattle/tools/**"
+      - ".github/workflows/ronin-benchmark-tools-tests.yml"
+      - ".github/workflows/ronin-upstream-rattle-cache-tournament.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmark-harness-tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run benchmark and equivalence tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 rattle/tools/test_benchmark_pair.py
+          python3 rattle/tools/test_benchmark_gate.py
+          python3 rattle/tools/test_validate_stage0_pair.py
