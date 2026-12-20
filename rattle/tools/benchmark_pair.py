@@ -335,7 +335,7 @@ def main() -> int:
     parser.add_argument("--repeats", type=int, default=10)
     parser.add_argument("--timeout-seconds", type=int, default=21600)
     parser.add_argument("--sample-ms", type=int, default=250)
-    parser.add_argument("--cache-state", choices=("cold", "warm", "unspecified"), default="unspecified")
+    parser.add_argument("--cache-state", choices=("cold", "warm", "variant-specific", "unspecified"), default="unspecified")
     parser.add_argument("--baseline-env", action="append", default=[], metavar="KEY=VALUE",
                         help="environment override applied only to upstream/baseline samples")
     parser.add_argument("--candidate-env", action="append", default=[], metavar="KEY=VALUE",
