@@ -221,4 +221,26 @@ fi
 grep -q 'unexpected doas policy' "$TMP/extra-policy.log"
 [ ! -e "$ROOT3/var/lib/rattle-ronin/firstboot-v1" ]
 
+# Wheel must not alias GID 0 or another group name's GID.
+ROOT10="$TMP/wheel-gid-zero"
+new_root "$ROOT10"
+sed 's/^wheel:x:10:/wheel:x:0:/' "$ROOT10/etc/group" > "$TMP/wheel-zero.group"
+mv "$TMP/wheel-zero.group" "$ROOT10/etc/group"
+if run_firstboot "$ROOT10" '' "$TMP/wheel-zero.log"; then
+  echo "expected wheel GID 0 to be rejected" >&2
+  exit 1
+fi
+grep -q 'wheel group records are ambiguous' "$TMP/wheel-zero.log"
+[ ! -e "$ROOT10/var/lib/rattle-ronin/firstboot-v1" ]
+
+ROOT11="$TMP/wheel-gid-alias"
+new_root "$ROOT11"
+printf '%s\n' 'staff:x:10:other' >> "$ROOT11/etc/group"
+if run_firstboot "$ROOT11" '' "$TMP/wheel-alias.log"; then
+  echo "expected a duplicate wheel GID to be rejected" >&2
+  exit 1
+fi
+grep -q 'wheel group records are ambiguous' "$TMP/wheel-alias.log"
+[ ! -e "$ROOT11/var/lib/rattle-ronin/firstboot-v1" ]
+
 echo "RATTLE_C2_FIRSTBOOT_TESTS_OK"
