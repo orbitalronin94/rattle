@@ -38,7 +38,7 @@ def sample_report(wins=10, ties=0, losses=0, valid=10):
     return {
         "schema": "rattle-ronin-paired-benchmark-v1",
         "runner": {"label": "ubuntu-latest"},
-        "cache_state_label": "warm",
+        "cache_state_label": "variant-specific",
         "variant_environment_overrides": {
             "upstream": {},
             "ronin": {"RATTLE_PERSIST_ANTT_CACHE": "1"},
@@ -110,6 +110,13 @@ class BenchmarkGateTests(unittest.TestCase):
         passed, errors, _ = MODULE.evaluate(report, require_memory_nonregression=True)
         self.assertFalse(passed)
         self.assertTrue(any("memory must not regress" in item for item in errors))
+
+    def test_variant_specific_cache_requires_declared_overrides(self):
+        report = sample_report()
+        report.pop("variant_environment_overrides")
+        passed, errors, _ = MODULE.evaluate(report)
+        self.assertFalse(passed)
+        self.assertTrue(any("requires declared per-variant" in item for item in errors))
 
     def test_variant_environment_mismatch_blocks_gate(self):
         report = sample_report()
