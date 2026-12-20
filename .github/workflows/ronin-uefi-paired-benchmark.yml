@@ -1,0 +1,192 @@
+name: Rattle Ronin — paired C2 UEFI benchmark
+
+on:
+  pull_request:
+    paths:
+      - "distro/tools/build_alpine_rootfs.sh"
+      - "distro/tools/build_alpine_reference_rootfs.sh"
+      - "distro/tools/build_uefi_disk.sh"
+      - "distro/tools/test_uefi_disk_output_paths.sh"
+      - "distro/tools/rattle-firstboot-console.sh"
+      - "distro/tools/rattle-firstboot-launcher.sh"
+      - "distro/tools/build_firstboot_launcher.sh"
+      - "distro/tools/test_firstboot_launcher.sh"
+      - "distro/tools/ronin-core-guest-smoke.sh"
+      - "distro/tools/rattle_uefi_smoke.py"
+      - "distro/tools/benchmark_uefi_pair.py"
+      - "distro/tools/test_benchmark_uefi_pair.py"
+      - "distro/tools/aggregate_uefi_pair.py"
+      - "distro/tools/test_aggregate_uefi_pair.py"
+      - "distro/packages/ronin-core/**"
+      - "ronin-core/rust/**"
+      - ".github/workflows/ronin-uefi-paired-benchmark.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-paired-disks:
+    name: Build package-equivalent C2 Alpine and Rattle UEFI disks
+    runs-on: ubuntu-latest
+    container:
+      image: alpine:3.25
+    steps:
+      - name: Install build, APK and EFI utilities
+        run: apk add --no-cache alpine-sdk cargo rust coreutils tar gzip python3 git grub-efi mtools dosfstools e2fsprogs util-linux
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Static validation and paired-gate tests
+        run: |
+          set -eu
+          sh -n distro/tools/build_alpine_rootfs.sh
+          sh -n distro/tools/build_alpine_reference_rootfs.sh
+          sh -n distro/tools/build_uefi_disk.sh
+          sh -n distro/tools/test_uefi_disk_output_paths.sh
+          sh -n distro/tools/rattle-firstboot-console.sh
+          sh -n distro/tools/build_firstboot_launcher.sh
+          sh -n distro/tools/test_firstboot_launcher.sh
+          sh distro/tools/test_firstboot_launcher.sh
+          sh -n distro/tools/ronin-core-guest-smoke.sh
+          python3 -m py_compile \
+            distro/tools/rattle_uefi_smoke.py \
+            distro/tools/benchmark_uefi_pair.py \
+            distro/tools/test_benchmark_uefi_pair.py \
+            distro/tools/aggregate_uefi_pair.py \
+            distro/tools/test_aggregate_uefi_pair.py
+          python3 -m unittest discover -s distro/tools -p 'test_*uefi_pair.py' -v
+      - name: Build Rattle Ronin rootfs with guest diagnostics enabled
+        run: |
+          RONIN_CORE_SMOKE=1 \
+          ROOTFS_DIR="$GITHUB_WORKSPACE/out/rattle/rootfs" \
+          OUT_DIR="$GITHUB_WORKSPACE/out/rattle" \
+          sh distro/tools/build_alpine_rootfs.sh
+          grep -qx 'rattle-ronin' out/rattle/rootfs/etc/hostname
+          test -x out/rattle/rootfs/etc/local.d/ronin-core-smoke.start
+      - name: Build functionally equivalent stock Alpine C2 reference
+        run: |
+          RONIN_CORE_SMOKE=1 \
+          ROOTFS_DIR="$GITHUB_WORKSPACE/out/alpine/rootfs" \
+          OUT_DIR="$GITHUB_WORKSPACE/out/alpine" \
+          REPOSITORIES_FILE="$GITHUB_WORKSPACE/out/rattle/repositories" \
+          RONIN_CORE_APK="$GITHUB_WORKSPACE/out/rattle/ronin-core.apk" \
+          RONIN_CORE_PUBKEY="$(find "$GITHUB_WORKSPACE/out/rattle" -maxdepth 1 -type f -name '*.rsa.pub' -print -quit)" \
+          EXPECTED_PACKAGES="$GITHUB_WORKSPACE/out/rattle/packages.txt" \
+          sh distro/tools/build_alpine_reference_rootfs.sh
+          grep -qx 'rattle-ronin' out/alpine/rootfs/etc/hostname
+          test -x out/alpine/rootfs/etc/local.d/ronin-core-smoke.start
+          cmp out/rattle/rootfs/etc/local.d/ronin-core-smoke.start out/alpine/rootfs/etc/local.d/ronin-core-smoke.start
+      - name: Build identical-layout UEFI disk images
+        run: |
+          set -eu
+          ROOTFS_DIR="$GITHUB_WORKSPACE/out/rattle/rootfs" \
+          OUT_DIR="$GITHUB_WORKSPACE/out/rattle" \
+          DISK_IMG="$GITHUB_WORKSPACE/out/rattle/rattle-ronin-uefi.img" \
+          sh distro/tools/build_uefi_disk.sh
+          ROOTFS_DIR="$GITHUB_WORKSPACE/out/alpine/rootfs" \
+          OUT_DIR="$GITHUB_WORKSPACE/out/alpine" \
+          DISK_IMG="$GITHUB_WORKSPACE/out/alpine/rattle-ronin-uefi.img" \
+          sh distro/tools/build_uefi_disk.sh
+          (cd out/rattle && sha256sum -c SHA256SUMS && sha256sum -c uefi-SHA256SUMS)
+          (cd out/alpine && sha256sum -c SHA256SUMS && sha256sum -c uefi-SHA256SUMS)
+          sed -E 's#/.*/rattle-ronin-uefi.img#IMAGE#g; s#uuid=[0-9A-Fa-f-]+#uuid=PARTUUID#g' out/rattle/partition-table.txt > out/rattle/partition-table.normalized.txt
+          sed -E 's#/.*/rattle-ronin-uefi.img#IMAGE#g; s#uuid=[0-9A-Fa-f-]+#uuid=PARTUUID#g' out/alpine/partition-table.txt > out/alpine/partition-table.normalized.txt
+          cmp out/rattle/partition-table.normalized.txt out/alpine/partition-table.normalized.txt
+          sfdisk --verify out/rattle/rattle-ronin-uefi.img
+          sfdisk --verify out/alpine/rattle-ronin-uefi.img
+      - name: Upload paired UEFI disk images
+        uses: actions/upload-artifact@v4
+        with:
+          name: rattle-ronin-c2-paired-uefi-disks
+          path: |
+            out/rattle/rattle-ronin-uefi.img
+            out/rattle/partition-table.txt
+            out/rattle/image-manifest.txt
+            out/rattle/SHA256SUMS
+            out/rattle/uefi-SHA256SUMS
+            out/alpine/rattle-ronin-uefi.img
+            out/alpine/partition-table.txt
+            out/alpine/image-manifest.txt
+            out/alpine/SHA256SUMS
+            out/alpine/uefi-SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+
+  paired-uefi-boot:
+    name: Paired UEFI boot/shutdown benchmark — group ${{ matrix.group }}
+    runs-on: ubuntu-latest
+    needs: build-paired-disks
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        group: [1, 2, 3, 4, 5]
+    steps:
+      - name: Install QEMU, OVMF and Python
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 ovmf python3
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Download paired disk images
+        uses: actions/download-artifact@v4
+        with:
+          name: rattle-ronin-c2-paired-uefi-disks
+          path: out
+      - name: Verify disk images and test scripts
+        run: |
+          set -eu
+          (cd out/rattle && sha256sum -c SHA256SUMS && sha256sum -c uefi-SHA256SUMS)
+          (cd out/alpine && sha256sum -c SHA256SUMS && sha256sum -c uefi-SHA256SUMS)
+          python3 -m py_compile distro/tools/rattle_uefi_smoke.py distro/tools/benchmark_uefi_pair.py
+      - name: Run two fresh paired first-boots
+        env:
+          PAIR_GROUP: ${{ matrix.group }}
+          PAIRS_PER_GROUP: "2"
+          ALPINE_DISK_IMAGE: out/alpine/rattle-ronin-uefi.img
+          RONIN_DISK_IMAGE: out/rattle/rattle-ronin-uefi.img
+          RUNNER_NAME: ${{ runner.name }}
+        run: python3 distro/tools/benchmark_uefi_pair.py
+      - name: Upload raw paired boot evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rattle-ronin-c2-uefi-pairs-${{ matrix.group }}
+          path: |
+            uefi-paired-benchmark-group-${{ matrix.group }}.json
+            ronin-uefi-smoke-pair-*.json
+            artifacts/uefi-pair-*.log
+          if-no-files-found: warn
+          retention-days: 30
+
+  aggregate-uefi-results:
+    name: Aggregate ten paired UEFI boot samples and enforce v1 gate
+    if: always()
+    runs-on: ubuntu-latest
+    needs: paired-uefi-boot
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Download all five group reports
+        uses: actions/download-artifact@v4
+        with:
+          pattern: rattle-ronin-c2-uefi-pairs-*
+          path: uefi-paired-results
+          merge-multiple: true
+      - name: Aggregate ten pairs and enforce strict gate
+        run: |
+          python3 -m py_compile distro/tools/aggregate_uefi_pair.py
+          python3 distro/tools/aggregate_uefi_pair.py
+      - name: Upload aggregate benchmark report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rattle-ronin-c2-uefi-paired-summary
+          path: uefi-paired-benchmark-summary.json
+          if-no-files-found: warn
+          retention-days: 30
