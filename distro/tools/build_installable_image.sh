@@ -20,7 +20,7 @@ esac
 [ -f "$ROOTFS_DIR/rattle-ronin-rootfs.tar.gz" ] || { echo "Missing rootfs tarball" >&2; exit 2; }
 [ -f "$ROOTFS_DIR/SHA256SUMS" ] || { echo "Missing rootfs SHA256SUMS" >&2; exit 2; }
 [ -f "$ROOTFS_DIR/rootfs-manifest.txt" ] || { echo "Missing rootfs manifest" >&2; exit 2; }
-for tool in grub-mkstandalone mkfs.fat mmd mcopy mkfs.ext4 sfdisk dd truncate sha256sum blkid uuidgen tar; do
+for tool in grub-mkstandalone mkfs.fat mmd mcopy mkfs.ext4 sfdisk dd truncate sha256sum blkid uuidgen tar mktemp ln; do
   command -v "$tool" >/dev/null 2>&1 || { echo "Missing required tool: $tool" >&2; exit 2; }
 done
 
