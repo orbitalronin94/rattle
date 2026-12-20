@@ -129,6 +129,12 @@ def resolve_backing_disks(node: Path, seen: set[str] | None = None) -> set[str] 
     return {name}
 
 
+SUPPORTED_SINGLE_DEVICE_FILESYSTEMS = {
+    "ext2", "ext3", "ext4", "xfs", "f2fs",
+    "vfat", "fat", "msdos", "exfat", "ntfs", "ntfs3",
+}
+
+
 def build_inventory(
     sys_block: Path,
     mountinfo_path: Path,
@@ -207,6 +213,9 @@ def build_inventory(
                 swap_resolved = False
                 continue
             mount = max(candidates, key=lambda item: len(item["mountpoint"]))
+            if mount["filesystem"] not in SUPPORTED_SINGLE_DEVICE_FILESYSTEMS:
+                swap_resolved = False
+                continue
             swap_devs.add(mount["major_minor"])
 
     for disk in disks:
@@ -233,8 +242,17 @@ def build_inventory(
 
     root_disk_names: set[str] = set()
     boot_disk_names: set[str] = set()
-    root_resolved = bool(root_devs)
-    boot_resolved = True
+    root_mount_records = [m for m in mounts if m["mountpoint"] == "/"]
+    boot_mount_records = [m for m in mounts if m["mountpoint"] in {"/boot", "/boot/efi", "/efi"}]
+    # Filesystems such as Btrfs, ZFS, Bcachefs and overlay may span backing
+    # devices not represented by mountinfo's single major:minor source.
+    # Refuse preflight rather than risk missing one of those devices.
+    root_resolved = bool(root_devs) and all(
+        m["filesystem"] in SUPPORTED_SINGLE_DEVICE_FILESYSTEMS for m in root_mount_records
+    )
+    boot_resolved = all(
+        m["filesystem"] in SUPPORTED_SINGLE_DEVICE_FILESYSTEMS for m in boot_mount_records
+    )
     for dev in root_devs:
         node = dev_to_path.get(dev)
         backing = resolve_backing_disks(node) if node else None
