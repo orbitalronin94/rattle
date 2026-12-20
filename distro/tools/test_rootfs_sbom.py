@@ -92,6 +92,17 @@ R:bin/sample
                 archive.addfile(info, io.BytesIO(payload))
             self.assertEqual(read_installed_database(archive_path), APK_DB)
 
+    def test_oversized_installed_database_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            archive_path = Path(temp) / "oversized.tar.gz"
+            payload = b"x" * (MAX_APK_DB_BYTES + 1)
+            with tarfile.open(archive_path, "w:gz") as archive:
+                info = tarfile.TarInfo("./lib/apk/db/installed")
+                info.size = len(payload)
+                archive.addfile(info, io.BytesIO(payload))
+            with self.assertRaisesRegex(SbomError, "oversized or invalid"):
+                read_installed_database(archive_path)
+
     def test_absolute_installed_database_path_is_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
             archive_path = Path(temp) / "absolute.tar.gz"
