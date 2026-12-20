@@ -10,6 +10,7 @@ import sys
 from typing import Any
 
 HASH_RE = re.compile(r"^RONIN_STAGE0_BOOTSTRAP_SHA256=([0-9a-f]{64})$", re.MULTILINE)
+CACHE_POLICY_RE = re.compile(r"^RONIN_ANTT_CACHE_POLICY=(per-stage-cold|persistent-warm)$", re.MULTILINE)
 
 
 def validate(report: dict[str, Any]) -> tuple[bool, dict[str, Any]]:
@@ -36,6 +37,13 @@ def validate(report: dict[str, Any]) -> tuple[bool, dict[str, Any]]:
             log = log_path.read_text(encoding="utf-8", errors="replace")
         except OSError as exc:
             errors.append(f"cannot read {label} pair {pair_index} log: {exc}")
+            continue
+        policies = CACHE_POLICY_RE.findall(log)
+        expected_policy = "per-stage-cold" if label == baseline else "persistent-warm"
+        if policies != [expected_policy]:
+            errors.append(
+                f"{label} pair {pair_index} must report cache policy {expected_policy!r}; got {policies!r}"
+            )
             continue
         matches = HASH_RE.findall(log)
         if len(matches) != 1:
