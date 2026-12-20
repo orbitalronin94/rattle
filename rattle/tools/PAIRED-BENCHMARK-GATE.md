@@ -11,7 +11,9 @@
 1. Prepare separate upstream and candidate Git worktrees at different, pinned commits.
 2. Keep both worktrees clean. The runner rejects tracked or untracked changes before measuring and records their status before and after the run.
 3. Use the same command, dependencies, environment, runner class, CPU/RAM limits, and cache policy.
-4. Set \`--cache-state cold\` or \`--cache-state warm\`; do not use \`unspecified\` for a release gate.
+4. Set \`--cache-state cold\` or \`--cache-state warm\` when both variants use the same cache policy. Use \`--cache-state variant-specific\` only when the policy difference is the experiment itself, and declare it with \`--baseline-env KEY=VALUE\` / \`--candidate-env KEY=VALUE\`. Do not use \`unspecified\` for a release gate.
+
+4. Configura \`--cache-state cold\` o \`--cache-state warm\` cuando ambas variantes usen la misma política de caché. Usa \`--cache-state variant-specific\` solo cuando la diferencia de política sea el propio experimento y declárala con \`--baseline-env KEY=VALUE\` / \`--candidate-env KEY=VALUE\`. No uses \`unspecified\` en un gate de release.
 5. Run at least ten paired repetitions. The harness alternates execution order to reduce order bias.
 6. Preserve the JSON report and all sample logs. The report records host/runner identity, cgroup CPU and memory limits where available, relevant thread/build environment variables, commits, and sampled resource use.
 7. Do not compare unlike feature sets. If equivalent functionality cannot be constructed, document the difference and do not claim a winner.
@@ -31,6 +33,40 @@ python3 rattle/tools/benchmark_pair.py \\
 
 python3 rattle/tools/benchmark_gate.py artifacts/rattle-paired.json
 \`\`\`
+
+For a deliberately variant-specific cache experiment, the paired runner records and the release gate validates the exact environment overrides applied to every sample:
+
+\`\`\`sh
+python3 rattle/tools/benchmark_pair.py \\
+  --baseline-dir /tmp/rattle-upstream \\
+  --candidate-dir /tmp/rattle-ronin \\
+  --output artifacts/rattle-cache-paired.json \\
+  --repeats 10 --cache-state variant-specific \\
+  --baseline-env RATTLE_PERSIST_ANTT_CACHE=0 \\
+  --candidate-env RATTLE_PERSIST_ANTT_CACHE=1 \\
+  -- bash tools/benchmark_stage0_pair.sh
+
+python3 rattle/tools/benchmark_gate.py artifacts/rattle-cache-paired.json
+\`\`\`
+
+The report stores the declared overrides in each sample and rejects samples whose recorded configuration differs. Secret-like variable names are refused so credentials are never copied into benchmark artifacts.
+
+Para un experimento de caché deliberadamente distinto por variante, el runner pareado registra las variables exactas aplicadas a cada muestra y el gate las valida:
+
+\`\`\`sh
+python3 rattle/tools/benchmark_pair.py \\
+  --baseline-dir /tmp/rattle-upstream \\
+  --candidate-dir /tmp/rattle-ronin \\
+  --output artifacts/rattle-cache-paired.json \\
+  --repeats 10 --cache-state variant-specific \\
+  --baseline-env RATTLE_PERSIST_ANTT_CACHE=0 \\
+  --candidate-env RATTLE_PERSIST_ANTT_CACHE=1 \\
+  -- bash tools/benchmark_stage0_pair.sh
+
+python3 rattle/tools/benchmark_gate.py artifacts/rattle-cache-paired.json
+\`\`\`
+
+El informe guarda las variables declaradas en cada muestra y rechaza cualquier muestra cuya configuración registrada difiera. Se rechazan nombres de variables que parezcan secretos para evitar copiar credenciales a los artefactos del benchmark.
 
 The default gate requires at least ten valid pairs, zero invalid pairs, distinct pinned commits, clean worktrees before and after, successful raw samples, and a strict candidate wall-time win in every pair. A tie is a failure. The default minimum speedup is strictly greater than 1.0 in every pair.
 
