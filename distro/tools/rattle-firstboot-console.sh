@@ -37,7 +37,7 @@ fi
 root_is_locked() {
   # A duplicate root entry is ambiguous even if the first hash is locked.
   awk -F: '$1 == "root" { count++; hash=$2 }
-    END { exit !(count == 1 && (hash ~ /^!/ || hash ~ /^\\*/)) }' "$SHADOW_FILE"
+    END { exit !(count == 1 && hash ~ /^[!*]/) }' "$SHADOW_FILE"
 }
 
 account_records_are_unique() {
@@ -171,6 +171,9 @@ while [ "$attempt" -lt 3 ]; do
   break
 done
 [ -n "$username" ] && valid_username "$username" || fail "no valid username supplied"
+if user_exists "$username"; then
+  account_records_are_unique "$username" || fail "ambiguous passwd/shadow records for selected account"
+fi
 
 if ! user_exists "$username"; then
   adduser -D -h "/home/$username" -s /bin/ash "$username" || fail "could not create the local user"
