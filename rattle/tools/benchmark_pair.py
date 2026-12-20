@@ -226,6 +226,41 @@ def stop_process_group(process: subprocess.Popen[Any]) -> None:
         process.wait()
 
 
+def parse_environment_overrides(values: list[str]) -> dict[str, str]:
+    """Parse safe, explicit KEY=VALUE overrides without accepting secret-like names."""
+    overrides: dict[str, str] = {}
+    reserved = {"RONIN_BENCHMARK_VARIANT", "RONIN_BENCHMARK_PAIR_INDEX"}
+    for item in values:
+        key, separator, value = item.partition("=")
+        if (
+            not separator
+            or not key
+            or not key.isascii()
+            or not (key[0].isalpha() or key[0] == "_")
+            or not all(character.isalnum() or character == "_" for character in key)
+        ):
+            raise ValueError(f"invalid environment override: {item!r}; expected KEY=VALUE")
+        if key in reserved:
+            raise ValueError(f"{key} is reserved by the benchmark harness")
+        if any(part in key.upper() for part in ("TOKEN", "PASSWORD", "SECRET", "CREDENTIAL", "PRIVATE_KEY", "API_KEY")):
+            raise ValueError(f"refusing to record secret-like environment variable: {key}")
+        if key in overrides:
+            raise ValueError(f"duplicate environment override: {key}")
+        overrides[key] = value
+    return overrides
+
+
+def sample_environment(
+    label: str, pair_index: int, overrides: dict[str, str]
+) -> dict[str, str]:
+    """Build the child environment and identify the current paired variant."""
+    environment = os.environ.copy()
+    environment.update(overrides)
+    environment["RONIN_BENCHMARK_VARIANT"] = label
+    environment["RONIN_BENCHMARK_PAIR_INDEX"] = str(pair_index)
+    return environment
+
+
 def run_sample(
     label: str,
     directory: Path,
@@ -235,6 +270,7 @@ def run_sample(
     output_dir: Path,
     timeout_seconds: int,
     sample_ms: int,
+    environment_overrides: dict[str, str],
 ) -> dict[str, Any]:
     disk_before = shutil.disk_usage(directory)
     mem_before = memory_available_bytes()
@@ -252,6 +288,7 @@ def run_sample(
             stderr=subprocess.STDOUT,
             start_new_session=True,
             text=True,
+            env=sample_environment(label, pair_index, environment_overrides),
         )
         while process.poll() is None:
             peak_rss = max(peak_rss, process_tree_rss_bytes(process.pid))
@@ -272,6 +309,8 @@ def run_sample(
         "git_commit": git_value(directory, "rev-parse", "HEAD"),
         "git_branch": git_value(directory, "branch", "--show-current"),
         "command": command,
+        "benchmark_variant": label,
+        "environment_overrides": dict(environment_overrides),
         "wall_seconds": finished - start,
         "exit_code": exit_code,
         "timed_out": timed_out,
@@ -296,7 +335,11 @@ def main() -> int:
     parser.add_argument("--repeats", type=int, default=10)
     parser.add_argument("--timeout-seconds", type=int, default=21600)
     parser.add_argument("--sample-ms", type=int, default=250)
-    parser.add_argument("--cache-state", choices=("cold", "warm", "unspecified"), default="unspecified")
+    parser.add_argument("--cache-state", choices=("cold", "warm", "variant-specific", "unspecified"), default="unspecified")
+    parser.add_argument("--baseline-env", action="append", default=[], metavar="KEY=VALUE",
+                        help="environment override applied only to upstream/baseline samples")
+    parser.add_argument("--candidate-env", action="append", default=[], metavar="KEY=VALUE",
+                        help="environment override applied only to RONIN/candidate samples")
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
 
@@ -317,6 +360,11 @@ def main() -> int:
         )
     if args.repeats < 1 or args.timeout_seconds < 1 or args.sample_ms < 50:
         parser.error("repeats/timeout must be positive and sample-ms must be at least 50")
+    try:
+        baseline_environment = parse_environment_overrides(args.baseline_env)
+        candidate_environment = parse_environment_overrides(args.candidate_env)
+    except ValueError as exc:
+        parser.error(str(exc))
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
     if not command:
         parser.error("provide the identical workload command after --")
@@ -356,6 +404,10 @@ def main() -> int:
                 "RAYON_NUM_THREADS", "CARGO_BUILD_JOBS",
             )
             if os.environ.get(name) is not None
+        },
+        "variant_environment_overrides": {
+            args.baseline_label: baseline_environment,
+            args.candidate_label: candidate_environment,
         },
         "worktrees_clean_at_start": True,
         "cache_state_label": args.cache_state,
@@ -405,6 +457,7 @@ def main() -> int:
             sample = run_sample(
                 label, directory, command, pair_index, sample_index,
                 output_dir, args.timeout_seconds, args.sample_ms,
+                baseline_environment if label == args.baseline_label else candidate_environment,
             )
             metadata["samples"].append(sample)
             print(
