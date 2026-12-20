@@ -176,6 +176,25 @@ class RootfsPairTests(unittest.TestCase):
         self.assertIn("wheel_gid", mismatches)
         self.assertIn("wheel_gid_unique", mismatches)
 
+    def test_wheel_gid_must_be_canonical_bounded_integer(self):
+        fields = {
+            "release": "3.25.1", "arch": "x86_64", "packages": "44",
+            "package_manifest_sha256": "a" * 64, "openrc": "present",
+            "kernel": "linux-virt-present", "ronin_core": "RONIN Core 0.1.0",
+            "c2_firstboot": "enabled", "c2_source_sha256": "b" * 64,
+            "root_account": "locked", "root_passwd_identity": "unique-uid0-root",
+            "root_shadow_identity": "unique-locked", "wheel_group": "present",
+            "wheel_gid": "10", "wheel_gid_unique": "unique",
+            "doas_policy": "firstboot-only", "network_config_sha256": "c" * 64,
+            "acpi_handler_sha256": "d" * 64, "acpi_modules": "button-evdev",
+            "login_banner": "issue-no-motd",
+        }
+        for invalid_gid in ("010", "4294967296", "not-a-number", "9" * 5000):
+            changed = dict(fields)
+            changed["wheel_gid"] = invalid_gid
+            with self.subTest(wheel_gid=invalid_gid[:20]):
+                self.assertIn("wheel_gid", MODULE.feature_mismatches(fields, changed))
+
     def test_probe_parser_keeps_version_value(self):
         output = "release=3.25.1\nronin_core=RONIN Core 0.1.0\n"
         parsed = MODULE.parse_probe(output)
