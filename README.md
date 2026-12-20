@@ -338,7 +338,7 @@ The fork audit against upstream `3237c1496bb7566637d2bacf51c67d8c984d4e56` confi
 
 - The paired runner now records per-variant environment overrides, and the gate verifies that every sample used its declared configuration.
 - An isolated stage-0 tournament is prepared: upstream cache cold on every invocation versus a pre-warmed persistent Ronin cache; same host, dependencies, and `JOBS=2`.
-- The manual workflow requires ten pairs, 10/10 strict wins, no RSS regression, and identical stage-0 compiler SHA-256 within every pair.
+- The manual workflow first runs the harness unit tests, then requires ten pairs, the expected cache policy, 10/10 strict wins, no RSS regression, and identical stage-0 compiler SHA-256 within every pair.
 - The workflow is ready but has not run. No upstream performance improvement is claimed.
 
 Documentation and code: [upstream Rattle audit](docs/UPSTREAM-RATTLE-COMPARISON.md), [manual workflow](.github/workflows/ronin-upstream-rattle-cache-tournament.yml), [paired gate](rattle/tools/PAIRED-BENCHMARK-GATE.md).
