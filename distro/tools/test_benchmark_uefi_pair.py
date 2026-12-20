@@ -12,8 +12,8 @@ SPEC.loader.exec_module(MODULE)
 class UefiPairGateTests(unittest.TestCase):
     def test_gate_passes_only_when_every_pair_wins_each_component(self):
         result = MODULE.strict_boot_gate([
-            {"boot_speedup": 1.10, "shutdown_speedup": 1.02, "cycle_speedup": 1.08},
-            {"boot_speedup": 1.05, "shutdown_speedup": 1.01, "cycle_speedup": 1.04},
+            {"boot_speedup": 1.10, "shutdown_speedup": 1.02, "cycle_speedup": 1.08, "phase_speedups": {"prompt": 1.03}},
+            {"boot_speedup": 1.05, "shutdown_speedup": 1.01, "cycle_speedup": 1.04, "phase_speedups": {"prompt": 1.02}},
         ])
         self.assertTrue(result["passed"])
         self.assertTrue(result["boot_passed"])
@@ -25,16 +25,28 @@ class UefiPairGateTests(unittest.TestCase):
 
     def test_one_cycle_loss_blocks_gate(self):
         result = MODULE.strict_boot_gate([
-            {"boot_speedup": 1.10, "shutdown_speedup": 1.02, "cycle_speedup": 1.08},
-            {"boot_speedup": 0.99, "shutdown_speedup": 1.01, "cycle_speedup": 0.995},
+            {"boot_speedup": 1.10, "shutdown_speedup": 1.02, "cycle_speedup": 1.08, "phase_speedups": {"prompt": 1.03}},
+            {"boot_speedup": 0.99, "shutdown_speedup": 1.01, "cycle_speedup": 0.995, "phase_speedups": {"prompt": 1.02}},
         ])
         self.assertFalse(result["passed"])
         self.assertFalse(result["cycle_passed"])
 
+    def test_one_substage_loss_blocks_even_if_all_totals_win(self):
+        result = MODULE.strict_boot_gate([
+            {"boot_speedup": 1.10, "shutdown_speedup": 1.10, "cycle_speedup": 1.10,
+             "phase_speedups": {"prompt": 0.99}},
+            {"boot_speedup": 1.10, "shutdown_speedup": 1.10, "cycle_speedup": 1.10,
+             "phase_speedups": {"prompt": 1.10}},
+        ])
+        self.assertFalse(result["passed"])
+        self.assertFalse(result["phase_passed"])
+        self.assertFalse(result["phase_gates"]["prompt"]["passed"])
+        self.assertEqual(result["phase_gates"]["prompt"]["losses"], 1)
+
     def test_one_boot_phase_loss_blocks_even_if_boot_median_wins(self):
         result = MODULE.strict_boot_gate([
-            {"boot_speedup": 0.99, "shutdown_speedup": 1.20, "cycle_speedup": 1.10},
-            {"boot_speedup": 1.10, "shutdown_speedup": 1.20, "cycle_speedup": 1.15},
+            {"boot_speedup": 0.99, "shutdown_speedup": 1.20, "cycle_speedup": 1.10, "phase_speedups": {"prompt": 1.02}},
+            {"boot_speedup": 1.10, "shutdown_speedup": 1.20, "cycle_speedup": 1.15, "phase_speedups": {"prompt": 1.03}},
         ])
         self.assertFalse(result["passed"])
         self.assertFalse(result["boot_passed"])
@@ -44,8 +56,8 @@ class UefiPairGateTests(unittest.TestCase):
 
     def test_one_shutdown_phase_loss_blocks_even_if_shutdown_median_wins(self):
         result = MODULE.strict_boot_gate([
-            {"boot_speedup": 1.20, "shutdown_speedup": 0.99, "cycle_speedup": 1.10},
-            {"boot_speedup": 1.20, "shutdown_speedup": 1.10, "cycle_speedup": 1.15},
+            {"boot_speedup": 1.20, "shutdown_speedup": 0.99, "cycle_speedup": 1.10, "phase_speedups": {"prompt": 1.02}},
+            {"boot_speedup": 1.20, "shutdown_speedup": 1.10, "cycle_speedup": 1.15, "phase_speedups": {"prompt": 1.03}},
         ])
         self.assertFalse(result["passed"])
         self.assertTrue(result["boot_passed"])
@@ -56,8 +68,8 @@ class UefiPairGateTests(unittest.TestCase):
     def test_ties_in_any_component_block_gate(self):
         for component in ("boot_speedup", "shutdown_speedup", "cycle_speedup"):
             samples = [
-                {"boot_speedup": 1.10, "shutdown_speedup": 1.10, "cycle_speedup": 1.10},
-                {"boot_speedup": 1.10, "shutdown_speedup": 1.10, "cycle_speedup": 1.10},
+                {"boot_speedup": 1.10, "shutdown_speedup": 1.10, "cycle_speedup": 1.10, "phase_speedups": {"prompt": 1.10}},
+                {"boot_speedup": 1.10, "shutdown_speedup": 1.10, "cycle_speedup": 1.10, "phase_speedups": {"prompt": 1.10}},
             ]
             samples[0][component] = 1.0
             with self.subTest(component=component):
