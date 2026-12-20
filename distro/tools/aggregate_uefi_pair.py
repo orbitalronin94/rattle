@@ -39,18 +39,47 @@ def summarize(group_reports: list[dict]) -> dict:
     rattle_hashes = set()
     runners = {}
     for sample in samples:
+        pair_id = sample["pair"]
+        side_timings = {}
         for side in ("alpine", "rattle_ronin"):
             detail = sample.get(side) or {}
             checks = detail.get("checks") or {}
             if not checks or not all(checks.values()):
-                raise ValueError(f"pair {sample['pair']} {side} has incomplete/failed checks")
+                raise ValueError(f"pair {pair_id} {side} has incomplete/failed checks")
             qemu_versions.add(detail.get("qemu_version"))
+            digest = detail.get("disk_sha256")
+            if not isinstance(digest, str) or len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest.lower()):
+                raise ValueError(f"pair {pair_id} {side} has an invalid disk SHA-256")
             if side == "alpine":
-                alpine_hashes.add(detail.get("disk_sha256"))
+                alpine_hashes.add(digest)
             else:
-                rattle_hashes.add(detail.get("disk_sha256"))
-        if not sample.get("cycle_speedup") or not sample.get("boot_speedup") or not sample.get("shutdown_speedup"):
-            raise ValueError(f"pair {sample['pair']} has missing timing ratios")
+                rattle_hashes.add(digest)
+            values = {
+                "boot": detail.get("boot_seconds"),
+                "shutdown": detail.get("shutdown_seconds"),
+                "cycle": detail.get("cycle_seconds"),
+            }
+            for label, raw in values.items():
+                try:
+                    value = float(raw)
+                except (TypeError, ValueError):
+                    raise ValueError(f"pair {pair_id} {side} has missing {label} timing")
+                if not math.isfinite(value) or value <= 0:
+                    raise ValueError(f"pair {pair_id} {side} has invalid {label} timing")
+                values[label] = value
+            if not math.isclose(values["cycle"], values["boot"] + values["shutdown"], rel_tol=1e-6, abs_tol=1e-6):
+                raise ValueError(f"pair {pair_id} {side} cycle timing does not equal boot + shutdown")
+            side_timings[side] = values
+
+        for metric in ("boot", "shutdown", "cycle"):
+            key = f"{metric}_speedup"
+            try:
+                reported = float(sample.get(key))
+            except (TypeError, ValueError):
+                raise ValueError(f"pair {pair_id} has missing/invalid {key}")
+            expected = side_timings["alpine"][metric] / side_timings["rattle_ronin"][metric]
+            if not math.isfinite(reported) or not math.isclose(reported, expected, rel_tol=1e-6, abs_tol=1e-6):
+                raise ValueError(f"pair {pair_id} {key} does not match raw timings")
     if len(qemu_versions) != 1 or None in qemu_versions:
         raise ValueError(f"QEMU versions differ or are missing: {sorted(str(x) for x in qemu_versions)}")
     if len(alpine_hashes) != 1 or None in alpine_hashes:
@@ -68,8 +97,18 @@ def summarize(group_reports: list[dict]) -> dict:
         ratios = sample.get("phase_speedups") or {}
         if set(alpine_phases) != phase_keys or set(rattle_phases) != phase_keys or set(ratios) != phase_keys:
             raise ValueError(f"pair {sample['pair']} has incomplete phase timing keys")
-        if any(float(alpine_phases[key]) <= 0 or float(rattle_phases[key]) <= 0 for key in phase_keys):
-            raise ValueError(f"pair {sample['pair']} has non-positive phase timing")
+        for key in phase_keys:
+            try:
+                alpine_value = float(alpine_phases[key])
+                rattle_value = float(rattle_phases[key])
+                reported_ratio = float(ratios[key])
+            except (TypeError, ValueError):
+                raise ValueError(f"pair {sample['pair']} has invalid phase timing for {key}")
+            if (not math.isfinite(alpine_value) or not math.isfinite(rattle_value)
+                    or alpine_value <= 0 or rattle_value <= 0
+                    or not math.isfinite(reported_ratio)
+                    or not math.isclose(reported_ratio, alpine_value / rattle_value, rel_tol=1e-6, abs_tol=1e-6)):
+                raise ValueError(f"pair {sample['pair']} phase ratio does not match raw timing for {key}")
     phase_summary = {}
     for key in sorted(phase_keys):
         alpine_values = [float(sample["alpine_phase_timings"][key]) for sample in samples]
