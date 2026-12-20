@@ -12,7 +12,8 @@ SPEC.loader.exec_module(MODULE)
 
 class Stage0PairValidationTests(unittest.TestCase):
     def make_report(self, directory, baseline_hash="a" * 64, candidate_hash="a" * 64,
-                    baseline_policy="per-stage-cold", candidate_policy="persistent-warm"):
+                    baseline_policy="per-stage-cold", candidate_policy="persistent-warm",
+                    baseline_cache_before=0, candidate_cache_before=5):
         samples = []
         for label, digest, policy in (
             ("upstream", baseline_hash, baseline_policy),
@@ -43,6 +44,20 @@ class Stage0PairValidationTests(unittest.TestCase):
             passed, summary = MODULE.validate(self.make_report(Path(temporary)))
         self.assertTrue(passed, summary["errors"])
         self.assertEqual(summary["byte_identical_pairs"], 1)
+
+    def test_persistent_candidate_must_start_with_populated_cache(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            report = self.make_report(Path(temporary), candidate_cache_before=0)
+            passed, summary = MODULE.validate(report)
+        self.assertFalse(passed)
+        self.assertTrue(any("populated persistent cache" in item for item in summary["errors"]))
+
+    def test_cold_baseline_must_start_with_empty_cache(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            report = self.make_report(Path(temporary), baseline_cache_before=2)
+            passed, summary = MODULE.validate(report)
+        self.assertFalse(passed)
+        self.assertTrue(any("empty per-sample cache" in item for item in summary["errors"]))
 
     def test_different_stage0_artifact_fails(self):
         with tempfile.TemporaryDirectory() as temporary:
