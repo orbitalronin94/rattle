@@ -186,6 +186,17 @@ fi
 grep -q 'root account is ambiguous or not locked' "$TMP/duplicate-root-passwd.log"
 [ ! -e "$ROOT7/var/lib/rattle-ronin/firstboot-v1" ]
 
+# A second UID-0 account is a root-equivalent login even if root itself is locked.
+ROOT9="$TMP/duplicate-uid-zero"
+new_root "$ROOT9"
+printf '%s\n' 'toor:x:0:0:root:/root:/bin/ash' >> "$ROOT9/etc/passwd"
+if run_firstboot "$ROOT9" '' "$TMP/duplicate-uid-zero.log"; then
+  echo "expected a second UID-0 account to be rejected" >&2
+  exit 1
+fi
+grep -q 'root account is ambiguous or not locked' "$TMP/duplicate-uid-zero.log"
+[ ! -e "$ROOT9/var/lib/rattle-ronin/firstboot-v1" ]
+
 # Duplicate wheel groups make doas group authorization ambiguous.
 ROOT8="$TMP/duplicate-wheel-group"
 new_root "$ROOT8"
