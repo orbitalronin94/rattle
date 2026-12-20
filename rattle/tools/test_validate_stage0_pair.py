@@ -90,7 +90,7 @@ class Stage0PairValidationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             report = self.make_report(Path(temporary))
             path = Path(report["samples"][1]["log_path"])
-            log = path.read_text(encoding="utf-8").replace("RONIN_ANTT_CACHE_FILES_BEFORE=12", "RONIN_ANTT_CACHE_FILES_BEFORE=0")
+            log = path.read_text(encoding="utf-8").replace("RONIN_ANTT_CACHE_FILES_BEFORE=5", "RONIN_ANTT_CACHE_FILES_BEFORE=0")
             path.write_text(log, encoding="utf-8")
             passed, summary = MODULE.validate(report)
         self.assertFalse(passed)
@@ -110,7 +110,7 @@ class Stage0PairValidationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             report = self.make_report(Path(temporary))
             path = Path(report["samples"][1]["log_path"])
-            path.write_text(path.read_text(encoding="utf-8").replace("RONIN_ANTT_CACHE_FILES_AFTER=18\n", ""), encoding="utf-8")
+            path.write_text(path.read_text(encoding="utf-8").replace("RONIN_ANTT_CACHE_FILES_AFTER=5\n", ""), encoding="utf-8")
             passed, summary = MODULE.validate(report)
         self.assertFalse(passed)
         self.assertTrue(any("cache file counts" in item for item in summary["errors"]))
