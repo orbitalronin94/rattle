@@ -69,12 +69,12 @@ def scan_rootfs(rootfs_tar: Path) -> dict[str, Any]:
     try:
         with tarfile.open(rootfs_tar, "r:gz") as archive:
             members = archive.getmembers()
-            shadow_members = [
-                m for m in members if normalized_member_path(m.name) == "etc/shadow" and m.isfile()
+            shadow_entries = [
+                m for m in members if normalized_member_path(m.name) == "etc/shadow"
             ]
-            if len(shadow_members) != 1:
-                raise SecretScanError("Rootfs must contain exactly one regular /etc/shadow file.")
-            shadow = read_member(archive, shadow_members[0]).decode("utf-8", errors="strict")
+            if len(shadow_entries) != 1 or not shadow_entries[0].isfile():
+                raise SecretScanError("Rootfs must contain exactly one regular /etc/shadow file and no shadow aliases.")
+            shadow = read_member(archive, shadow_entries[0]).decode("utf-8", errors="strict")
             root_entries = [line.split(":") for line in shadow.splitlines() if line.startswith("root:")]
             if len(root_entries) != 1 or len(root_entries[0]) < 2:
                 raise SecretScanError("Root account entry is missing or ambiguous in /etc/shadow.")
