@@ -174,7 +174,7 @@ La decisión está aplazada. Antes de anunciar soporte se probarán dispositivos
 |---|---|---|
 | C0 | Baseline reproducible de Alpine | Parcial |
 | C1 | Imagen D0, arranque y apagado fiables | Superado e integrado: 20/20 en run 50483272297 |
-| C2 | Sistema mínimo utilizable y usuario no-root | PR #30: política doas exacta, root passwd/shadow únicos, un solo UID 0 y wheel con GID único no-root; regresiones en HEAD 94e75db; sin CI; abierta y no integrada |
+| C2 | Sistema mínimo utilizable y usuario no-root | PR #30: doas exacto, root passwd/shadow únicos, UID 0 exclusivo de root y wheel con GID único no-root; builder limita rm -rf al output canónico; #40–#42 usan mktemp y rechazan symlinks en launcher/runtime; pruebas locales, CI pendiente; abierta y no integrada |
 | C3 | Instalador y recuperación | PR #32 inventario read-only (WWID, rechazo Btrfs/multidisco, 10 tests); #33 preflight fail-closed (17 tests); builders #30/#40–#46 limitan rm -rf al output canónico y prueban traversal/symlinks; #36 imagen file-backed UEFI con checks previos verdes; CI nuevo pendiente |
 | C4 | Actualizaciones seguras y rollback | Pendiente |
 | C5 | Seguridad y cadena de suministro | SBOM PR #34 endurecido contra rutas absolutas/traversal y aliases duplicados (13 tests definidos); escáner PR #35 con PKCS#8 cifrado, lectura por bloques, límites de bases de cuentas y validación de root UID 0/wheel GID (24 tests); CI de ambos HEAD pendiente; nada integrado |
@@ -380,7 +380,7 @@ The decision is deferred. Before announcing support, real ARM64 devices will be 
 |---|---|---|
 | C0 | Reproducible Alpine baseline | Partial |
 | C1 | D0 image, reliable boot and shutdown | Passed and merged: 20/20 in run 50483272297 |
-| C2 | Usable minimal system and non-root user | PR #30: exact doas policy, unique root passwd/shadow records, a single UID 0, and a unique non-root wheel GID; regressions on HEAD 94e75db; no CI; open and not merged |
+| C2 | Usable minimal system and non-root user | PR #30: exact doas policy, unique root passwd/shadow records, UID 0 exclusive to root and unique non-root wheel GID; builder constrains rm -rf to canonical output; #40–#42 use mktemp and reject launcher/runtime symlinks; local tests, CI pending; open and not merged |
 | C3 | Installer and recovery | PR #32 read-only inventory (WWID, fail-closed on Btrfs/multi-device filesystems, 10 tests; CI pending); #33 fail-closed preflight (17 tests; CI pending); #36 file-backed UEFI image with prior green checks; no physical-disk writer or rescue yet |
 | C4 | Safe updates and rollback | Pending |
 | C5 | Security and supply chain | PR #34 SBOM input rejects absolute/traversal paths and duplicate canonical aliases (13 tests defined); PR #35 scanner detects encrypted PKCS#8, scans incrementally, bounds account databases, and validates unique root UID 0/wheel GID (24 tests); CI for both current heads pending; nothing merged |
