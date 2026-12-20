@@ -315,7 +315,7 @@ C5 comienza como trabajo transversal desde ahora: no se pospone hasta el final. 
 - No declarar porcentajes sin datos reales. / Do not publish improvement percentages without real data.
 - No prometer trabajo asíncrono: cada avance se ejecuta y se informa con evidencia. / Do not promise background work: every advancement is executed and reported with evidence.
 
-## 4. Estado consolidado / Consolidated status (2026-12-19)
+## 4. Estado consolidado / Consolidated status (2026-12-20)
 
 | Área / Area | Estado / Status |
 |---|---|
