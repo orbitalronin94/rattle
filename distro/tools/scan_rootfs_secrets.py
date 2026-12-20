@@ -30,9 +30,14 @@ class SecretScanError(ValueError):
 
 
 def normalized_member_path(name: str) -> str:
-    # Treat equivalent tar spellings (./, repeated separators, and absolute
-    # prefixes) as the same rootfs path before enforcing singleton policy files.
-    return posixpath.normpath(name.lstrip("/"))
+    # Canonicalize harmless tar spellings, but reject paths that can escape
+    # the rootfs when a downstream consumer extracts the archive.
+    if name.startswith("/"):
+        raise SecretScanError(f"Absolute path in rootfs archive: {name}.")
+    normalized = posixpath.normpath(name)
+    if normalized == ".." or normalized.startswith("../"):
+        raise SecretScanError(f"Path traversal in rootfs archive: {name}.")
+    return normalized
 
 
 def read_member(archive: tarfile.TarFile, member: tarfile.TarInfo) -> bytes:
