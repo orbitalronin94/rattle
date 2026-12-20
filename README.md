@@ -124,12 +124,14 @@ The fork audit against upstream `3237c1496bb7566637d2bacf51c67d8c984d4e56` confi
 - El runner pareado ahora registra variables de entorno distintas por variante y el gate verifica que cada muestra respete su configuración.
 - Se ha preparado un torneo aislado de stage 0: caché upstream fría por ejecución frente a caché Ronin persistente precalentada; mismo host, dependencias y `JOBS=2`.
 - El workflow manual ejecuta primero los tests del harness y exige diez parejas, política de caché correcta, 10/10 victorias estrictas, sin regresión de RSS y SHA-256 idéntico del compilador generado en cada pareja.
-- El workflow está preparado, pero todavía no se ha ejecutado. No se afirma ninguna mejora frente a Rattle upstream.
+- El harness elimina `OUTPUT.work` en cada muestra (stage 0 reanuda trabajo si ese directorio persiste) y registra el número de archivos de caché antes/después.
+- El workflow está preparado, pero aún no hay ejecución CI ni torneo medido. No se afirma ninguna mejora frente a Rattle upstream.
 
 - The paired runner now records per-variant environment overrides, and the gate verifies that every sample used its declared configuration.
 - An isolated stage-0 tournament is prepared: upstream cache cold on every invocation versus a pre-warmed persistent Ronin cache; same host, dependencies, and `JOBS=2`.
 - The manual workflow first runs the harness unit tests, then requires ten pairs, the expected cache policy, 10/10 strict wins, no RSS regression, and identical stage-0 compiler SHA-256 within every pair.
-- The workflow is ready but has not run. No upstream performance improvement is claimed.
+- The harness clears `OUTPUT.work` for every sample (stage 0 resumes prior work if that directory survives) and records cache-file counts before/after.
+- The workflow is ready, but CI and the tournament have not run. No upstream performance improvement is claimed.
 
 Documentación y código: [auditoría Rattle upstream](docs/UPSTREAM-RATTLE-COMPARISON.md), [workflow manual](.github/workflows/ronin-upstream-rattle-cache-tournament.yml), [gate pareado](rattle/tools/PAIRED-BENCHMARK-GATE.md).
 
