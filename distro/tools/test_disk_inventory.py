@@ -114,7 +114,7 @@ class DiskInventoryTests(unittest.TestCase):
         by_name = {item["name"]: item for item in result["devices"]}
 
         self.assertTrue(result["swap_backing_resolved"])
-        self.assertTrue(by_name["dm-0"]["active_swap"])
+        self.assertNotIn("dm-0", by_name)
         self.assertTrue(by_name["sda"]["has_active_swap"])
 
     def test_swap_file_on_data_mount_marks_data_disk(self):
@@ -166,6 +166,39 @@ class DiskInventoryTests(unittest.TestCase):
         )
         result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
         self.assertFalse(result["swap_backing_resolved"])
+
+    def test_virtual_device_mapper_is_not_an_install_target(self):
+        result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
+        by_name = {item["name"]: item for item in result["devices"]}
+        self.assertNotIn("dm-0", by_name)
+        self.assertTrue(by_name["sda"]["backs_root"])
+
+    def test_partition_on_virtual_device_resolves_to_physical_backing(self):
+        dm = self.sys_block / "dm-1"
+        dm.mkdir()
+        self._write(dm / "dev", "253:1")
+        self._write(dm / "size", "1475712")
+        self._write(dm / "ro", "0")
+        self._write(dm / "removable", "0")
+        (dm / "slaves").mkdir()
+        (dm / "slaves" / "sda2").symlink_to(self.sys_block / "sda" / "sda2")
+        part = dm / "dm-1p1"
+        part.mkdir()
+        self._write(part / "dev", "253:2")
+        self._write(part / "size", "1475000")
+        self._write(part / "ro", "0")
+        self._write(part / "removable", "0")
+        self._write(part / "partition", "1")
+        self._write(part / "start", "2048")
+        self.mountinfo.write_text(
+            "36 25 253:2 / / rw,relatime - ext4 /dev/dm-1p1 rw\\n",
+            encoding="utf-8",
+        )
+        result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
+        by_name = {item["name"]: item for item in result["devices"]}
+        self.assertTrue(result["root_backing_resolved"])
+        self.assertTrue(by_name["sda"]["backs_root"])
+        self.assertNotIn("dm-1", by_name)
 
     def test_loop_device_is_not_mistaken_for_a_physical_root_disk(self):
         loop = self.sys_block / "loop0"
