@@ -11,7 +11,7 @@ on:
       - "ronin-core/rust/**"
       - ".github/workflows/ronin-rootfs-bootstrap.yml"
   push:
-    branches: [main]
+    branches: [main, distro/c2-firstboot-user-implementation]
     paths:
       - "distro/tools/build_alpine_rootfs.sh"
       - "distro/tools/rattle-firstboot-console.sh"
