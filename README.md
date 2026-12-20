@@ -178,7 +178,7 @@ La decisión está aplazada. Antes de anunciar soporte se probarán dispositivos
 | C3 | Instalador y recuperación | PR #32 inventario read-only (WWID, 8 tests definidos; CI nuevo pendiente); #33 preflight fail-closed (17 tests; CI nuevo pendiente); #36 imagen file-backed UEFI con checks previos verdes; sin escritura física ni rescate |
 | C4 | Actualizaciones seguras y rollback | Pendiente |
 | C5 | Seguridad y cadena de suministro | SBOM PR #34 endurecido contra rutas absolutas/traversal y aliases duplicados (13 tests definidos); escáner PR #35 con PKCS#8 cifrado, lectura por bloques, límite de shadow y rechazo de aliases (18 tests); CI de ambos HEAD pendiente; nada integrado |
-| C6 | Integración Rattle + AnTT | Auditoría y torneo de caché AnTT stage 0 preparados; sin ejecución ni victoria; integración pendiente |
+| C6 | Integración Rattle + AnTT | Gate pareado endurecido contra NaN/Inf, ratios/resúmenes manipulados y SHA no fijados; 18 tests definidos; workflow stage 0 aún sin ejecutar y sin victoria upstream |
 | C7 | RONIN Core como herramienta de la distro | Runtime, APK y smoke guest; suite funcional ampliada pendiente |
 | C8 | Torneo de rendimiento | Run 50515389749: 9/10 ciclos; mediana +1,41 % boot, +10,71 % apagado, +2,61 % ciclo; gate FAIL por par 8 (-0,119 s). PR #46 ahora exige 10/10 en boot, apagado, ciclo y cada subfase; tests añadidos, CI pendiente; sin victoria aceptada ni comparación upstream |
 | C9 | Pruebas en hardware real | Pendiente |
@@ -384,7 +384,7 @@ The decision is deferred. Before announcing support, real ARM64 devices will be 
 | C3 | Installer and recovery | PR #32 read-only inventory (WWID, 8 tests defined; fresh CI pending); #33 fail-closed preflight (17 tests; fresh CI pending); #36 file-backed UEFI image with prior green checks; no physical-disk writer or rescue yet |
 | C4 | Safe updates and rollback | Pending |
 | C5 | Security and supply chain | PR #34 SBOM input now rejects absolute/traversal paths and duplicate canonical aliases (13 tests defined); PR #35 scanner detects encrypted PKCS#8, scans incrementally, bounds shadow size, and rejects aliases (18 tests); CI for both current heads pending; nothing merged |
-| C6 | Rattle + AnTT integration | AnTT stage-0 cache audit and tournament prepared; not run and no win claimed; integration pending |
+| C6 | Rattle + AnTT integration | Paired gate hardened against NaN/Inf, tampered ratios/summaries and unpinned SHAs; 18 tests defined; stage-0 workflow not run and no upstream win claimed |
 | C7 | RONIN Core as a distribution tool | Runtime, APK, and guest smoke test; expanded functional suite pending |
 | C8 | Performance tournament | Run 50515389749: 9/10 cycles; median +1.41% boot, +10.71% shutdown, +2.61% cycle; gate FAIL on pair 8 (-0.119 s). PR #46 now requires 10/10 wins in boot, shutdown, cycle and every sub-stage; tests added, CI pending; no accepted win or upstream comparison |
 | C9 | Real hardware testing | Pending |
