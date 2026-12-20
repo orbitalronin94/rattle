@@ -117,6 +117,22 @@ class RootfsSecretScanTests(unittest.TestCase):
         with temp, self.assertRaises(SecretScanError):
             scan_rootfs(path)
 
+    def test_shadow_symlink_alias_is_rejected(self):
+        temp = tempfile.TemporaryDirectory()
+        path = Path(temp.name) / "rootfs.tar.gz"
+        with tarfile.open(path, "w:gz") as archive:
+            for name, payload in self.clean_files().items():
+                data = payload if isinstance(payload, bytes) else payload.encode("utf-8")
+                info = tarfile.TarInfo(name)
+                info.size = len(data)
+                archive.addfile(info, io.BytesIO(data))
+            alias = tarfile.TarInfo("./etc/shadow")
+            alias.type = tarfile.SYMTYPE
+            alias.linkname = "./etc/passwd"
+            archive.addfile(alias)
+        with temp, self.assertRaises(SecretScanError):
+            scan_rootfs(path)
+
     def test_missing_shadow_is_rejected(self):
         files = self.clean_files()
         del files["./etc/shadow"]
