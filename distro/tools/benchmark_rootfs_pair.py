@@ -41,7 +41,7 @@ else
   echo c2_firstboot=absent
   echo c2_source_sha256=absent
 fi
-if grep -q '^root:!:' /etc/shadow; then echo root_account=locked; else echo root_account=unlocked; fi
+if awk -F: '$1 == "root" { count++; hash=$2 } END { exit !(count == 1 && hash ~ /^[!*]/) }' /etc/shadow; then echo root_account=locked; else echo root_account=unlocked; fi
 root_passwd_identity="$(awk -F: '$1 == "root" { root_count++; root_uid=$3 } $3 == "0" { uid0_count++; uid0_name=$1 } END { if (root_count == 1 && root_uid == "0" && uid0_count == 1 && uid0_name == "root") print "unique-uid0-root"; else print "ambiguous" }' /etc/passwd)"
 echo "root_passwd_identity=$root_passwd_identity"
 root_shadow_identity="$(awk -F: '$1 == "root" { count++; hash=$2 } END { if (count == 1 && hash ~ /^[!*]/) print "unique-locked"; else print "ambiguous-or-unlocked" }' /etc/shadow)"
@@ -126,7 +126,17 @@ def feature_mismatches(left: dict[str, str], right: dict[str, str]) -> dict[str,
             }
     for label, fields in (("alpine_reference", left), ("rattle_ronin", right)):
         wheel_gid = fields.get("wheel_gid", "")
-        if not wheel_gid.isdigit() or wheel_gid == "0" or wheel_gid != str(int(wheel_gid)):
+        try:
+            wheel_gid_number = int(wheel_gid)
+            valid_wheel_gid = (
+                wheel_gid.isdigit()
+                and len(wheel_gid) <= 10
+                and 0 < wheel_gid_number <= 4_294_967_295
+                and str(wheel_gid_number) == wheel_gid
+            )
+        except (TypeError, ValueError, OverflowError):
+            valid_wheel_gid = False
+        if not valid_wheel_gid:
             mismatches.setdefault("wheel_gid", {
                 "alpine_reference": left.get("wheel_gid"),
                 "rattle_ronin": right.get("wheel_gid"),
