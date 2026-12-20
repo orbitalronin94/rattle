@@ -205,6 +205,7 @@ def build_inventory(
             partitions.append(part)
             if part["major_minor"]:
                 dev_to_path[part["major_minor"]] = child
+                name_to_dev[part["name"]] = part["major_minor"]
         disk["mountpoints"] = mountpoints_by_dev.get(disk["major_minor"] or "", [])
         disk["active_swap"] = False
         disk["partitions"] = partitions
