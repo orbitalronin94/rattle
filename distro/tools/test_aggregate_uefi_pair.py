@@ -31,12 +31,18 @@ def group(group_id, pair_ids, speedups):
             "checks": checks,
             "qemu_version": "QEMU 8.2",
             "disk_sha256": "a" * 64,
+            "boot_seconds": 10.0,
+            "shutdown_seconds": 2.0,
+            "cycle_seconds": 12.0,
             "phase_timings": alpine_phases,
         }
         rattle = {
             "checks": checks,
             "qemu_version": "QEMU 8.2",
             "disk_sha256": "b" * 64,
+            "boot_seconds": 10.0 / speedup,
+            "shutdown_seconds": 2.0 / speedup,
+            "cycle_seconds": 12.0 / speedup,
             "phase_timings": rattle_phases,
         }
         pairs.append({
@@ -47,13 +53,13 @@ def group(group_id, pair_ids, speedups):
             "alpine": alpine,
             "rattle_ronin": rattle,
             "alpine_boot_seconds": 10.0,
-            "rattle_boot_seconds": 9.0,
+            "rattle_boot_seconds": 10.0 / speedup,
             "alpine_shutdown_seconds": 2.0,
-            "rattle_shutdown_seconds": 1.8,
+            "rattle_shutdown_seconds": 2.0 / speedup,
             "alpine_cycle_seconds": 12.0,
-            "rattle_cycle_seconds": 10.8,
-            "boot_speedup": 10.0 / 9.0,
-            "shutdown_speedup": 2.0 / 1.8,
+            "rattle_cycle_seconds": 12.0 / speedup,
+            "boot_speedup": speedup,
+            "shutdown_speedup": speedup,
             "cycle_speedup": speedup,
         })
     return {"pair_group": group_id, "host_runner": f"runner-{group_id}", "pairs": pairs}
@@ -107,6 +113,18 @@ class UefiAggregationTests(unittest.TestCase):
         reports = self.reports()
         reports[0]["pairs"][0]["rattle_ronin"]["cycle_seconds"] = 1.0
         with self.assertRaisesRegex(ValueError, "cycle timing does not equal"):
+            MODULE.summarize(reports)
+
+    def test_tampered_top_level_raw_timing_fails_closed(self):
+        reports = self.reports()
+        reports[0]["pairs"][0]["alpine_boot_seconds"] += 0.25
+        with self.assertRaisesRegex(ValueError, "does not match nested raw timing"):
+            MODULE.summarize(reports)
+
+    def test_tampered_top_level_phase_timing_fails_closed(self):
+        reports = self.reports()
+        reports[0]["pairs"][0]["alpine_phase_timings"]["qemu_start_to_firstboot_prompt_seconds"] += 0.25
+        with self.assertRaisesRegex(ValueError, "does not match nested raw evidence"):
             MODULE.summarize(reports)
 
     def test_tampered_phase_ratio_fails_closed(self):
