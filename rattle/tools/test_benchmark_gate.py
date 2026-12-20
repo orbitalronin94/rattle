@@ -169,6 +169,9 @@ class BenchmarkGateTests(unittest.TestCase):
         self.assertFalse(passed)
         self.assertTrue(any("reported candidate_wins" in item for item in errors))
 
+    def test_oversized_integer_numeric_value_fails_closed(self):
+        self.assertFalse(MODULE.number(10 ** 1000))
+
     def test_non_object_report_fails_closed(self):
         passed, errors, summary = MODULE.evaluate([])
         self.assertFalse(passed)
