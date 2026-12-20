@@ -175,7 +175,7 @@ La decisión está aplazada. Antes de anunciar soporte se probarán dispositivos
 | C0 | Baseline reproducible de Alpine | Parcial |
 | C1 | Imagen D0, arranque y apagado fiables | Superado e integrado: 20/20 en run 50483272297 |
 | C2 | Sistema mínimo utilizable y usuario no-root | PR #30: política doas exacta, root passwd/shadow únicos, un solo UID 0 y wheel con GID único no-root; regresiones en HEAD 94e75db; sin CI; abierta y no integrada |
-| C3 | Instalador y recuperación | PR #32 inventario read-only (WWID, rechazo fail-closed de Btrfs/multidisco, 10 tests; CI pendiente); #33 preflight fail-closed (17 tests; CI pendiente); #36 imagen file-backed UEFI con checks previos verdes; sin escritura física ni rescate |
+| C3 | Instalador y recuperación | PR #32 inventario read-only (WWID, rechazo Btrfs/multidisco, 10 tests); #33 preflight fail-closed (17 tests); builders #30/#40–#46 limitan rm -rf al output canónico y prueban traversal/symlinks; #36 imagen file-backed UEFI con checks previos verdes; CI nuevo pendiente |
 | C4 | Actualizaciones seguras y rollback | Pendiente |
 | C5 | Seguridad y cadena de suministro | SBOM PR #34 endurecido contra rutas absolutas/traversal y aliases duplicados (13 tests definidos); escáner PR #35 con PKCS#8 cifrado, lectura por bloques, límites de bases de cuentas y validación de root UID 0/wheel GID (24 tests); CI de ambos HEAD pendiente; nada integrado |
 | C6 | Integración Rattle + AnTT | Gate pareado endurecido contra NaN/Inf, ratios/resúmenes manipulados y SHA no fijados; 19 tests definidos; workflow stage 0 aún sin ejecutar y sin victoria upstream |
