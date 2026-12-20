@@ -81,6 +81,71 @@ class RootfsPairTests(unittest.TestCase):
         mismatches = MODULE.feature_mismatches(fields, dict(fields))
         self.assertIn("openrc", mismatches)
 
+    def test_different_c2_source_hash_is_not_comparable(self):
+        fields = {
+            "release": "3.25.1", "arch": "x86_64", "packages": "44",
+            "package_manifest_sha256": "a" * 64, "openrc": "present",
+            "kernel": "linux-virt-present", "ronin_core": "RONIN Core 0.1.0",
+            "c2_firstboot": "enabled", "c2_source_sha256": "b" * 64,
+            "root_account": "locked", "wheel_group": "present",
+            "doas_policy": "firstboot-only", "network_config_sha256": "c" * 64,
+            "acpi_handler_sha256": "d" * 64, "acpi_modules": "button-evdev",
+            "login_banner": "issue-no-motd",
+        }
+        changed = dict(fields)
+        changed["c2_source_sha256"] = "e" * 64
+        self.assertIn("c2_source_sha256", MODULE.feature_mismatches(fields, changed))
+
+    def test_network_and_acpi_fingerprints_must_match(self):
+        fields = {
+            "release": "3.25.1", "arch": "x86_64", "packages": "44",
+            "package_manifest_sha256": "a" * 64, "openrc": "present",
+            "kernel": "linux-virt-present", "ronin_core": "RONIN Core 0.1.0",
+            "c2_firstboot": "enabled", "c2_source_sha256": "b" * 64,
+            "root_account": "locked", "wheel_group": "present",
+            "doas_policy": "firstboot-only", "network_config_sha256": "c" * 64,
+            "acpi_handler_sha256": "d" * 64, "acpi_modules": "button-evdev",
+            "login_banner": "issue-no-motd",
+        }
+        changed = dict(fields)
+        changed["network_config_sha256"] = "e" * 64
+        changed["acpi_handler_sha256"] = "f" * 64
+        mismatches = MODULE.feature_mismatches(fields, changed)
+        self.assertIn("network_config_sha256", mismatches)
+        self.assertIn("acpi_handler_sha256", mismatches)
+
+    def test_unlocked_root_and_active_doas_policy_are_not_comparable(self):
+        fields = {
+            "release": "3.25.1", "arch": "x86_64", "packages": "44",
+            "package_manifest_sha256": "a" * 64, "openrc": "present",
+            "kernel": "linux-virt-present", "ronin_core": "RONIN Core 0.1.0",
+            "c2_firstboot": "enabled", "c2_source_sha256": "b" * 64,
+            "root_account": "locked", "wheel_group": "present",
+            "doas_policy": "firstboot-only", "network_config_sha256": "c" * 64,
+            "acpi_handler_sha256": "d" * 64, "acpi_modules": "button-evdev",
+            "login_banner": "issue-no-motd",
+        }
+        changed = dict(fields)
+        changed["root_account"] = "unlocked"
+        changed["doas_policy"] = "preinstalled"
+        mismatches = MODULE.feature_mismatches(fields, changed)
+        self.assertIn("root_account", mismatches)
+        self.assertIn("doas_policy", mismatches)
+
+    def test_missing_feature_hash_fails_closed_even_when_both_sides_match(self):
+        fields = {
+            "release": "3.25.1", "arch": "x86_64", "packages": "44",
+            "package_manifest_sha256": "a" * 64, "openrc": "present",
+            "kernel": "linux-virt-present", "ronin_core": "RONIN Core 0.1.0",
+            "c2_firstboot": "enabled", "c2_source_sha256": "b" * 64,
+            "root_account": "locked", "wheel_group": "present",
+            "doas_policy": "firstboot-only", "network_config_sha256": "",
+            "acpi_handler_sha256": "d" * 64, "acpi_modules": "button-evdev",
+            "login_banner": "issue-no-motd",
+        }
+        mismatches = MODULE.feature_mismatches(fields, dict(fields))
+        self.assertIn("network_config_sha256", mismatches)
+
     def test_probe_parser_keeps_version_value(self):
         output = "release=3.25.1\nronin_core=RONIN Core 0.1.0\n"
         parsed = MODULE.parse_probe(output)
