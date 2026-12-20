@@ -58,6 +58,9 @@ def build_install_plan(
             raise PreflightError(f"Target safety flag {key} is true or unknown; refusing plan.")
     if target.get("holders_resolved") is not True:
         raise PreflightError("Target holder inventory is missing or unresolved; refusing plan.")
+    target_holders = target.get("holders")
+    if not isinstance(target_holders, list) or target_holders:
+        raise PreflightError("Target is held by a stacked block device or holder state is malformed; refusing plan.")
     if target.get("read_only") is not False:
         raise PreflightError("Target read-only state is true or unknown; refusing plan.")
     if target.get("removable") is not True and target.get("removable") is not False:
