@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, BinaryIO
 
 MAX_SHADOW_BYTES = 1024 * 1024
+MAX_ACCOUNT_DB_BYTES = 1024 * 1024
 SCAN_CHUNK_BYTES = 1024 * 1024
 SECRET_OVERLAP_BYTES = 512
 SECRET_PATTERNS = {
@@ -40,9 +41,13 @@ def normalized_member_path(name: str) -> str:
     return normalized
 
 
-def read_member(archive: tarfile.TarFile, member: tarfile.TarInfo) -> bytes:
-    if member.size < 0 or member.size > MAX_SHADOW_BYTES:
-        raise SecretScanError(f"Invalid or oversized /etc/shadow member ({member.size} bytes).")
+def read_member(
+    archive: tarfile.TarFile,
+    member: tarfile.TarInfo,
+    max_bytes: int = MAX_ACCOUNT_DB_BYTES,
+) -> bytes:
+    if member.size < 0 or member.size > max_bytes:
+        raise SecretScanError(f"Invalid or oversized account database member {member.name} ({member.size} bytes).")
     stream: BinaryIO | None = archive.extractfile(member)
     if stream is None:
         raise SecretScanError(f"Cannot read rootfs member {member.name}.")
@@ -77,12 +82,21 @@ def scan_rootfs(rootfs_tar: Path) -> dict[str, Any]:
     try:
         with tarfile.open(rootfs_tar, "r:gz") as archive:
             members = archive.getmembers()
-            shadow_entries = [
-                m for m in members if normalized_member_path(m.name) == "etc/shadow"
+            normalized_members = [
+                (member, normalized_member_path(member.name)) for member in members
             ]
-            if len(shadow_entries) != 1 or not shadow_entries[0].isfile():
-                raise SecretScanError("Rootfs must contain exactly one regular /etc/shadow file and no shadow aliases.")
-            shadow = read_member(archive, shadow_entries[0]).decode("utf-8", errors="strict")
+
+            def unique_regular_member(path: str) -> tarfile.TarInfo:
+                entries = [member for member, normalized in normalized_members if normalized == path]
+                if len(entries) != 1 or not entries[0].isfile():
+                    raise SecretScanError(
+                        f"Rootfs must contain exactly one regular {path} file and no aliases."
+                    )
+                return entries[0]
+
+            shadow = read_member(
+                archive, unique_regular_member("etc/shadow"), MAX_SHADOW_BYTES
+            ).decode("utf-8", errors="strict")
             root_entries = [line.split(":") for line in shadow.splitlines() if line.startswith("root:")]
             if len(root_entries) != 1 or len(root_entries[0]) < 2:
                 raise SecretScanError("Root account entry is missing or ambiguous in /etc/shadow.")
@@ -90,11 +104,35 @@ def scan_rootfs(rootfs_tar: Path) -> dict[str, Any]:
             if not root_hash.startswith(("!", "*")):
                 raise SecretScanError("Root account is not locked.")
 
+            passwd_text = read_member(
+                archive, unique_regular_member("etc/passwd")
+            ).decode("utf-8", errors="strict")
+            passwd_entries = [line.split(":") for line in passwd_text.splitlines() if line]
+            if any(len(entry) != 7 for entry in passwd_entries):
+                raise SecretScanError("Malformed /etc/passwd entry.")
+            root_passwd = [entry for entry in passwd_entries if entry[0] == "root"]
+            uid_zero = [entry for entry in passwd_entries if entry[2] == "0"]
+            if len(root_passwd) != 1 or root_passwd[0][2] != "0" or len(uid_zero) != 1 or uid_zero[0][0] != "root":
+                raise SecretScanError("Root passwd identity is missing, duplicated, or has a UID-0 alias.")
+
+            group_text = read_member(
+                archive, unique_regular_member("etc/group")
+            ).decode("utf-8", errors="strict")
+            group_entries = [line.split(":") for line in group_text.splitlines() if line]
+            if any(len(entry) != 4 for entry in group_entries):
+                raise SecretScanError("Malformed /etc/group entry.")
+            wheel_entries = [entry for entry in group_entries if entry[0] == "wheel"]
+            if len(wheel_entries) != 1 or not wheel_entries[0][2].isdigit() or wheel_entries[0][2] == "0":
+                raise SecretScanError("Wheel group is missing, duplicated, or has an invalid/root GID.")
+            wheel_gid = wheel_entries[0][2]
+            if sum(entry[2] == wheel_gid for entry in group_entries) != 1:
+                raise SecretScanError("Wheel group GID is shared by another group.")
+
             doas_policy = [
-                normalized_member_path(m.name)
-                for m in members
-                if normalized_member_path(m.name) == "etc/doas.conf"
-                or normalized_member_path(m.name).startswith("etc/doas.d")
+                normalized
+                for _, normalized in normalized_members
+                if normalized == "etc/doas.conf"
+                or normalized.startswith("etc/doas.d")
             ]
             if doas_policy:
                 raise SecretScanError(
@@ -117,6 +155,8 @@ def scan_rootfs(rootfs_tar: Path) -> dict[str, Any]:
                 "schema": "rattle-ronin-rootfs-secret-scan-v1",
                 "passed": True,
                 "root_account_locked": True,
+                "root_uid_zero_unique": True,
+                "wheel_group_unique": True,
                 "doas_policy_absent": True,
                 "scanned_regular_files": scanned_files,
                 "secret_findings": 0,
