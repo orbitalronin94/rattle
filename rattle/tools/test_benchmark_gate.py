@@ -58,7 +58,7 @@ def sample_report(wins=10, ties=0, losses=0, valid=10):
             "ties": ties,
             "candidate_losses": losses,
             "candidate_speedup": {
-                "median": 1.10 if losses == 0 and ties == 0 else 1.0,
+                "median": __import__("statistics").median(p["candidate_speedup"] for p in pairs),
                 "min": min((p["candidate_speedup"] for p in pairs), default=None),
             },
             "candidate_memory_ratio": {"median": 1.05},
@@ -145,6 +145,34 @@ class BenchmarkGateTests(unittest.TestCase):
         passed, errors, _ = MODULE.evaluate(report)
         self.assertFalse(passed)
         self.assertTrue(any("contiguous range" in item for item in errors))
+
+    def test_non_finite_wall_time_is_rejected(self):
+        report = sample_report()
+        report["paired_comparison"]["pairs"][0]["baseline_wall_seconds"] = float("inf")
+        report["samples"][0]["wall_seconds"] = float("inf")
+        passed, errors, _ = MODULE.evaluate(report)
+        self.assertFalse(passed)
+        self.assertTrue(any("invalid wall-time" in item for item in errors))
+
+    def test_tampered_pair_speedup_is_rejected(self):
+        report = sample_report()
+        report["paired_comparison"]["pairs"][0]["candidate_speedup"] = 99.0
+        passed, errors, _ = MODULE.evaluate(report)
+        self.assertFalse(passed)
+        self.assertTrue(any("reported speedup does not match" in item for item in errors))
+
+    def test_tampered_report_summary_is_rejected(self):
+        report = sample_report()
+        report["paired_comparison"]["candidate_wins"] = 9
+        passed, errors, _ = MODULE.evaluate(report)
+        self.assertFalse(passed)
+        self.assertTrue(any("reported candidate_wins" in item for item in errors))
+
+    def test_non_object_report_fails_closed(self):
+        passed, errors, summary = MODULE.evaluate([])
+        self.assertFalse(passed)
+        self.assertTrue(errors)
+        self.assertFalse(summary["passed"])
 
     def test_raw_sample_metrics_must_match_paired_row(self):
         report = sample_report()
