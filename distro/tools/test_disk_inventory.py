@@ -137,6 +137,36 @@ class DiskInventoryTests(unittest.TestCase):
         self.assertFalse(result["root_backing_resolved"])
         self.assertFalse(any(d["backs_root"] for d in result["devices"]))
 
+    def test_btrfs_root_fails_closed_even_when_mountinfo_names_one_device(self):
+        self.mountinfo.write_text(
+            "36 25 8:2 / / rw,relatime - btrfs /dev/sda2 rw\n",
+            encoding="utf-8",
+        )
+        result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
+        self.assertFalse(result["root_backing_resolved"])
+        self.assertFalse(any(d["backs_root"] for d in result["devices"]))
+
+    def test_unsupported_boot_filesystem_fails_closed(self):
+        self.mountinfo.write_text(
+            "36 25 253:0 / / rw,relatime - ext4 /dev/dm-0 rw\n"
+            "37 25 8:1 / /boot/efi rw,relatime - btrfs /dev/sda1 rw\n",
+            encoding="utf-8",
+        )
+        result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
+        self.assertFalse(result["boot_backing_resolved"])
+
+    def test_swap_file_on_multidevice_filesystem_fails_closed(self):
+        self.mountinfo.write_text(
+            "36 25 8:2 / / rw,relatime - btrfs /dev/sda2 rw\n",
+            encoding="utf-8",
+        )
+        self.swaps.write_text(
+            "Filename Type Size Used Priority\n/swapfile file 1024 0 -2\n",
+            encoding="utf-8",
+        )
+        result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
+        self.assertFalse(result["swap_backing_resolved"])
+
     def test_loop_device_is_not_mistaken_for_a_physical_root_disk(self):
         loop = self.sys_block / "loop0"
         loop.mkdir()
