@@ -177,7 +177,7 @@ La decisión está aplazada. Antes de anunciar soporte se probarán dispositivos
 | C2 | Sistema mínimo utilizable y usuario no-root | Implementación en PR #30; abierta y no integrada en main |
 | C3 | Instalador y recuperación | Imagen de instalación respaldada por archivo en PR #36; abierta; instalación física y recuperación aún pendientes |
 | C4 | Actualizaciones seguras y rollback | Pendiente |
-| C5 | Seguridad y cadena de suministro | SBOM en PR #34; escáner de secretos en PR #35 ampliado con detección de PKCS#8 cifrado y lectura por bloques; CI del HEAD actual pendiente; nada integrado |
+| C5 | Seguridad y cadena de suministro | SBOM en PR #34; escáner PR #35 ampliado con PKCS#8 cifrado, lectura por bloques, límite de shadow y rechazo de aliases symlink/duplicados; CI del HEAD actual pendiente; nada integrado |
 | C6 | Integración Rattle + AnTT | Auditoría y torneo de caché AnTT stage 0 preparados; sin ejecución ni victoria; integración pendiente |
 | C7 | RONIN Core como herramienta de la distro | Runtime, APK y smoke guest; suite funcional ampliada pendiente |
 | C8 | Torneo de rendimiento | No aceptado: PR #46 corrige equivalencia y añade instrumentación; matriz pendiente de CI válida |
@@ -383,7 +383,7 @@ The decision is deferred. Before announcing support, real ARM64 devices will be 
 | C2 | Usable minimal system and non-root user | Implementation in PR #30; open and not merged into main |
 | C3 | Installer and recovery | File-backed install image in PR #36; open; physical installation and recovery remain pending |
 | C4 | Safe updates and rollback | Pending |
-| C5 | Security and supply chain | SBOM in PR #34; PR #35 scanner now detects encrypted PKCS#8 and scans incrementally; CI for current HEAD pending; nothing merged |
+| C5 | Security and supply chain | SBOM in PR #34; PR #35 scanner now detects encrypted PKCS#8, scans incrementally, bounds shadow size, and rejects shadow symlink/duplicate aliases; current-head CI pending; nothing merged |
 | C6 | Rattle + AnTT integration | AnTT stage-0 cache audit and tournament prepared; not run and no win claimed; integration pending |
 | C7 | RONIN Core as a distribution tool | Runtime, APK, and guest smoke test; expanded functional suite pending |
 | C8 | Performance tournament | Not accepted: PR #46 corrects equivalence and adds instrumentation; valid CI matrix still pending |
