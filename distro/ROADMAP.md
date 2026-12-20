@@ -93,7 +93,7 @@ Nunca se mezclarán resultados de A y B. / Results from A and B must never be mi
 
 **Aceptación / Acceptance:** login no-root, elevación autenticada, reinicio persistente y pruebas de interrupción/manipulación del marcador. / Non-root login, authenticated elevation, persistence across reboot, and interrupted-setup/marker-tampering tests.
 
-**Estado / Status: PENDIENTE / PENDING.** El diseño de primer arranque está documentado en PR #26; no se implementa hasta cerrar C1. / First-boot design is documented in PR #26; implementation waits for C1.
+**Estado / Status: IMPLEMENTADO EN PR #30; PENDIENTE DE INTEGRAR / IMPLEMENTED IN PR #30; PENDING INTEGRATION.** La implementación crea un usuario local interactivo, mantiene root bloqueado, configura `doas` mínimo para `wheel`, protege el marcador de primer arranque y permite reanudar tras una configuración interrumpida. El run [50486092003](https://github.com/orbitalronin94/rattle/actions/runs/50486092003) pasó 20/20 ciclos UEFI/QEMU: cinco primeros arranques provisionaron usuario y los 15 siguientes omitieron el asistente; todos verificaron DHCP, login no-root, `doas` autenticado, ausencia de eco de contraseña, ACPI y apagado limpio. PR #30 sigue abierta y aún no está integrada en `main`; la integración requiere revisión y CI sobre la rama resultante. / The implementation creates an interactive local user, keeps root locked, configures minimal `doas` access for `wheel`, protects the first-boot marker, and resumes safely after interrupted setup. Run [50486092003](https://github.com/orbitalronin94/rattle/actions/runs/50486092003) passed 20/20 UEFI/QEMU cycles: five first boots provisioned a user and the next 15 bypassed the wizard; all verified DHCP, non-root login, authenticated `doas`, no password echo, ACPI, and clean shutdown. PR #30 remains open and is not yet integrated into `main`; integration requires review and CI on the resulting branch.
 
 ### C3 — Instalador y recuperación / Installer and recovery
 
@@ -322,8 +322,8 @@ C5 comienza como trabajo transversal desde ahora: no se pospone hasta el final. 
 | Rootfs Alpine 3.25 / Alpine rootfs | Build CI pasa / CI build passes |
 | Disco GPT/UEFI / GPT/UEFI disk | Build CI pasa; guest boot previously demonstrated / CI build passes; guest boot previously demonstrated |
 | C1 20 ciclos ACPI / C1 20 ACPI cycles | 20/20 completos; CI SUCCESS / 20/20 complete; CI SUCCESS |
-| C2 primer usuario / First user | Diseño en PR #26; implementación desbloqueada tras integrar C1 / Design in PR #26; implementation unblocked after C1 integration |
+| C2 primer usuario / First user | Implementación en PR #30; 20/20 ciclos UEFI/QEMU; pendiente de integrar en main / Implementation in PR #30; 20/20 UEFI/QEMU cycles; pending integration into main |
 | Android v1 | Objetivo opcional; Termux/proot vs rooted chroot sin decidir / Optional target; Termux/proot vs rooted chroot undecided |
 | C0/C8 benchmarks | Container baseline only; feature-equivalent and UEFI pair tests still needed / Solo baseline de contenedor; faltan comparación equivalente y boot UEFI pareado |
 
-**Siguiente acción ejecutable / Next executable action:** C1 ha superado su gate y PR #24 está integrada. Revisar la especificación C2 y comenzar su implementación en una rama aislada. / C1 has passed its gate and PR #24 is merged. Review the C2 specification and begin implementation on an isolated branch.
+**Siguiente acción ejecutable / Next executable action:** Revisar e integrar PR #30 como cierre de C2, conservando su evidencia 20/20 y repitiendo CI sobre la rama integrada. Después, continuar la secuencia C3/C5 ya abierta en PR #31–#36 sin declarar completados los hitos que aún no estén integrados y probados. / Review and integrate PR #30 to close C2, preserve its 20/20 evidence, and rerun CI on the integrated branch. Then continue the C3/C5 sequence already open in PRs #31–#36 without marking milestones complete until they are integrated and tested.
