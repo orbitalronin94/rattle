@@ -33,6 +33,7 @@ class DiskInventoryTests(unittest.TestCase):
         self._write(dm / "removable", "0")
         (dm / "slaves").mkdir()
         (dm / "slaves" / "sda2").symlink_to(self.sys_block / "sda" / "sda2")
+        (self.sys_block / "sda" / "sda2" / "holders" / "dm-0").symlink_to(dm)
 
         self.mountinfo.write_text(
             "36 25 253:0 / / rw,relatime - ext4 /dev/dm-0 rw\n"
@@ -66,6 +67,7 @@ class DiskInventoryTests(unittest.TestCase):
         self._write(device / "serial", serial)
         self._write(device / "wwid", f"wwn-{serial}")
         self._write(device / "transport", "virtio")
+        (node / "holders").mkdir()
         return node
 
     def _partition(self, disk, name, dev, sectors, start, number):
@@ -77,6 +79,7 @@ class DiskInventoryTests(unittest.TestCase):
         self._write(node / "removable", "0")
         self._write(node / "partition", number)
         self._write(node / "start", start)
+        (node / "holders").mkdir()
         return node
 
     def test_inventory_maps_root_and_boot_to_physical_disk(self):
@@ -166,6 +169,16 @@ class DiskInventoryTests(unittest.TestCase):
         )
         result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
         self.assertFalse(result["swap_backing_resolved"])
+
+    def test_unmounted_disk_with_a_stacked_device_holder_is_reported(self):
+        part = self.sys_block / "sdb" / "sdb2"
+        (part / "holders" / "dm-9").symlink_to(self.sys_block / "dm-0")
+        result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
+        by_name = {item["name"]: item for item in result["devices"]}
+        self.assertTrue(by_name["sdb"]["holders_resolved"])
+        self.assertTrue(by_name["sdb"]["has_holders"])
+        sdb_parts = {item["name"]: item for item in by_name["sdb"]["partitions"]}
+        self.assertEqual(sdb_parts["sdb2"]["holders"], ["dm-9"])
 
     def test_virtual_device_mapper_is_not_an_install_target(self):
         result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
