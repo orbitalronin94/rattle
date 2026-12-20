@@ -35,11 +35,16 @@ if [ -z "$ROOT" ] && [ ! -t 0 ]; then
 fi
 
 root_is_locked() {
-  root_hash="$(awk -F: '$1 == "root" { print $2; exit }' "$SHADOW_FILE")"
-  case "$root_hash" in
-    '!'*|'*') return 0 ;;
-    *) return 1 ;;
-  esac
+  # A duplicate root entry is ambiguous even if the first hash is locked.
+  awk -F: '$1 == "root" { count++; hash=$2 }
+    END { exit !(count == 1 && (hash ~ /^!/ || hash ~ /^\\*/)) }' "$SHADOW_FILE"
+}
+
+account_records_are_unique() {
+  name="$1"
+  passwd_count="$(awk -F: -v name="$name" '$1 == name { count++ } END { print count+0 }' "$PASSWD_FILE")"
+  shadow_count="$(awk -F: -v name="$name" '$1 == name { count++ } END { print count+0 }' "$SHADOW_FILE")"
+  [ "$passwd_count" = "1" ] && [ "$shadow_count" = "1" ]
 }
 
 user_hash() {
@@ -83,6 +88,7 @@ doas_policy_is_exact() {
 validate_account() {
   name="$1"
   user_exists "$name" || return 1
+  account_records_are_unique "$name" || return 1
   account_record="$(awk -F: -v name="$name" '$1 == name { print $3 ":" $6 ":" $7; exit }' "$PASSWD_FILE")"
   uid="${account_record%%:*}"
   account_tail="${account_record#*:}"
@@ -146,6 +152,10 @@ while [ "$attempt" -lt 3 ]; do
     continue
   fi
   if user_exists "$username"; then
+    account_records_are_unique "$username" || {
+      printf '%s\\n' 'Existing account has ambiguous passwd/shadow records.'
+      continue
+    }
     account_record="$(awk -F: -v name="$username" '$1 == name { print $3 ":" $6 ":" $7; exit }' "$PASSWD_FILE")"
     uid="${account_record%%:*}"
     account_tail="${account_record#*:}"
