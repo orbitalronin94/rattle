@@ -11,6 +11,20 @@ import subprocess
 import sys
 from pathlib import Path
 
+REQUIRED_PHASE_KEYS = frozenset({
+    "qemu_start_to_serial_connect_seconds",
+    "qemu_start_to_firstboot_prompt_seconds",
+    "firstboot_prompt_wait_seconds",
+    "username_to_password_prompt_seconds",
+    "password_to_retype_prompt_seconds",
+    "firstboot_prompt_to_complete_seconds",
+    "qemu_start_to_login_prompt_seconds",
+    "firstboot_complete_to_login_prompt_seconds",
+    "login_prompt_wait_seconds",
+    "login_prompt_to_authenticated_doas_seconds",
+    "qemu_start_to_authenticated_doas_seconds",
+})
+
 ROOT = Path(__file__).resolve().parents[2]
 SMOKE = ROOT / "distro/tools/rattle_uefi_smoke.py"
 PAIR_GROUP = int(os.environ.get("PAIR_GROUP", "1"))
@@ -32,7 +46,7 @@ def strict_boot_gate(samples: list[dict]) -> dict:
 
     phase_key_sets = [set(item.get("phase_speedups") or {}) for item in samples]
     phase_keys = phase_key_sets[0] if phase_key_sets else set()
-    phase_shape_valid = bool(phase_keys) and all(keys == phase_keys for keys in phase_key_sets)
+    phase_shape_valid = phase_key_sets and phase_keys == REQUIRED_PHASE_KEYS and all(keys == REQUIRED_PHASE_KEYS for keys in phase_key_sets)
     phase_gates = {}
     if phase_shape_valid:
         for key in sorted(phase_keys):
@@ -141,6 +155,8 @@ def main() -> int:
             observed[side] = run_side(side, image, pair)
         alpine = observed["alpine"]
         rattle = observed["rattle_ronin"]
+        if set(alpine["phase_timings"]) != REQUIRED_PHASE_KEYS or set(rattle["phase_timings"]) != REQUIRED_PHASE_KEYS:
+            raise RuntimeError("paired images did not emit the complete required phase timing set")
         samples.append({
             "pair": pair,
             "first": order[0],
@@ -157,8 +173,8 @@ def main() -> int:
             "rattle_phase_timings": rattle["phase_timings"],
             "phase_speedups": {
                 key: alpine["phase_timings"][key] / rattle["phase_timings"][key]
-                for key in alpine["phase_timings"]
-                if key in rattle["phase_timings"] and rattle["phase_timings"][key] > 0
+                for key in sorted(REQUIRED_PHASE_KEYS)
+                if rattle["phase_timings"][key] > 0
             },
             "alpine": alpine,
             "rattle_ronin": rattle,
