@@ -17,18 +17,33 @@ def validate(report: dict[str, Any]) -> tuple[bool, dict[str, Any]]:
     baseline = str((report.get("baseline") or {}).get("label", "upstream"))
     candidate = str((report.get("candidate") or {}).get("label", "ronin"))
     grouped: dict[int, dict[str, str]] = {}
+    seen_samples: set[tuple[int, str]] = set()
     errors: list[str] = []
+    samples = report.get("samples", [])
+    if not isinstance(samples, list):
+        return False, {"passed": False, "errors": ["samples must be a list"]}
 
-    for sample in report.get("samples", []):
+    for sample in samples:
+        if not isinstance(sample, dict):
+            errors.append("sample entry must be an object")
+            continue
         label = str(sample.get("label"))
         try:
             pair_index = int(sample["pair_index"])
         except (KeyError, TypeError, ValueError):
             errors.append("sample missing a valid pair index")
             continue
+        if pair_index < 1:
+            errors.append(f"invalid pair index: {pair_index}")
+            continue
         if label not in (baseline, candidate):
             errors.append(f"unexpected sample label: {label}")
             continue
+        sample_key = (pair_index, label)
+        if sample_key in seen_samples:
+            errors.append(f"duplicate {label} sample in pair {pair_index}")
+            continue
+        seen_samples.add(sample_key)
         if sample.get("exit_code") != 0 or sample.get("timed_out") is not False:
             errors.append(f"{label} pair {pair_index} did not complete successfully")
             continue
@@ -68,6 +83,13 @@ def validate(report: dict[str, Any]) -> tuple[bool, dict[str, Any]]:
             errors.append(f"stage-0 compiler artifacts differ in pair {pair_index}")
 
     expected_pairs = int((report.get("paired_comparison") or {}).get("attempted_pairs", 0))
+    if expected_pairs < 1:
+        errors.append("report must declare at least one attempted pair")
+    if len(samples) != expected_pairs * 2:
+        errors.append(f"raw sample count ({len(samples)}) does not equal two samples per attempted pair ({expected_pairs * 2})")
+    expected_pair_ids = set(range(1, expected_pairs + 1))
+    if set(grouped) != expected_pair_ids:
+        errors.append("raw samples do not cover each attempted pair exactly once")
     if len(comparisons) != expected_pairs:
         errors.append(f"validated hash pairs ({len(comparisons)}) do not match attempted pairs ({expected_pairs})")
 
