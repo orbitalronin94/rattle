@@ -122,10 +122,12 @@ def scan_rootfs(rootfs_tar: Path) -> dict[str, Any]:
             if any(len(entry) != 4 for entry in group_entries):
                 raise SecretScanError("Malformed /etc/group entry.")
             wheel_entries = [entry for entry in group_entries if entry[0] == "wheel"]
-            if len(wheel_entries) != 1 or not wheel_entries[0][2].isdigit() or wheel_entries[0][2] == "0":
+            if len(wheel_entries) != 1 or not wheel_entries[0][2].isdigit():
                 raise SecretScanError("Wheel group is missing, duplicated, or has an invalid/root GID.")
-            wheel_gid = wheel_entries[0][2]
-            if sum(entry[2] == wheel_gid for entry in group_entries) != 1:
+            wheel_gid = int(wheel_entries[0][2])
+            if wheel_gid <= 0 or wheel_entries[0][2] != str(wheel_gid):
+                raise SecretScanError("Wheel group is missing, duplicated, or has an invalid/root GID.")
+            if sum(entry[2].isdigit() and int(entry[2]) == wheel_gid for entry in group_entries) != 1:
                 raise SecretScanError("Wheel group GID is shared by another group.")
 
             doas_policy = [
