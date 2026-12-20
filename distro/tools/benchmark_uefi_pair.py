@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import platform
 import statistics
@@ -25,9 +26,9 @@ def strict_boot_gate(samples: list[dict]) -> dict:
 
     # Every required phase is its own acceptance cell. A fast shutdown must
     # never hide a slower boot, and no sub-stage may be hidden by a faster total.
-    boot_passed = bool(samples) and all(value > 1.0 for value in boot_speedups)
-    shutdown_passed = bool(samples) and all(value > 1.0 for value in shutdown_speedups)
-    cycle_passed = bool(samples) and all(value > 1.0 for value in cycle_speedups)
+    boot_passed = bool(samples) and all(math.isfinite(value) and value > 1.0 for value in boot_speedups)
+    shutdown_passed = bool(samples) and all(math.isfinite(value) and value > 1.0 for value in shutdown_speedups)
+    cycle_passed = bool(samples) and all(math.isfinite(value) and value > 1.0 for value in cycle_speedups)
 
     phase_key_sets = [set(item.get("phase_speedups") or {}) for item in samples]
     phase_keys = phase_key_sets[0] if phase_key_sets else set()
@@ -37,7 +38,7 @@ def strict_boot_gate(samples: list[dict]) -> dict:
         for key in sorted(phase_keys):
             ratios = [float(item["phase_speedups"][key]) for item in samples]
             phase_gates[key] = {
-                "passed": all(value > 1.0 for value in ratios),
+                "passed": all(math.isfinite(value) and value > 1.0 for value in ratios),
                 "wins": sum(value > 1.0 for value in ratios),
                 "ties": sum(value == 1.0 for value in ratios),
                 "losses": sum(value < 1.0 for value in ratios),
