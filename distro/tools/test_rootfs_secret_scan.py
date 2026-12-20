@@ -22,6 +22,8 @@ class RootfsSecretScanTests(unittest.TestCase):
     def clean_files(self):
         return {
             "./etc/shadow": "root:!:20000:0:99999:7:::" + "\n",
+            "./etc/passwd": "root:x:0:0:root:/root:/bin/ash\n",
+            "./etc/group": "root:x:0:\nwheel:x:10:root\n",
             "./etc/apk/keys/alpine.rsa.pub": "-----BEGIN CERTIFICATE-----\npublic-key-only\n-----END CERTIFICATE-----\n",
             "./usr/bin/ronin-core": b"binary payload",
         }
@@ -41,6 +43,49 @@ class RootfsSecretScanTests(unittest.TestCase):
         files["./etc/shadow"] = b"root:!:20000:0:99999:7:::\n" + (b"x" * (1024 * 1024))
         temp, path = self.make_archive(files)
         with temp, self.assertRaises(SecretScanError):
+            scan_rootfs(path)
+
+    def test_missing_passwd_or_group_database_is_rejected(self):
+        for path in ("./etc/passwd", "./etc/group"):
+            files = self.clean_files()
+            del files[path]
+            temp, archive_path = self.make_archive(files)
+            with temp, self.subTest(path=path), self.assertRaises(SecretScanError):
+                scan_rootfs(archive_path)
+
+    def test_duplicate_root_passwd_record_is_rejected(self):
+        files = self.clean_files()
+        files["./etc/passwd"] += "root:x:0:0:root:/root:/bin/ash\n"
+        temp, path = self.make_archive(files)
+        with temp, self.assertRaisesRegex(SecretScanError, "UID-0 alias"):
+            scan_rootfs(path)
+
+    def test_second_uid_zero_account_is_rejected(self):
+        files = self.clean_files()
+        files["./etc/passwd"] += "toor:x:0:0:root:/root:/bin/ash\n"
+        temp, path = self.make_archive(files)
+        with temp, self.assertRaisesRegex(SecretScanError, "UID-0 alias"):
+            scan_rootfs(path)
+
+    def test_duplicate_wheel_group_is_rejected(self):
+        files = self.clean_files()
+        files["./etc/group"] += "wheel:x:11:other\n"
+        temp, path = self.make_archive(files)
+        with temp, self.assertRaisesRegex(SecretScanError, "Wheel group"):
+            scan_rootfs(path)
+
+    def test_wheel_gid_zero_is_rejected(self):
+        files = self.clean_files()
+        files["./etc/group"] = files["./etc/group"].replace("wheel:x:10:", "wheel:x:0:")
+        temp, path = self.make_archive(files)
+        with temp, self.assertRaisesRegex(SecretScanError, "Wheel group"):
+            scan_rootfs(path)
+
+    def test_wheel_gid_alias_is_rejected(self):
+        files = self.clean_files()
+        files["./etc/group"] += "staff:x:10:other\n"
+        temp, path = self.make_archive(files)
+        with temp, self.assertRaisesRegex(SecretScanError, "Wheel group GID"):
             scan_rootfs(path)
 
     def test_unlocked_root_account_is_rejected(self):
