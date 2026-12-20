@@ -52,6 +52,16 @@ class RootfsSecretScanTests(unittest.TestCase):
         with temp, self.assertRaises(SecretScanError):
             scan_rootfs(path)
 
+    def test_encrypted_pkcs8_private_key_is_rejected(self):
+        files = self.clean_files()
+        files["./etc/ssl/private/encrypted.key"] = (
+            "-----BEGIN ENCRYPTED PRIVATE KEY-----\\nnot-a-real-key\\n"
+            "-----END ENCRYPTED PRIVATE KEY-----\\n"
+        )
+        temp, path = self.make_archive(files)
+        with temp, self.assertRaises(SecretScanError):
+            scan_rootfs(path)
+
     def test_github_token_is_rejected(self):
         files = self.clean_files()
         token = "ghp_" + ("a" * 32)
