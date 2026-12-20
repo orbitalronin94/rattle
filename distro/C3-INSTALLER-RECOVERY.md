@@ -2,9 +2,9 @@
 
 ## Status / Estado
 
-**ES:** Documento de diseño y prototipos de preflight, no instalador implementado. Se apoya en el rootfs Alpine 3.25, el disco GPT/UEFI de laboratorio y el flujo C2 de primer usuario (20/20 QEMU). PR #32 aporta inventario read-only (7 tests); PR #33 añade un plan dry-run con destino explícito y 13 tests. Run [50488644728](https://github.com/orbitalronin94/rattle/actions/runs/50488644728) pasa compilación, ambas suites e inspección read-only de nueve dispositivos. No se acepta confirmación ni se escribe ningún disco.
+**ES:** Diseño y prototipos read-only/dry-run, no instalador implementado. PR #32 define 13 tests y excluye dm/md/loop/ram/zram de los targets; sigue backing y registra holders. PR #33 define 19 tests y rechaza discos o particiones con holders (LVM/RAID/device-mapper). Los HEADs actuales no tienen CI; el run 50488644728 solo valida revisiones anteriores (7/13 tests). El inventario cubre únicamente /proc/self/mountinfo del namespace actual. No se acepta confirmación ni se escribe ningún disco.
 
-**EN:** Design and preflight prototypes, not an implemented installer. It builds on the Alpine 3.25 rootfs, the laboratory GPT/UEFI disk, and the C2 first-user flow (20/20 QEMU). PR #32 provides a read-only inventory (7 tests); PR #33 adds an explicit-target dry-run plan and 13 tests. Run [50488644728](https://github.com/orbitalronin94/rattle/actions/runs/50488644728) passes compilation, both suites, and read-only inspection of nine devices. No confirmation is accepted and no disk is written.
+**EN:** Read-only/dry-run prototypes, not an implemented installer. PR #32 defines 13 tests and excludes dm/md/loop/ram/zram from targets; it follows backing and records holders. PR #33 defines 19 tests and rejects disks or partitions with holders (LVM/RAID/device-mapper). Current heads have no CI; run 50488644728 validates earlier revisions only (7/13 tests). Inventory covers only /proc/self/mountinfo in the current namespace. No confirmation is accepted and no disk is written.
 
 ## Goals / Objetivos
 
@@ -141,6 +141,12 @@ The output declares `writes_authorized=false` and `destructive_operations_perfor
 - Verificar DHCP, hostname, asistente de primer usuario, login no-root, doas autenticado, RONIN Core y apagado limpio.
 - Repetir la instalación desde un destino vacío al menos diez veces en dos entornos de runner independientes antes de declararla reproducible.
 - Mantener soporte de hardware físico como NOT TESTED hasta que un dispositivo real supere la matriz.
+
+## Current inventory safety scope / Alcance actual de seguridad del inventario
+
+**ES:** Los dispositivos virtuales dm/md/loop/ram/zram no aparecen como discos destino. El inventario sigue sus slaves para identificar los discos físicos que respaldan root/boot/swap y registra los holders de cada disco y partición. El preflight rechaza cualquier target con holders, estado de holders desconocido o partición con holders; así no se ofrece un PV de LVM ni un miembro RAID como disco vacío. El alcance de montaje sigue limitado al namespace actual y debe ampliarse antes de habilitar escrituras.
+
+**EN:** Virtual dm/md/loop/ram/zram devices are not exposed as target disks. The inventory follows their slaves to identify physical disks backing root/boot/swap and records holders on each disk and partition. Preflight rejects any target with holders, unknown holder state, or a partition with holders; this prevents an LVM PV or RAID member from being presented as an empty disk. Mount inspection remains limited to the current namespace and must be expanded before enabling writes.
 
 ## Recovery design / Diseño de recuperación
 
