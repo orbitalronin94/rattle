@@ -53,6 +53,9 @@ if [ -f /etc/issue ] && [ ! -e /etc/motd ]; then echo login_banner=issue-no-motd
 REQUIRED_EQUIVALENCE_FIELDS = (
     "release", "arch", "packages", "package_manifest_sha256",
     "openrc", "kernel", "ronin_core",
+    "c2_firstboot", "c2_source_sha256", "root_account", "wheel_group",
+    "doas_policy", "network_config_sha256", "acpi_handler_sha256",
+    "acpi_modules", "login_banner",
 )
 
 
@@ -85,6 +88,12 @@ def feature_mismatches(left: dict[str, str], right: dict[str, str]) -> dict[str,
     required_values = {
         "openrc": "present",
         "kernel": "linux-virt-present",
+        "c2_firstboot": "enabled",
+        "root_account": "locked",
+        "wheel_group": "present",
+        "doas_policy": "firstboot-only",
+        "acpi_modules": "button-evdev",
+        "login_banner": "issue-no-motd",
     }
     # C2 is an explicit fail-closed invariant: equally incomplete images
     # are not a valid baseline.
@@ -106,12 +115,16 @@ def feature_mismatches(left: dict[str, str], right: dict[str, str]) -> dict[str,
                 "alpine_reference": left.get("ronin_core"),
                 "rattle_ronin": right.get("ronin_core"),
             })
-        package_hash = label.get("package_manifest_sha256", "")
-        if len(package_hash) != 64 or any(ch not in "0123456789abcdef" for ch in package_hash.lower()):
-            mismatches.setdefault("package_manifest_sha256", {
-                "alpine_reference": left.get("package_manifest_sha256"),
-                "rattle_ronin": right.get("package_manifest_sha256"),
-            })
+        for hash_field in (
+            "package_manifest_sha256", "c2_source_sha256",
+            "network_config_sha256", "acpi_handler_sha256",
+        ):
+            digest = label.get(hash_field, "")
+            if len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest.lower()):
+                mismatches.setdefault(hash_field, {
+                    "alpine_reference": left.get(hash_field),
+                    "rattle_ronin": right.get(hash_field),
+                })
         try:
             if int(label.get("packages", "0")) <= 0:
                 raise ValueError
