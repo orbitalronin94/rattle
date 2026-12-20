@@ -52,8 +52,11 @@ def evaluate(
     runner_label = (report.get("runner") or {}).get("label")
     if not runner_label:
         errors.append("runner label is required")
-    if report.get("cache_state_label") not in ("cold", "warm"):
-        errors.append("cache state must be explicitly cold or warm")
+    cache_state = report.get("cache_state_label")
+    if cache_state not in ("cold", "warm", "variant-specific"):
+        errors.append("cache state must be explicitly cold, warm, or variant-specific")
+    if cache_state == "variant-specific" and not isinstance(report.get("variant_environment_overrides"), dict):
+        errors.append("variant-specific cache state requires declared per-variant environment overrides")
 
     variant_environment = report.get("variant_environment_overrides")
     if variant_environment is not None:
