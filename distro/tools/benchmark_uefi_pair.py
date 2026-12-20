@@ -19,29 +19,39 @@ RONIN_IMAGE = Path(os.environ.get("RONIN_DISK_IMAGE", "out/rattle/rattle-ronin-u
 
 
 def strict_boot_gate(samples: list[dict]) -> dict:
-    cycle_speedups = [item["cycle_speedup"] for item in samples]
-    boot_speedups = [item["boot_speedup"] for item in samples]
-    shutdown_speedups = [item["shutdown_speedup"] for item in samples]
+    cycle_speedups = [float(item["cycle_speedup"]) for item in samples]
+    boot_speedups = [float(item["boot_speedup"]) for item in samples]
+    shutdown_speedups = [float(item["shutdown_speedup"]) for item in samples]
+
+    # Every required phase is its own acceptance cell. A fast shutdown must
+    # never hide a slower boot, and vice versa.
+    boot_passed = bool(samples) and all(value > 1.0 for value in boot_speedups)
+    shutdown_passed = bool(samples) and all(value > 1.0 for value in shutdown_speedups)
     cycle_passed = bool(samples) and all(value > 1.0 for value in cycle_speedups)
     boot_median = statistics.median(boot_speedups) if samples else 0.0
     shutdown_median = statistics.median(shutdown_speedups) if samples else 0.0
-    boot_guardrail = boot_median > 1.0
-    shutdown_guardrail = shutdown_median >= 1.0
+    cycle_median = statistics.median(cycle_speedups) if samples else 0.0
     return {
-        "passed": cycle_passed and boot_guardrail and shutdown_guardrail,
+        "passed": boot_passed and shutdown_passed and cycle_passed,
+        "boot_passed": boot_passed,
+        "shutdown_passed": shutdown_passed,
         "cycle_passed": cycle_passed,
-        "boot_median_guardrail_passed": boot_guardrail,
-        "shutdown_median_guardrail_passed": shutdown_guardrail,
         "rule": (
-            "Rattle must win every paired boot+shutdown cycle; median boot must be faster; "
-            "median shutdown must not regress"
+            "Rattle must win every paired boot phase, every paired shutdown phase, "
+            "and every paired total cycle; ties or losses in any required cell fail"
         ),
+        "rattle_boot_wins": sum(value > 1.0 for value in boot_speedups),
+        "boot_ties": sum(value == 1.0 for value in boot_speedups),
+        "rattle_boot_losses": sum(value < 1.0 for value in boot_speedups),
+        "rattle_shutdown_wins": sum(value > 1.0 for value in shutdown_speedups),
+        "shutdown_ties": sum(value == 1.0 for value in shutdown_speedups),
+        "rattle_shutdown_losses": sum(value < 1.0 for value in shutdown_speedups),
         "rattle_cycle_wins": sum(value > 1.0 for value in cycle_speedups),
-        "ties": sum(value == 1.0 for value in cycle_speedups),
+        "cycle_ties": sum(value == 1.0 for value in cycle_speedups),
         "rattle_cycle_losses": sum(value < 1.0 for value in cycle_speedups),
         "median_boot_speedup": round(boot_median, 4),
         "median_shutdown_speedup": round(shutdown_median, 4),
-        "median_cycle_speedup": round(statistics.median(cycle_speedups), 4) if samples else 0.0,
+        "median_cycle_speedup": round(cycle_median, 4),
     }
 
 
