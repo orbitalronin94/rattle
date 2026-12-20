@@ -38,7 +38,9 @@ printf 'same-bootstrap-artifact\\n' > "$3"
                 encoding="utf-8",
             )
             stage0.chmod(0o755)
-            for _ in range(2):
+            cache_dir = root / "build" / "antt-cache"
+            sentinel = cache_dir / "persistent-cache-sentinel"
+            for sample_index in range(2):
                 result = subprocess.run(
                     ["bash", str(SCRIPT)],
                     cwd=root,
@@ -48,7 +50,9 @@ printf 'same-bootstrap-artifact\\n' > "$3"
                     check=False,
                 )
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertTrue((root / "build" / "antt-cache").is_dir())
+                if sample_index == 0:
+                    sentinel.write_text("must survive next sample", encoding="utf-8")
+            self.assertTrue(sentinel.is_file(), "persistent AnTT cache was removed between samples")
             self.assertTrue((root / "build" / "stage1" / "bootstrap").is_file())
 
 
