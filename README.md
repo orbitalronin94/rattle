@@ -109,6 +109,12 @@ Reglas obligatorias:
 - Una diferencia dentro del ruido se considera empate.
 - Ninguna mejora de rendimiento justifica una regresión crítica de seguridad o recuperación.
 
+### Puerta doble obligatoria para v1 / Mandatory dual gate for v1
+
+**No habrá v1 hasta ganar en las dos líneas:** Rattle upstream (toolchain, compilador, AnTT y modelo x86, donde sean modificados o se afirme una mejora) y Alpine (distribución, con perfiles funcionalmente equivalentes). Ambas líneas se aceptan por separado; no se compensan derrotas con promedios globales. Cada celda de rendimiento requiere al menos diez parejas A/B y 10/10 victorias, sin empates ni regresiones funcionales. La regla completa y la matriz por componente están en [docs/DUAL-COMPETITIVE-ACCEPTANCE.md](docs/DUAL-COMPETITIVE-ACCEPTANCE.md).
+
+**There will be no v1 until both tracks are won:** upstream Rattle (toolchain, compiler, AnTT and x86 model, wherever modified or claimed as improved) and Alpine (the distribution, using functionally equivalent profiles). The tracks are accepted independently; losses cannot be offset by global averages. Each performance cell requires at least ten A/B pairs and 10/10 wins, with no ties or functional regressions. The full rule and component matrix are in [docs/DUAL-COMPETITIVE-ACCEPTANCE.md](docs/DUAL-COMPETITIVE-ACCEPTANCE.md).
+
 ### Último benchmark Docker documentado
 
 El benchmark más reciente es el run [50483272269](https://github.com/orbitalronin94/rattle/actions/runs/50483272269): diez parejas alternadas en el mismo host x86-64, Docker 29.4.2, 2 vCPU, 1 GiB de RAM y red desactivada.
@@ -140,16 +146,16 @@ La decisión está aplazada. Antes de anunciar soporte se probarán dispositivos
 |---|---|---|
 | C0 | Baseline reproducible de Alpine | Parcial |
 | C1 | Imagen D0, arranque y apagado fiables | Superado e integrado: 20/20 en run 50483272297 |
-| C2 | Sistema mínimo utilizable y usuario no-root | Diseño en PR #26; implementación desbloqueada |
-| C3 | Instalador y recuperación | Pendiente |
+| C2 | Sistema mínimo utilizable y usuario no-root | Implementación en PR #30; abierta y no integrada en main |
+| C3 | Instalador y recuperación | Imagen de instalación respaldada por archivo en PR #36; abierta; instalación física y recuperación aún pendientes |
 | C4 | Actualizaciones seguras y rollback | Pendiente |
-| C5 | Seguridad y cadena de suministro | Pendiente |
+| C5 | Seguridad y cadena de suministro | SBOM y escaneo del rootfs en PR #34/#35; abiertas y no integradas |
 | C6 | Integración Rattle + AnTT | Pendiente |
 | C7 | RONIN Core como herramienta de la distro | Runtime, APK y smoke guest; suite funcional ampliada pendiente |
-| C8 | Torneo de rendimiento | Pendiente |
+| C8 | Torneo de rendimiento | No aceptado: PR #46 corrige equivalencia y añade instrumentación; matriz pendiente de CI válida |
 | C9 | Pruebas en hardware real | Pendiente |
 | C10 | Beta pública | Pendiente |
-| C11 | Rattle Ronin 1.0 mantenible | Pendiente |
+| C11 | Rattle Ronin 1.0 mantenible | BLOQUEADO hasta superar las líneas Rattle upstream y Alpine y cerrar todos los gates |
 | Android v1 | Entorno de usuario ARM64 sobre Android | Objetivo opcional; vía sin decidir |
 
 El plan detallado, los gates y los criterios de aceptación están en [distro/ROADMAP.md](distro/ROADMAP.md).
@@ -165,7 +171,8 @@ Después de cerrar C1, el orden propuesto es: C2 primer usuario y sistema mínim
 - No hay sistema de actualización, rollback o recuperación validado.
 - No hay soporte Android v1 implementado.
 - No hay compatibilidad universal con hardware.
-- No se ha demostrado una ventaja global de rendimiento frente a Alpine.
+- No se ha demostrado una ventaja global de rendimiento frente a Alpine ni una mejora aceptada frente a Rattle upstream.
+- v1 está bloqueada hasta superar ambas líneas competitivas, componente por componente, según [la puerta doble](docs/DUAL-COMPETITIVE-ACCEPTANCE.md).
 - C1 está integrado y superado: 20/20 ciclos en una ejecución completa.
 
 ## 9. Seguridad, contribución y licencias
@@ -183,6 +190,7 @@ Toda documentación activa nueva o modificada debe mantenerse íntegramente en c
 - [Rattle](rattle/README.md)
 - [AnTT](antt/README.md)
 - [Modelo x86](x86-model/README.md)
+- [Puerta competitiva doble Rattle + Alpine](docs/DUAL-COMPETITIVE-ACCEPTANCE.md)
 - [RONIN Core](ronin-core/README.md)
 - [Roadmap de la distribución](distro/ROADMAP.md)
 - [Bootstrap del rootfs](distro/ROOTFS-BOOTSTRAP.md)
