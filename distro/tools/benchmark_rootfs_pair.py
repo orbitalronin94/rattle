@@ -20,6 +20,7 @@ RONIN = os.environ.get("RONIN_IMAGE", "rattle-ronin:ci")
 REPEATS = int(os.environ.get("REPEATS", "10"))
 OUT = Path(os.environ.get("OUT", "rootfs-paired-benchmark.json"))
 PROBE = r"""set -eu
+export LC_ALL=C
 printf 'release='; cat /etc/alpine-release
 printf 'arch='; uname -m
 printf 'packages='; awk 'BEGIN{n=0} /^P:/{n++} END{print n}' /lib/apk/db/installed
@@ -60,6 +61,15 @@ if [ -f /etc/network/interfaces ]; then printf 'network_config_sha256='; sha256s
 if [ -f /etc/acpi/PWRF/00000080 ]; then printf 'acpi_handler_sha256='; sha256sum /etc/acpi/PWRF/00000080 | cut -d ' ' -f1; else echo acpi_handler_sha256=absent; fi
 if grep -qx button /etc/modules && grep -qx evdev /etc/modules; then echo acpi_modules=button-evdev; else echo acpi_modules=absent; fi
 if [ -f /etc/issue ] && [ ! -e /etc/motd ]; then echo login_banner=issue-no-motd; else echo login_banner=other; fi
+for level in sysinit boot default shutdown; do
+  services=
+  for link in /etc/runlevels/$level/*; do
+    [ -L "$link" ] || continue
+    name=${link##*/}
+    services="${services}${services:+,}$name"
+  done
+  printf '%s_services=%s\n' "$level" "$services"
+done
 """
 
 REQUIRED_EQUIVALENCE_FIELDS = (
@@ -69,6 +79,7 @@ REQUIRED_EQUIVALENCE_FIELDS = (
     "root_shadow_identity", "wheel_group", "wheel_gid", "wheel_gid_unique",
     "doas_policy", "network_config_sha256", "acpi_handler_sha256",
     "acpi_modules", "login_banner",
+    "sysinit_services", "boot_services", "default_services", "shutdown_services",
 )
 
 
@@ -89,7 +100,13 @@ def parse_probe(output: str) -> dict[str, str]:
 
 def feature_mismatches(left: dict[str, str], right: dict[str, str]) -> dict[str, dict[str, str | None]]:
     mismatches: dict[str, dict[str, str | None]] = {}
+    service_fields = {
+        "sysinit_services", "boot_services", "default_services", "shutdown_services",
+    }
     for key in REQUIRED_EQUIVALENCE_FIELDS:
+        if key in service_fields:
+            # Runlevel membership is checked below as sets, not serialized order.
+            continue
         if left.get(key) != right.get(key):
             mismatches[key] = {
                 "alpine_reference": left.get(key),
@@ -110,19 +127,43 @@ def feature_mismatches(left: dict[str, str], right: dict[str, str]) -> dict[str,
         "doas_policy": "firstboot-only",
         "acpi_modules": "button-evdev",
         "login_banner": "issue-no-motd",
+        "sysinit_services": "devfs,dmesg,mdev",
+        "boot_services": "hostname,hwdrivers,modules,networking",
+        "default_services": "acpid,bootmisc,crond,syslog",
+        "shutdown_services": "killprocs,mount-ro,savecache",
     }
-    # C2 is an explicit fail-closed invariant: equally incomplete images
-    # are not a valid baseline.
-    if left.get("c2_firstboot") != "enabled" or right.get("c2_firstboot") != "enabled":
-        mismatches["c2_firstboot"] = {
-            "alpine_reference": left.get("c2_firstboot"),
-            "rattle_ronin": right.get("c2_firstboot"),
-        }
+    # Content fingerprints must be present and valid on both sides; equality
+    # alone must not let two equally incomplete images pass as comparable.
+    for key in ("c2_source_sha256", "network_config_sha256", "acpi_handler_sha256"):
+        for label, fields in (("alpine_reference", left), ("rattle_ronin", right)):
+            digest = fields.get(key, "")
+            if len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest.lower()):
+                mismatches.setdefault(key, {
+                    "alpine_reference": left.get(key),
+                    "rattle_ronin": right.get(key),
+                })
     for key, expected in required_values.items():
-        if left.get(key) != expected or right.get(key) != expected:
+        left_value = left.get(key, "")
+        right_value = right.get(key, "")
+        if key.endswith("_services"):
+            required_services = set(expected.split(","))
+            left_services = set(filter(None, left_value.split(",")))
+            right_services = set(filter(None, right_value.split(",")))
+            missing_left = sorted(required_services - left_services)
+            missing_right = sorted(required_services - right_services)
+            if missing_left or missing_right or left_services != right_services:
+                mismatches[key] = {
+                    "alpine_reference": left_value,
+                    "rattle_ronin": right_value,
+                    "missing_required_alpine": missing_left,
+                    "missing_required_rattle": missing_right,
+                    "extra_alpine": sorted(left_services - required_services),
+                    "extra_rattle": sorted(right_services - required_services),
+                }
+        elif left_value != expected or right_value != expected:
             mismatches[key] = {
-                "alpine_reference": left.get(key),
-                "rattle_ronin": right.get(key),
+                "alpine_reference": left_value,
+                "rattle_ronin": right_value,
             }
     for label, fields in (("alpine_reference", left), ("rattle_ronin", right)):
         wheel_gid = fields.get("wheel_gid", "")
@@ -148,16 +189,12 @@ def feature_mismatches(left: dict[str, str], right: dict[str, str]) -> dict[str,
                 "alpine_reference": left.get("ronin_core"),
                 "rattle_ronin": right.get("ronin_core"),
             })
-        for hash_field in (
-            "package_manifest_sha256", "c2_source_sha256",
-            "network_config_sha256", "acpi_handler_sha256",
-        ):
-            digest = label.get(hash_field, "")
-            if len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest.lower()):
-                mismatches.setdefault(hash_field, {
-                    "alpine_reference": left.get(hash_field),
-                    "rattle_ronin": right.get(hash_field),
-                })
+        package_hash = label.get("package_manifest_sha256", "")
+        if len(package_hash) != 64 or any(ch not in "0123456789abcdef" for ch in package_hash.lower()):
+            mismatches.setdefault("package_manifest_sha256", {
+                "alpine_reference": left.get("package_manifest_sha256"),
+                "rattle_ronin": right.get("package_manifest_sha256"),
+            })
         try:
             if int(label.get("packages", "0")) <= 0:
                 raise ValueError
