@@ -36,6 +36,13 @@ class RootfsSecretScanTests(unittest.TestCase):
         self.assertEqual(result["secret_findings"], 0)
         self.assertFalse(result["destructive_operations_performed"])
 
+    def test_oversized_shadow_file_is_rejected(self):
+        files = self.clean_files()
+        files["./etc/shadow"] = b"root:!:20000:0:99999:7:::\\n" + (b"x" * (1024 * 1024))
+        temp, path = self.make_archive(files)
+        with temp, self.assertRaises(SecretScanError):
+            scan_rootfs(path)
+
     def test_unlocked_root_account_is_rejected(self):
         files = self.clean_files()
         files["./etc/shadow"] = "root:$6$hashed-password:20000:0:99999:7:::" + "\n"
