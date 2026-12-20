@@ -275,7 +275,7 @@ The milestones below refer to integrated code or executed tests. An engineering 
 | PR #21: rootfs | Alpine 3.25 builder with musl, OpenRC, linux-virt, mkinitfs, networking, locked root, manifest, package list, and checksums. |
 | PR #22: GPT/UEFI disk | Image with FAT32 ESP, EFI GRUB, kernel/initramfs, and ext4 root. OVMF/QEMU boot, UUID-based root mount, OpenRC, DHCP, and login console were demonstrated. |
 | PR #23: RONIN Core in the image | Integrated the APK into the rootfs and ran the CLI from the booted guest. |
-| PR #24: C1 matrix | Repeated ACPI boot/shutdown harness, with per-cycle logs and validation of the handler marker, kernel Power down, and QEMU exit. The 20/20 acceptance gate remains open. |
+| PR #24: C1 matrix | Repeated ACPI boot/shutdown harness, with per-cycle logs and validation of the handler marker, kernel Power down, and QEMU exit. The 20/20 acceptance gate passed in run 50483272297 and is integrated into main. |
 | PR #26: C2 design | Documented secure first-boot and local-user creation design. It does not yet modify the rootfs or implement that flow. |
 
 ### Boot evidence
@@ -305,6 +305,10 @@ Mandatory rules:
 - Treat differences within measurement noise as ties.
 - No performance gain justifies a critical security or recovery regression.
 
+### Mandatory dual v1 gate
+
+**There will be no v1 until both tracks are won:** upstream Rattle (toolchain, compiler, AnTT and x86 model, wherever modified or claimed as improved) and Alpine (the distribution, using functionally equivalent profiles). The tracks are accepted independently; losses cannot be offset by global averages. Each performance cell requires at least ten A/B pairs and 10/10 wins, with no ties or functional regressions. See the [full component matrix and release rule](docs/DUAL-COMPETITIVE-ACCEPTANCE.md).
+
 ### Latest documented Docker benchmark
 
 The latest benchmark is run [50483272269](https://github.com/orbitalronin94/rattle/actions/runs/50483272269): ten alternating pairs on the same x86-64 host, Docker 29.4.2, 2 vCPUs, 1 GiB RAM, and networking disabled.
@@ -318,6 +322,10 @@ The latest benchmark is run [50483272269](https://github.com/orbitalronin94/ratt
 - Rattle includes OpenRC, kernel/initramfs, and RONIN Core 0.1.0; the images are not feature-equivalent.
 
 The two views of the same sample are not conclusive: the unpaired median slightly favours Rattle, while the paired median and win count favour Alpine. Treat this as a mixed result, not a win for either system. This test measures only Docker container lifecycle. It does not measure UEFI boot, kernel boot time, peak memory, throughput, security, or overall performance.
+
+### Subsequent audit
+
+The paired UEFI campaign in PR #46 (run [50538181173](https://github.com/orbitalronin94/rattle/actions/runs/50538181173)) produced no measurements: a static test failed because a fixture was incomplete. The fixture was corrected in `7a47e78`, and the comparison was subsequently hardened to require complete C2, network, and ACPI fingerprints (`cc5b730`, `c14fb5d`). A later CI run is still required to validate these changes. PR #46 also corrects omitted OpenRC shutdown services in earlier campaigns; affected results do not count as equivalent wins.
 
 ## 6. Android as a v1 deployment target
 
@@ -336,16 +344,16 @@ The decision is deferred. Before announcing support, real ARM64 devices will be 
 |---|---|---|
 | C0 | Reproducible Alpine baseline | Partial |
 | C1 | D0 image, reliable boot and shutdown | Passed and merged: 20/20 in run 50483272297 |
-| C2 | Usable minimal system and non-root user | Design in PR #26; implementation unblocked |
-| C3 | Installer and recovery | Pending |
+| C2 | Usable minimal system and non-root user | Implementation in PR #30; open and not merged into main |
+| C3 | Installer and recovery | File-backed install image in PR #36; open; physical installation and recovery remain pending |
 | C4 | Safe updates and rollback | Pending |
-| C5 | Security and supply chain | Pending |
+| C5 | Security and supply chain | Rootfs SBOM and secret scan in PRs #34/#35; open and not merged |
 | C6 | Rattle + AnTT integration | Pending |
 | C7 | RONIN Core as a distribution tool | Runtime, APK, and guest smoke test; expanded functional suite pending |
-| C8 | Performance tournament | Pending |
+| C8 | Performance tournament | Not accepted: PR #46 corrects equivalence and adds instrumentation; valid CI matrix still pending |
 | C9 | Real hardware testing | Pending |
 | C10 | Public beta | Pending |
-| C11 | Maintainable Rattle Ronin 1.0 | Pending |
+| C11 | Maintainable Rattle Ronin 1.0 | BLOCKED until both upstream Rattle and Alpine tracks pass and all gates close |
 | Android v1 | ARM64 user-space environment on Android | Optional target; route undecided |
 
 The detailed plan, gates, and acceptance criteria are in [distro/ROADMAP.md](distro/ROADMAP.md).
@@ -367,7 +375,8 @@ After C1 closes, the proposed order is: C2 first user and minimal system; C5 sec
 - No validated update, rollback, or recovery system.
 - No implemented Android v1 support.
 - No universal hardware compatibility.
-- No demonstrated overall performance advantage over Alpine.
+- No demonstrated overall performance advantage over Alpine or accepted improvement over upstream Rattle.
+- v1 is blocked until both competitive tracks are won component by component under the [dual gate](docs/DUAL-COMPETITIVE-ACCEPTANCE.md).
 - C1 is merged and passed: 20/20 cycles in one complete run.
 
 ## 9. Security, contribution, and licensing
@@ -385,6 +394,7 @@ All new or modified active documentation must be maintained fully in Spanish and
 - [Rattle](rattle/README.md)
 - [AnTT](antt/README.md)
 - [x86 model](x86-model/README.md)
+- [Dual Rattle + Alpine competitive acceptance gate](docs/DUAL-COMPETITIVE-ACCEPTANCE.md)
 - [RONIN Core](ronin-core/README.md)
 - [Distribution roadmap](distro/ROADMAP.md)
 - [Rootfs bootstrap](distro/ROOTFS-BOOTSTRAP.md)
