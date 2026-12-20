@@ -55,6 +55,15 @@ def evaluate(
     if report.get("cache_state_label") not in ("cold", "warm"):
         errors.append("cache state must be explicitly cold or warm")
 
+    variant_environment = report.get("variant_environment_overrides")
+    if variant_environment is not None:
+        if not isinstance(variant_environment, dict):
+            errors.append("variant environment overrides must be an object")
+            variant_environment = {}
+        for label in (baseline_label, candidate_label):
+            if not isinstance(variant_environment.get(str(label), {}), dict):
+                errors.append(f"{label} environment overrides must be an object")
+
     comparison = report.get("paired_comparison") or {}
     try:
         attempted = int(comparison.get("attempted_pairs", 0))
@@ -132,6 +141,12 @@ def evaluate(
             errors.append(f"unexpected sample label: {label}")
             continue
         sample_groups.setdefault(pair_id, {})[label] = sample
+        if variant_environment is not None:
+            expected_environment = variant_environment.get(label, {})
+            if sample.get("environment_overrides") != expected_environment:
+                errors.append(f"{label} sample environment overrides differ from the declared variant configuration")
+            if sample.get("benchmark_variant") != label:
+                errors.append(f"{label} sample does not identify its benchmark variant")
         if sample.get("git_commit") != expected[label]:
             errors.append(f"{label} sample uses a commit different from the pinned report commit")
         if sample.get("exit_code") != 0 or sample.get("timed_out") is not False:
