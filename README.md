@@ -174,10 +174,10 @@ La decisión está aplazada. Antes de anunciar soporte se probarán dispositivos
 |---|---|---|
 | C0 | Baseline reproducible de Alpine | Parcial |
 | C1 | Imagen D0, arranque y apagado fiables | Superado e integrado: 20/20 en run 50483272297 |
-| C2 | Sistema mínimo utilizable y usuario no-root | PR #30: política doas exacta, root passwd/shadow únicos, un solo UID 0 y wheel con GID único no-root; regresiones en HEAD 5a23109; sin CI; abierta y no integrada |
+| C2 | Sistema mínimo utilizable y usuario no-root | PR #30: política doas exacta, root passwd/shadow únicos, un solo UID 0 y wheel con GID único no-root; regresiones en HEAD 94e75db; sin CI; abierta y no integrada |
 | C3 | Instalador y recuperación | PR #32 inventario read-only (WWID, 8 tests definidos; CI nuevo pendiente); #33 preflight fail-closed (17 tests; CI nuevo pendiente); #36 imagen file-backed UEFI con checks previos verdes; sin escritura física ni rescate |
 | C4 | Actualizaciones seguras y rollback | Pendiente |
-| C5 | Seguridad y cadena de suministro | SBOM PR #34 endurecido contra rutas absolutas/traversal y aliases duplicados (13 tests definidos); escáner PR #35 con PKCS#8 cifrado, lectura por bloques, límite de shadow y rechazo de aliases (19 tests); CI de ambos HEAD pendiente; nada integrado |
+| C5 | Seguridad y cadena de suministro | SBOM PR #34 endurecido contra rutas absolutas/traversal y aliases duplicados (13 tests definidos); escáner PR #35 con PKCS#8 cifrado, lectura por bloques, límites de bases de cuentas y validación de root UID 0/wheel GID (24 tests); CI de ambos HEAD pendiente; nada integrado |
 | C6 | Integración Rattle + AnTT | Gate pareado endurecido contra NaN/Inf, ratios/resúmenes manipulados y SHA no fijados; 19 tests definidos; workflow stage 0 aún sin ejecutar y sin victoria upstream |
 | C7 | RONIN Core como herramienta de la distro | Runtime, APK y smoke guest; suite funcional ampliada pendiente |
 | C8 | Torneo de rendimiento | Run 50515389749: 9/10 ciclos, gate FAIL. #41/#42 exigen hashes C2/red/ACPI idénticos, root bloqueado, UID 0 único, wheel/doas equivalentes y runlevels; #46 exige 10/10 en boot, apagado, ciclo y cada subfase; CI pendiente, sin victoria upstream |
@@ -380,10 +380,10 @@ The decision is deferred. Before announcing support, real ARM64 devices will be 
 |---|---|---|
 | C0 | Reproducible Alpine baseline | Partial |
 | C1 | D0 image, reliable boot and shutdown | Passed and merged: 20/20 in run 50483272297 |
-| C2 | Usable minimal system and non-root user | PR #30: exact doas policy, unique root passwd/shadow records, a single UID 0, and a unique non-root wheel GID; regressions on HEAD 5a23109; no CI; open and not merged |
+| C2 | Usable minimal system and non-root user | PR #30: exact doas policy, unique root passwd/shadow records, a single UID 0, and a unique non-root wheel GID; regressions on HEAD 94e75db; no CI; open and not merged |
 | C3 | Installer and recovery | PR #32 read-only inventory (WWID, 8 tests defined; fresh CI pending); #33 fail-closed preflight (17 tests; fresh CI pending); #36 file-backed UEFI image with prior green checks; no physical-disk writer or rescue yet |
 | C4 | Safe updates and rollback | Pending |
-| C5 | Security and supply chain | PR #34 SBOM input now rejects absolute/traversal paths and duplicate canonical aliases (13 tests defined); PR #35 scanner detects encrypted PKCS#8, scans incrementally, bounds shadow size, and rejects aliases (19 tests); CI for both current heads pending; nothing merged |
+| C5 | Security and supply chain | PR #34 SBOM input rejects absolute/traversal paths and duplicate canonical aliases (13 tests defined); PR #35 scanner detects encrypted PKCS#8, scans incrementally, bounds account databases, and validates unique root UID 0/wheel GID (24 tests); CI for both current heads pending; nothing merged |
 | C6 | Rattle + AnTT integration | Paired gate hardened against NaN/Inf, tampered ratios/summaries and unpinned SHAs; 19 tests defined; stage-0 workflow not run and no upstream win claimed |
 | C7 | RONIN Core as a distribution tool | Runtime, APK, and guest smoke test; expanded functional suite pending |
 | C8 | Performance tournament | Run 50515389749: 9/10 cycles, gate FAIL. #41/#42 require identical C2/network/ACPI hashes, locked root, unique UID 0, equivalent wheel/doas policy and runlevels; #46 requires 10/10 boot, shutdown, cycle and every sub-stage wins; CI pending, no upstream win |
