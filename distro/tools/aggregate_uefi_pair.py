@@ -20,15 +20,21 @@ def percentile95(values: list[float]) -> float:
 
 
 def summarize(group_reports: list[dict]) -> dict:
+    group_ids = [int(report["pair_group"]) for report in group_reports]
+    if len(group_reports) != 5 or len(set(group_ids)) != 5 or set(group_ids) != {1, 2, 3, 4, 5}:
+        raise ValueError(f"expected exactly one report for each group 1..5, got {sorted(group_ids)}")
     groups = {int(report["pair_group"]): report for report in group_reports}
-    if set(groups) != {1, 2, 3, 4, 5}:
-        raise ValueError(f"expected groups 1..5, got {sorted(groups)}")
     samples = []
     for group_id in sorted(groups):
         report = groups[group_id]
-        if len(report.get("pairs", [])) != 2:
-            raise ValueError(f"group {group_id} must contain exactly two pairs")
-        samples.extend(report["pairs"])
+        pairs = report.get("pairs", [])
+        expected_pair_ids = list(range((group_id - 1) * 2 + 1, group_id * 2 + 1))
+        actual_pair_ids = sorted(int(item["pair"]) for item in pairs)
+        if len(pairs) != 2 or actual_pair_ids != expected_pair_ids:
+            raise ValueError(
+                f"group {group_id} must contain pair IDs {expected_pair_ids}, got {actual_pair_ids}"
+            )
+        samples.extend(pairs)
     samples.sort(key=lambda item: int(item["pair"]))
     pair_ids = [int(item["pair"]) for item in samples]
     if pair_ids != list(range(1, 11)):
