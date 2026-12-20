@@ -120,6 +120,13 @@ Nunca se compararán imágenes distintas como si fueran equivalentes. Si una fun
 - Las ejecuciones con caché fría y caliente son poblaciones separadas. No mezclar, seleccionar resultados favorables ni eliminar outliers sin una regla declarada previamente.
 - Si un equipo no puede ejecutar Rattle upstream bajo un perfil limitado, se registra como resultado de compatibilidad/límite de recursos, no como victoria pareada de velocidad.
 
+
+### Stage-0 cache experiment / Experimento de caché stage 0
+
+The first isolated upstream campaign tests the AnTT cache policy only; it is **not** a compiler-wide or full-Rattle victory. It pins upstream Rattle commit `3237c1496bb7566637d2bacf51c67d8c984d4e56`, prepares both source trees before timing, alternates ten paired samples, and requires byte-identical stage-0 compiler artifacts for every pair. Each sample deletes the resumable `OUTPUT.work` directory so no run can inherit prior stage-0 work. The upstream arm starts with an empty per-sample AnTT cache; the candidate arm uses an explicitly persistent cache and records cache-file counts before and after each sample. A report that cannot prove those cache states or artifact identity is invalid. The result is a cache-policy experiment only; it does not establish that the distro has beaten upstream Rattle across A1–A3.
+
+El primer torneo aislado frente a upstream evalúa únicamente la política de caché de AnTT; **no constituye una victoria global del compilador ni de todo Rattle**. Fija el commit upstream `3237c1496bb7566637d2bacf51c67d8c984d4e56`, prepara ambos árboles antes de medir, alterna diez parejas y exige artefactos del compilador stage 0 idénticos byte a byte en cada pareja. Cada muestra elimina el directorio reanudable `OUTPUT.work` para impedir que herede trabajo de una ejecución anterior. La rama upstream comienza cada muestra con una caché AnTT vacía; la rama candidata utiliza una caché explícitamente persistente y registra el número de archivos antes y después de cada muestra. Cualquier informe que no demuestre esos estados de caché o la identidad del artefacto se invalida. El resultado solo evalúa la política de caché; no demuestra que la distro haya superado a Rattle upstream en A1–A3.
+
 ## 5. v1 release gate / Puerta de lanzamiento v1
 
 The v1 gate is closed until all of the following are true:
