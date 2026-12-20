@@ -2,9 +2,9 @@
 
 ## Status / Estado
 
-**ES:** Documento de diseño y prototipos de preflight, no instalador implementado. Se apoya en el rootfs Alpine 3.25, el disco GPT/UEFI de laboratorio y el flujo C2 de primer usuario (20/20 QEMU). PR #32 aporta inventario read-only (7 tests); PR #33 añade un plan dry-run con destino explícito y 13 tests. Run [50488644728](https://github.com/orbitalronin94/rattle/actions/runs/50488644728) pasa compilación, ambas suites e inspección read-only de nueve dispositivos. No se acepta confirmación ni se escribe ningún disco.
+**ES:** Diseño y prototipos parciales, no instalador físico completo. PR #32 aporta inventario read-only (10 tests definidos, CI reciente pendiente); PR #33 añade preflight dry-run fail-closed (17 tests definidos, CI reciente pendiente); PR #36 construye una imagen file-backed de 4 GiB y la arranca 4/4 veces bajo OVMF/QEMU con C2 completo. Run [50490673366](https://github.com/orbitalronin94/rattle/actions/runs/50490673366) valida creación de usuario, persistencia, login no-root, doas, DHCP, RONIN Core y apagado ACPI. El builder escribe únicamente un fichero nuevo; todavía no existe modo de escritura en disco físico ni recuperación.
 
-**EN:** Design and preflight prototypes, not an implemented installer. It builds on the Alpine 3.25 rootfs, the laboratory GPT/UEFI disk, and the C2 first-user flow (20/20 QEMU). PR #32 provides a read-only inventory (7 tests); PR #33 adds an explicit-target dry-run plan and 13 tests. Run [50488644728](https://github.com/orbitalronin94/rattle/actions/runs/50488644728) passes compilation, both suites, and read-only inspection of nine devices. No confirmation is accepted and no disk is written.
+**EN:** Design and partial prototypes, not a complete physical installer. PR #32 provides a read-only inventory (10 tests defined, fresh CI pending); PR #33 adds fail-closed dry-run preflight (17 tests defined, fresh CI pending); PR #36 builds a 4 GiB file-backed image and boots it 4/4 times under OVMF/QEMU with the full C2 flow. Run [50490673366](https://github.com/orbitalronin94/rattle/actions/runs/50490673366) validates user creation, persistence, non-root login, doas, DHCP, RONIN Core, and ACPI shutdown. The builder writes only a new file; physical-disk write mode and recovery do not exist yet.
 
 ## Goals / Objetivos
 
@@ -49,6 +49,20 @@ python distro/tools/rattle_install_preflight.py --inventory /tmp/disks.json --ta
 ```
 
 The output declares `writes_authorized=false` and `destructive_operations_performed=false`. The token is not accepted yet, there is no apply mode, and no partitioning or formatting tool is invoked. The 4 GiB minimum is provisional, not a final hardware recommendation.
+
+## File-backed installation image prototype / Prototipo de imagen instalable file-backed
+
+**ES — PR #36:** `distro/tools/build_installable_image.sh` consume un tar rootfs verificado por SHA-256 y crea una imagen raw nueva de 4 GiB. La imagen contiene GPT, ESP FAT32 de 512 MiB alineada a 1 MiB, raíz ext4 de aproximadamente 3,5 GiB, UUID nuevos para ambos sistemas de archivos, fstab actualizado y GRUB EFI standalone. El kernel e initramfs Alpine se copian a la ESP; GRUB busca la ESP por UUID y monta la raíz ext4 por UUID.
+
+El script rechaza rutas bajo `/dev`, dispositivos de bloques, enlaces simbólicos y ficheros de salida ya existentes; exige que el resultado sea un fichero nuevo dentro de `OUT_DIR`. Usa `mkfs.ext4 -d` y mtools, sin `losetup`, `mount` ni escritura sobre dispositivos físicos.
+
+Run [50490673366](https://github.com/orbitalronin94/rattle/actions/runs/50490673366) construyó la imagen y completó 4/4 boots OVMF/QEMU. El primer ciclo creó el usuario; los tres siguientes confirmaron persistencia y omisión del asistente. Los cuatro probaron login no-root, elevación doas autenticada, DHCP, RONIN Core, marcador ACPI, Power down del kernel y salida limpia de QEMU. Es evidencia de una imagen arrancable en VM, no de compatibilidad con hardware físico.
+
+**EN — PR #36:** `distro/tools/build_installable_image.sh` consumes a rootfs tarball verified by SHA-256 and creates a new 4 GiB raw image. The image contains GPT, a 512 MiB FAT32 ESP aligned to 1 MiB, an approximately 3.5 GiB ext4 root, fresh UUIDs for both filesystems, an updated fstab, and standalone GRUB EFI. The Alpine kernel and initramfs are copied to the ESP; GRUB finds the ESP by UUID and mounts ext4 root by UUID.
+
+The script refuses `/dev` paths, block devices, symlink outputs, and existing output files; it requires a new regular file inside `OUT_DIR`. It uses `mkfs.ext4 -d` and mtools, without `losetup`, `mount`, or writes to physical devices.
+
+Run [50490673366](https://github.com/orbitalronin94/rattle/actions/runs/50490673366) built the image and completed 4/4 OVMF/QEMU boots. The first cycle created the user; the next three verified persistence and wizard bypass. All four tested non-root login, authenticated doas elevation, DHCP, RONIN Core, ACPI marker, kernel Power down, and clean QEMU exit. This proves a bootable VM image, not physical hardware compatibility.
 
 ## Non-goals / Fuera de alcance
 
@@ -245,3 +259,8 @@ The output declares `writes_authorized=false` and `destructive_operations_perfor
 C3 is design-only in this PR. No installer, rescue image, backup tool, or destructive disk writer is implemented. The current 1 GiB GPT/UEFI image remains a laboratory artifact.
 
 C3 es solo diseño en esta PR. No se implementa instalador, imagen de rescate, herramienta de backup ni escritor destructivo de discos. La imagen GPT/UEFI actual de 1 GiB sigue siendo un artefacto de laboratorio.
+
+
+## Output path safety follow-up / Seguimiento de seguridad de rutas de salida
+
+**ES:** La revisión posterior endureció ambos escritores. El builder de rootfs canonicaliza ROOTFS_DIR y exige que quede bajo OUT_DIR antes de ejecutar rm -rf; pruebas de regresión rechazan destinos externos, dot-dot y symlinks. El builder de imagen instalable crea primero un fichero regular temporal con mktemp dentro de OUT_DIR y lo publica mediante ln -T, que falla si el destino aparece o ya existe como fichero, directorio, FIFO, dispositivo o symlink. La suite de rutas cubre esos tipos y comprueba que los contenidos existentes no cambian. Las pruebas locales de la lógica pasaron; el HEAD actual aún necesita CI. / **EN:** Subsequent review hardened both writers. The rootfs builder canonicalizes ROOTFS_DIR and requires it to remain under OUT_DIR before rm -rf; regression tests reject external, dot-dot and symlink targets. The install-image builder first creates a regular temporary file with mktemp inside OUT_DIR and publishes it using ln -T, which fails if the destination appears or already exists as a file, directory, FIFO, device or symlink. The path suite covers those types and verifies existing contents remain unchanged. Local logic tests passed; the current head still needs CI.
