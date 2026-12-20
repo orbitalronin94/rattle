@@ -10,6 +10,7 @@ on:
       - "distro/tools/test_firstboot_launcher.sh"
       - "distro/tools/test_firstboot_user.sh"
       - "distro/tools/build_uefi_disk.sh"
+      - "distro/tools/test_uefi_disk_output_paths.sh"
       - "distro/tools/rattle_uefi_smoke.py"
       - "distro/packages/ronin-core/**"
       - "ronin-core/rust/**"
@@ -24,6 +25,7 @@ on:
       - "distro/tools/test_firstboot_launcher.sh"
       - "distro/tools/test_firstboot_user.sh"
       - "distro/tools/build_uefi_disk.sh"
+      - "distro/tools/test_uefi_disk_output_paths.sh"
       - "distro/tools/rattle_uefi_smoke.py"
       - "distro/packages/ronin-core/**"
       - "ronin-core/rust/**"
@@ -58,6 +60,7 @@ jobs:
           sh -n distro/tools/test_firstboot_user.sh
           sh distro/tools/test_firstboot_user.sh
           sh -n distro/tools/build_uefi_disk.sh
+          sh -n distro/tools/test_uefi_disk_output_paths.sh
           python3 -m py_compile distro/tools/rattle_uefi_smoke.py
       - name: Build rootfs with RONIN Core
         run: |
@@ -73,6 +76,10 @@ jobs:
           grep -q '^root:!:' "$GITHUB_WORKSPACE/out/rootfs/etc/shadow"
           test -x "$GITHUB_WORKSPACE/out/rootfs/usr/bin/ronin-core"
           chroot "$GITHUB_WORKSPACE/out/rootfs" /usr/bin/ronin-core --version
+      - name: Test UEFI disk output path safety
+        env:
+          ROOTFS_DIR: ${{ github.workspace }}/out/rootfs
+        run: sh distro/tools/test_uefi_disk_output_paths.sh
       - name: Build GPT disk image
         run: |
           ROOTFS_DIR="$GITHUB_WORKSPACE/out/rootfs" \
@@ -80,7 +87,7 @@ jobs:
           sh distro/tools/build_uefi_disk.sh
       - name: Verify disk layout and checksums
         run: |
-          (cd out && sha256sum -c SHA256SUMS)
+          (cd out && sha256sum -c SHA256SUMS && sha256sum -c uefi-SHA256SUMS)
           sfdisk --verify out/rattle-ronin-uefi.img
           sfdisk --dump out/rattle-ronin-uefi.img
       - name: Upload UEFI disk
@@ -92,6 +99,7 @@ jobs:
             out/partition-table.txt
             out/image-manifest.txt
             out/SHA256SUMS
+            out/uefi-SHA256SUMS
           if-no-files-found: error
           retention-days: 30
 
