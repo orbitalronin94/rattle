@@ -115,6 +115,26 @@ Reglas obligatorias:
 
 **There will be no v1 until both tracks are won:** upstream Rattle (toolchain, compiler, AnTT and x86 model, wherever modified or claimed as improved) and Alpine (the distribution, using functionally equivalent profiles). The tracks are accepted independently; losses cannot be offset by global averages. Each performance cell requires at least ten A/B pairs and 10/10 wins, with no ties or functional regressions. The full rule and component matrix are in [docs/DUAL-COMPETITIVE-ACCEPTANCE.md](docs/DUAL-COMPETITIVE-ACCEPTANCE.md).
 
+### Estado de la línea Rattle upstream / Upstream Rattle track status
+
+La auditoría del fork frente a upstream `3237c1496bb7566637d2bacf51c67d8c984d4e56` confirma que todavía no hemos optimizado el compilador, AnTT ni el modelo x86. El único cambio de comportamiento dentro del bootstrap upstream es la caché persistente de AnTT, activable mediante `RATTLE_PERSIST_ANTT_CACHE=1`. No es aún una victoria demostrada.
+
+The fork audit against upstream `3237c1496bb7566637d2bacf51c67d8c984d4e56` confirms that we have not yet optimized the compiler, AnTT, or x86 model. The only behavioral change inside the upstream bootstrap is persistent AnTT caching, enabled with `RATTLE_PERSIST_ANTT_CACHE=1`. This is not yet a demonstrated win.
+
+- El runner pareado ahora registra variables de entorno distintas por variante y el gate verifica que cada muestra respete su configuración.
+- Se ha preparado un torneo aislado de stage 0: caché upstream fría por ejecución frente a caché Ronin persistente precalentada; mismo host, dependencias y `JOBS=2`.
+- El workflow manual exige diez parejas, 10/10 victorias estrictas, sin regresión de RSS y SHA-256 idéntico del compilador generado en cada pareja.
+- El workflow está preparado, pero todavía no se ha ejecutado. No se afirma ninguna mejora frente a Rattle upstream.
+
+- The paired runner now records per-variant environment overrides, and the gate verifies that every sample used its declared configuration.
+- An isolated stage-0 tournament is prepared: upstream cache cold on every invocation versus a pre-warmed persistent Ronin cache; same host, dependencies, and `JOBS=2`.
+- The manual workflow requires ten pairs, 10/10 strict wins, no RSS regression, and identical stage-0 compiler SHA-256 within every pair.
+- The workflow is ready but has not run. No upstream performance improvement is claimed.
+
+Documentación y código: [auditoría Rattle upstream](docs/UPSTREAM-RATTLE-COMPARISON.md), [workflow manual](.github/workflows/ronin-upstream-rattle-cache-tournament.yml), [gate pareado](rattle/tools/PAIRED-BENCHMARK-GATE.md).
+
+Documentation and code: [upstream Rattle audit](docs/UPSTREAM-RATTLE-COMPARISON.md), [manual workflow](.github/workflows/ronin-upstream-rattle-cache-tournament.yml), [paired gate](rattle/tools/PAIRED-BENCHMARK-GATE.md).
+
 ### Último benchmark Docker documentado
 
 El benchmark más reciente es el run [50483272269](https://github.com/orbitalronin94/rattle/actions/runs/50483272269): diez parejas alternadas en el mismo host x86-64, Docker 29.4.2, 2 vCPU, 1 GiB de RAM y red desactivada.
@@ -156,7 +176,7 @@ La decisión está aplazada. Antes de anunciar soporte se probarán dispositivos
 | C3 | Instalador y recuperación | Imagen de instalación respaldada por archivo en PR #36; abierta; instalación física y recuperación aún pendientes |
 | C4 | Actualizaciones seguras y rollback | Pendiente |
 | C5 | Seguridad y cadena de suministro | SBOM y escaneo del rootfs en PR #34/#35; abiertas y no integradas |
-| C6 | Integración Rattle + AnTT | Pendiente |
+| C6 | Integración Rattle + AnTT | Auditoría y torneo de caché AnTT stage 0 preparados; sin ejecución ni victoria; integración pendiente |
 | C7 | RONIN Core como herramienta de la distro | Runtime, APK y smoke guest; suite funcional ampliada pendiente |
 | C8 | Torneo de rendimiento | No aceptado: PR #46 corrige equivalencia y añade instrumentación; matriz pendiente de CI válida |
 | C9 | Pruebas en hardware real | Pendiente |
@@ -197,6 +217,9 @@ Toda documentación activa nueva o modificada debe mantenerse íntegramente en c
 - [AnTT](antt/README.md)
 - [Modelo x86](x86-model/README.md)
 - [Puerta competitiva doble Rattle + Alpine](docs/DUAL-COMPETITIVE-ACCEPTANCE.md)
+- [Comparación Rattle upstream](docs/UPSTREAM-RATTLE-COMPARISON.md)
+- [Gate pareado de benchmarks](rattle/tools/PAIRED-BENCHMARK-GATE.md)
+- [Torneo de caché stage 0](.github/workflows/ronin-upstream-rattle-cache-tournament.yml)
 - [RONIN Core](ronin-core/README.md)
 - [Roadmap de la distribución](distro/ROADMAP.md)
 - [Bootstrap del rootfs](distro/ROOTFS-BOOTSTRAP.md)
@@ -309,6 +332,17 @@ Mandatory rules:
 
 **There will be no v1 until both tracks are won:** upstream Rattle (toolchain, compiler, AnTT and x86 model, wherever modified or claimed as improved) and Alpine (the distribution, using functionally equivalent profiles). The tracks are accepted independently; losses cannot be offset by global averages. Each performance cell requires at least ten A/B pairs and 10/10 wins, with no ties or functional regressions. See the [full component matrix and release rule](docs/DUAL-COMPETITIVE-ACCEPTANCE.md).
 
+### Upstream Rattle track status
+
+The fork audit against upstream `3237c1496bb7566637d2bacf51c67d8c984d4e56` confirms that we have not yet optimized the compiler, AnTT, or x86 model. The only behavioral change inside the upstream bootstrap is persistent AnTT caching, enabled with `RATTLE_PERSIST_ANTT_CACHE=1`. This is not yet a demonstrated win.
+
+- The paired runner now records per-variant environment overrides, and the gate verifies that every sample used its declared configuration.
+- An isolated stage-0 tournament is prepared: upstream cache cold on every invocation versus a pre-warmed persistent Ronin cache; same host, dependencies, and `JOBS=2`.
+- The manual workflow requires ten pairs, 10/10 strict wins, no RSS regression, and identical stage-0 compiler SHA-256 within every pair.
+- The workflow is ready but has not run. No upstream performance improvement is claimed.
+
+Documentation and code: [upstream Rattle audit](docs/UPSTREAM-RATTLE-COMPARISON.md), [manual workflow](.github/workflows/ronin-upstream-rattle-cache-tournament.yml), [paired gate](rattle/tools/PAIRED-BENCHMARK-GATE.md).
+
 ### Latest documented Docker benchmark
 
 The latest benchmark is run [50483272269](https://github.com/orbitalronin94/rattle/actions/runs/50483272269): ten alternating pairs on the same x86-64 host, Docker 29.4.2, 2 vCPUs, 1 GiB RAM, and networking disabled.
@@ -348,7 +382,7 @@ The decision is deferred. Before announcing support, real ARM64 devices will be 
 | C3 | Installer and recovery | File-backed install image in PR #36; open; physical installation and recovery remain pending |
 | C4 | Safe updates and rollback | Pending |
 | C5 | Security and supply chain | Rootfs SBOM and secret scan in PRs #34/#35; open and not merged |
-| C6 | Rattle + AnTT integration | Pending |
+| C6 | Rattle + AnTT integration | AnTT stage-0 cache audit and tournament prepared; not run and no win claimed; integration pending |
 | C7 | RONIN Core as a distribution tool | Runtime, APK, and guest smoke test; expanded functional suite pending |
 | C8 | Performance tournament | Not accepted: PR #46 corrects equivalence and adds instrumentation; valid CI matrix still pending |
 | C9 | Real hardware testing | Pending |
@@ -395,6 +429,9 @@ All new or modified active documentation must be maintained fully in Spanish and
 - [AnTT](antt/README.md)
 - [x86 model](x86-model/README.md)
 - [Dual Rattle + Alpine competitive acceptance gate](docs/DUAL-COMPETITIVE-ACCEPTANCE.md)
+- [Upstream Rattle comparison](docs/UPSTREAM-RATTLE-COMPARISON.md)
+- [Paired benchmark gate](rattle/tools/PAIRED-BENCHMARK-GATE.md)
+- [Stage-0 cache tournament](.github/workflows/ronin-upstream-rattle-cache-tournament.yml)
 - [RONIN Core](ronin-core/README.md)
 - [Distribution roadmap](distro/ROADMAP.md)
 - [Rootfs bootstrap](distro/ROOTFS-BOOTSTRAP.md)
