@@ -104,7 +104,7 @@ class Stage0PairValidationTests(unittest.TestCase):
             path.write_text(log, encoding="utf-8")
             passed, summary = MODULE.validate(report)
         self.assertFalse(passed)
-        self.assertTrue(any("empty cold cache" in item for item in summary["errors"]))
+        self.assertTrue(any("empty per-sample cache" in item for item in summary["errors"]))
 
     def test_missing_cache_counters_fail_closed(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -113,7 +113,7 @@ class Stage0PairValidationTests(unittest.TestCase):
             path.write_text(path.read_text(encoding="utf-8").replace("RONIN_ANTT_CACHE_FILES_AFTER=5\n", ""), encoding="utf-8")
             passed, summary = MODULE.validate(report)
         self.assertFalse(passed)
-        self.assertTrue(any("cache file counts" in item for item in summary["errors"]))
+        self.assertTrue(any("cache file count before and after" in item for item in summary["errors"]))
 
     def test_wrong_cache_policy_fails(self):
         with tempfile.TemporaryDirectory() as temporary:
