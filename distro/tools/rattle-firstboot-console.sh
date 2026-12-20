@@ -48,8 +48,11 @@ root_is_locked() {
 }
 
 wheel_group_is_unique_or_absent() {
-  awk -F: '$1 == "wheel" { count++ }
-    END { exit !(count <= 1) }' "$GROUP_FILE"
+  wheel_gid="$(awk -F: '$1 == "wheel" { count++; gid=$3 }
+    END { if (count == 0) exit 0; if (count != 1 || gid !~ /^[1-9][0-9]*$/) exit 1; print gid }' "$GROUP_FILE")" || return 1
+  [ -z "$wheel_gid" ] && return 0
+  gid_count="$(awk -F: -v gid="$wheel_gid" '$3 == gid { count++ } END { print count+0 }' "$GROUP_FILE")"
+  [ "$gid_count" = "1" ]
 }
 
 account_records_are_unique() {
