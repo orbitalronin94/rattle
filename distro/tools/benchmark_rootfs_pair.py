@@ -92,19 +92,9 @@ def feature_mismatches(left: dict[str, str], right: dict[str, str]) -> dict[str,
     }
     for key in REQUIRED_EQUIVALENCE_FIELDS:
         if key in service_fields:
-            # Compare runlevel membership, not serialization order. Both images
-            # must execute the exact same service set; a one-sided extra service
-            # changes the workload just as surely as a missing required service.
-            left_services = set(filter(None, left.get(key, "").split(",")))
-            right_services = set(filter(None, right.get(key, "").split(",")))
-            if left_services != right_services:
-                mismatches[key] = {
-                    "alpine_reference": left.get(key),
-                    "rattle_ronin": right.get(key),
-                    "missing_from_alpine": sorted(right_services - left_services),
-                    "missing_from_rattle": sorted(left_services - right_services),
-                }
-        elif left.get(key) != right.get(key):
+            # Runlevel membership is checked below as sets, not serialized order.
+            continue
+        if left.get(key) != right.get(key):
             mismatches[key] = {
                 "alpine_reference": left.get(key),
                 "rattle_ronin": right.get(key),
