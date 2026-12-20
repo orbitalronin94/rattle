@@ -177,7 +177,7 @@ La decisión está aplazada. Antes de anunciar soporte se probarán dispositivos
 | C2 | Sistema mínimo utilizable y usuario no-root | PR #30: política doas exacta, root único bloqueado y registros passwd/shadow únicos; regresiones en HEAD f96d88e; sin CI; abierta y no integrada |
 | C3 | Instalador y recuperación | Imagen de instalación respaldada por archivo en PR #36; abierta; instalación física y recuperación aún pendientes |
 | C4 | Actualizaciones seguras y rollback | Pendiente |
-| C5 | Seguridad y cadena de suministro | SBOM en PR #34; escáner PR #35 con PKCS#8 cifrado, lectura por bloques, límite de shadow, rechazo de aliases y rutas absolutas/traversal; 18 regresiones y workflow configurado; ejecución sobre HEAD actual pendiente; nada integrado |
+| C5 | Seguridad y cadena de suministro | SBOM PR #34 endurecido contra rutas absolutas/traversal y aliases duplicados (13 tests definidos); escáner PR #35 con PKCS#8 cifrado, lectura por bloques, límite de shadow y rechazo de aliases (18 tests); CI de ambos HEAD pendiente; nada integrado |
 | C6 | Integración Rattle + AnTT | Auditoría y torneo de caché AnTT stage 0 preparados; sin ejecución ni victoria; integración pendiente |
 | C7 | RONIN Core como herramienta de la distro | Runtime, APK y smoke guest; suite funcional ampliada pendiente |
 | C8 | Torneo de rendimiento | Run 50515389749: 9/10 ciclos; mediana +1,41 % boot, +10,71 % apagado, +2,61 % ciclo; gate FAIL por par 8 (-0,119 s). PR #46 ahora exige 10/10 en boot, apagado, ciclo y cada subfase; tests añadidos, CI pendiente; sin victoria aceptada ni comparación upstream |
@@ -383,7 +383,7 @@ The decision is deferred. Before announcing support, real ARM64 devices will be 
 | C2 | Usable minimal system and non-root user | PR #30: exact doas policy, single locked root entry, unique passwd/shadow records; regressions on HEAD f96d88e; no CI; open and not merged |
 | C3 | Installer and recovery | File-backed install image in PR #36; open; physical installation and recovery remain pending |
 | C4 | Safe updates and rollback | Pending |
-| C5 | Security and supply chain | SBOM in PR #34; PR #35 scanner detects encrypted PKCS#8, scans incrementally, bounds shadow size, rejects shadow aliases and absolute/traversal paths; 18 regression tests and workflow configured; current-HEAD run pending; nothing merged |
+| C5 | Security and supply chain | PR #34 SBOM input now rejects absolute/traversal paths and duplicate canonical aliases (13 tests defined); PR #35 scanner detects encrypted PKCS#8, scans incrementally, bounds shadow size, and rejects aliases (18 tests); CI for both current heads pending; nothing merged |
 | C6 | Rattle + AnTT integration | AnTT stage-0 cache audit and tournament prepared; not run and no win claimed; integration pending |
 | C7 | RONIN Core as a distribution tool | Runtime, APK, and guest smoke test; expanded functional suite pending |
 | C8 | Performance tournament | Run 50515389749: 9/10 cycles; median +1.41% boot, +10.71% shutdown, +2.61% cycle; gate FAIL on pair 8 (-0.119 s). PR #46 now requires 10/10 wins in boot, shutdown, cycle and every sub-stage; tests added, CI pending; no accepted win or upstream comparison |
