@@ -105,6 +105,18 @@ class UefiAggregationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             MODULE.summarize(self.reports()[:-1])
 
+    def test_duplicate_group_report_fails_closed(self):
+        reports = self.reports()
+        reports.append(group(1, [11, 12], [1.01, 1.01]))
+        with self.assertRaisesRegex(ValueError, "exactly one report"):
+            MODULE.summarize(reports)
+
+    def test_pair_ids_must_belong_to_their_group(self):
+        reports = self.reports()
+        reports[0]["pairs"][0]["pair"] = 3
+        with self.assertRaisesRegex(ValueError, "group 1 must contain pair IDs"):
+            MODULE.summarize(reports)
+
     def test_failed_guest_check_fails_closed(self):
         reports = self.reports()
         reports[0]["pairs"][0]["alpine"]["checks"]["doas"] = False
