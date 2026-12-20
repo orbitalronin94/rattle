@@ -5,6 +5,9 @@ on:
     paths:
       - "distro/tools/build_alpine_rootfs.sh"
       - "distro/tools/rattle-firstboot-console.sh"
+      - "distro/tools/rattle-firstboot-launcher.sh"
+      - "distro/tools/test_firstboot_launcher.sh"
+      - "distro/tools/test_rootfs_output_paths.sh"
       - "distro/tools/test_firstboot_user.sh"
       - "distro/tools/build_uefi_disk.sh"
       - "distro/tools/test_uefi_disk_output_paths.sh"
@@ -13,10 +16,13 @@ on:
       - "ronin-core/rust/**"
       - ".github/workflows/ronin-uefi-image.yml"
   push:
-    branches: [main, distro/c2-firstboot-user-implementation]
+    branches: [main]
     paths:
       - "distro/tools/build_alpine_rootfs.sh"
       - "distro/tools/rattle-firstboot-console.sh"
+      - "distro/tools/rattle-firstboot-launcher.sh"
+      - "distro/tools/test_firstboot_launcher.sh"
+      - "distro/tools/test_rootfs_output_paths.sh"
       - "distro/tools/test_firstboot_user.sh"
       - "distro/tools/build_uefi_disk.sh"
       - "distro/tools/test_uefi_disk_output_paths.sh"
@@ -47,19 +53,27 @@ jobs:
         run: |
           sh -n distro/tools/build_alpine_rootfs.sh
           sh -n distro/tools/rattle-firstboot-console.sh
+          sh -n distro/tools/rattle-firstboot-launcher.sh
           sh -n distro/tools/test_firstboot_user.sh
           sh distro/tools/test_firstboot_user.sh
+          sh -n distro/tools/test_firstboot_launcher.sh
+          sh distro/tools/test_firstboot_launcher.sh
+          sh -n distro/tools/test_rootfs_output_paths.sh
+          sh distro/tools/test_rootfs_output_paths.sh
           sh -n distro/tools/build_uefi_disk.sh
           sh -n distro/tools/test_uefi_disk_output_paths.sh
           python3 -m py_compile distro/tools/rattle_uefi_smoke.py
       - name: Build rootfs with RONIN Core
         run: |
+          RONIN_CORE_SMOKE=1 \
           ROOTFS_DIR="$GITHUB_WORKSPACE/out/rootfs" \
           OUT_DIR="$GITHUB_WORKSPACE/out" \
           sh distro/tools/build_alpine_rootfs.sh
           grep -qx 'rattle-ronin' "$GITHUB_WORKSPACE/out/rootfs/etc/hostname"
           grep -q 'rattle-firstboot-console' "$GITHUB_WORKSPACE/out/rootfs/etc/inittab"
           test -x "$GITHUB_WORKSPACE/out/rootfs/usr/sbin/rattle-firstboot-console"
+          test -s "$GITHUB_WORKSPACE/out/rootfs/usr/lib/rattle/firstboot-console.sh.gz"
+          gzip -t "$GITHUB_WORKSPACE/out/rootfs/usr/lib/rattle/firstboot-console.sh.gz"
           test -x "$GITHUB_WORKSPACE/out/rootfs/usr/bin/doas"
           test ! -e "$GITHUB_WORKSPACE/out/rootfs/etc/doas.conf"
           grep -q '^root:!:' "$GITHUB_WORKSPACE/out/rootfs/etc/shadow"
