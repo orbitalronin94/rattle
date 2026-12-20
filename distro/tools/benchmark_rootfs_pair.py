@@ -63,6 +63,9 @@ done
 REQUIRED_EQUIVALENCE_FIELDS = (
     "release", "arch", "packages", "package_manifest_sha256",
     "openrc", "kernel", "ronin_core",
+    "c2_firstboot", "c2_source_sha256", "root_account", "wheel_group",
+    "doas_policy", "network_config_sha256", "acpi_handler_sha256",
+    "acpi_modules", "login_banner",
     "sysinit_services", "boot_services", "default_services", "shutdown_services",
 )
 
@@ -96,18 +99,27 @@ def feature_mismatches(left: dict[str, str], right: dict[str, str]) -> dict[str,
     required_values = {
         "openrc": "present",
         "kernel": "linux-virt-present",
+        "c2_firstboot": "enabled",
+        "root_account": "locked",
+        "wheel_group": "present",
+        "doas_policy": "firstboot-only",
+        "acpi_modules": "button-evdev",
+        "login_banner": "issue-no-motd",
         "sysinit_services": "devfs,dmesg,mdev",
         "boot_services": "hostname,hwdrivers,modules,networking",
         "default_services": "acpid,bootmisc,crond,syslog",
         "shutdown_services": "killprocs,mount-ro,savecache",
     }
-    # C2 is an explicit fail-closed invariant: equally incomplete images
-    # are not a valid baseline.
-    if left.get("c2_firstboot") != "enabled" or right.get("c2_firstboot") != "enabled":
-        mismatches["c2_firstboot"] = {
-            "alpine_reference": left.get("c2_firstboot"),
-            "rattle_ronin": right.get("c2_firstboot"),
-        }
+    # Content fingerprints must be present and valid on both sides; equality
+    # alone must not let two equally incomplete images pass as comparable.
+    for key in ("c2_source_sha256", "network_config_sha256", "acpi_handler_sha256"):
+        for label, fields in (("alpine_reference", left), ("rattle_ronin", right)):
+            digest = fields.get(key, "")
+            if len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest.lower()):
+                mismatches.setdefault(key, {
+                    "alpine_reference": left.get(key),
+                    "rattle_ronin": right.get(key),
+                })
     for key, expected in required_values.items():
         left_value = left.get(key, "")
         right_value = right.get(key, "")
