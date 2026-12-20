@@ -12,6 +12,29 @@ SPEC.loader.exec_module(MODULE)
 
 
 class BenchmarkPairTests(unittest.TestCase):
+    def test_variant_environment_overrides_are_explicit_and_scoped(self):
+        overrides = MODULE.parse_environment_overrides([
+            "RATTLE_PERSIST_ANTT_CACHE=1",
+            "JOBS=2",
+        ])
+        self.assertEqual(overrides, {
+            "RATTLE_PERSIST_ANTT_CACHE": "1",
+            "JOBS": "2",
+        })
+        environment = MODULE.sample_environment("ronin", 3, overrides)
+        self.assertEqual(environment["RATTLE_PERSIST_ANTT_CACHE"], "1")
+        self.assertEqual(environment["JOBS"], "2")
+        self.assertEqual(environment["RONIN_BENCHMARK_VARIANT"], "ronin")
+        self.assertEqual(environment["RONIN_BENCHMARK_PAIR_INDEX"], "3")
+
+    def test_variant_environment_rejects_secret_names_and_duplicates(self):
+        with self.assertRaises(ValueError):
+            MODULE.parse_environment_overrides(["API_TOKEN=do-not-record"])
+        with self.assertRaises(ValueError):
+            MODULE.parse_environment_overrides(["JOBS=1", "JOBS=2"])
+        with self.assertRaises(ValueError):
+            MODULE.parse_environment_overrides(["not-an-assignment"])
+
     def test_nearest_rank_percentiles_keep_outlier(self):
         values = [1.0, 1.1, 1.2, 1.3, 10.0]
         self.assertEqual(MODULE.percentile(values, 95), 10.0)
