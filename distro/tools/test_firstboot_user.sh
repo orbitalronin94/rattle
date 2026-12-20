@@ -235,7 +235,7 @@ grep -q 'wheel group records are ambiguous' "$TMP/wheel-zero.log"
 
 ROOT11="$TMP/wheel-gid-alias"
 new_root "$ROOT11"
-printf '%s\n' 'staff:x:10:other' >> "$ROOT11/etc/group"
+printf '%s\n' 'staff:x:010:other' >> "$ROOT11/etc/group"
 if run_firstboot "$ROOT11" '' "$TMP/wheel-alias.log"; then
   echo "expected a duplicate wheel GID to be rejected" >&2
   exit 1
