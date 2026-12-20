@@ -13,6 +13,8 @@ HASH_RE = re.compile(r"^RONIN_STAGE0_BOOTSTRAP_SHA256=([0-9a-f]{64})$", re.MULTI
 CACHE_POLICY_RE = re.compile(r"^RONIN_ANTT_CACHE_POLICY=(per-stage-cold|persistent-warm)$", re.MULTILINE)
 CACHE_BEFORE_RE = re.compile(r"^RONIN_ANTT_CACHE_FILES_BEFORE=([0-9]+)$", re.MULTILINE)
 CACHE_AFTER_RE = re.compile(r"^RONIN_ANTT_CACHE_FILES_AFTER=([0-9]+)$", re.MULTILINE)
+CACHE_BEFORE_RE = re.compile(r"^RONIN_ANTT_CACHE_FILES_BEFORE=([0-9]+)$", re.MULTILINE)
+CACHE_AFTER_RE = re.compile(r"^RONIN_ANTT_CACHE_FILES_AFTER=([0-9]+)$", re.MULTILINE)
 
 
 def validate(report: dict[str, Any]) -> tuple[bool, dict[str, Any]]:
@@ -77,6 +79,21 @@ def validate(report: dict[str, Any]) -> tuple[bool, dict[str, Any]]:
         if label == candidate and after_count < 1:
             errors.append(f"{label} pair {pair_index} lost its persistent cache during the sample")
             continue
+        before_matches = CACHE_BEFORE_RE.findall(log)
+        after_matches = CACHE_AFTER_RE.findall(log)
+        if len(before_matches) != 1 or len(after_matches) != 1:
+            errors.append(f"{label} pair {pair_index} must report cache file counts before and after the build")
+            continue
+        cache_before, cache_after = map(int, (before_matches[0], after_matches[0]))
+        if cache_after < cache_before:
+            errors.append(f"{label} pair {pair_index} cache file count decreased during the build")
+            continue
+        if label == baseline and cache_before != 0:
+            errors.append(f"upstream pair {pair_index} must start with an empty cold cache; found {cache_before} files")
+            continue
+        if label == candidate and cache_before < 1:
+            errors.append(f"ronin pair {pair_index} must start with a populated persistent cache")
+            continue
         matches = HASH_RE.findall(log)
         if len(matches) != 1:
             errors.append(f"{label} pair {pair_index} must report exactly one stage-0 SHA-256")
@@ -116,6 +133,7 @@ def validate(report: dict[str, Any]) -> tuple[bool, dict[str, Any]]:
         "candidate": candidate,
         "validated_pairs": len(comparisons),
         "byte_identical_pairs": sum(1 for item in comparisons if item["byte_identical"]),
+        "cache_policy_verified": not any("cache" in item.lower() for item in errors),
         "comparisons": comparisons,
         "errors": errors,
     }
