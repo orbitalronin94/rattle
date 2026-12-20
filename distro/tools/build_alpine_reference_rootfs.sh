@@ -27,14 +27,22 @@ done
 
 mkdir -p "$OUT_DIR"
 OUT_DIR="$(cd "$OUT_DIR" && pwd -P)"
+[ "$OUT_DIR" != "/" ] || { echo "Refusing filesystem root as OUT_DIR" >&2; exit 2; }
 case "$ROOTFS_DIR" in
   /*) ;;
   *) ROOTFS_DIR="$PWD/$ROOTFS_DIR" ;;
 esac
+while [ "$ROOTFS_DIR" != "/" ] && [ "${ROOTFS_DIR%/}" != "$ROOTFS_DIR" ]; do
+  ROOTFS_DIR="${ROOTFS_DIR%/}"
+done
+ROOTFS_BASE="$(basename "$ROOTFS_DIR")"
+case "$ROOTFS_BASE" in
+  ""|"."|"..") echo "Refusing unsafe reference rootfs basename: $ROOTFS_BASE" >&2; exit 2 ;;
+esac
 ROOTFS_PARENT="$(dirname "$ROOTFS_DIR")"
-mkdir -p "$ROOTFS_PARENT"
+[ -d "$ROOTFS_PARENT" ] || { echo "Reference rootfs parent must already exist: $ROOTFS_PARENT" >&2; exit 2; }
 ROOTFS_PARENT="$(cd "$ROOTFS_PARENT" && pwd -P)"
-ROOTFS_DIR="$ROOTFS_PARENT/$(basename "$ROOTFS_DIR")"
+ROOTFS_DIR="$ROOTFS_PARENT/$ROOTFS_BASE"
 case "$ROOTFS_DIR" in
   "$OUT_DIR"/*) ;;
   *) echo "Refusing reference rootfs outside OUT_DIR: $ROOTFS_DIR" >&2; exit 2 ;;
