@@ -104,7 +104,7 @@ Nunca se mezclarán resultados de A y B. / Results from A and B must never be mi
 
 **Aceptación / Acceptance:** instalación limpia y recuperación demostradas en VM y hardware de prueba; sin tocar discos no seleccionados. / Clean installation and recovery demonstrated in a VM and test hardware; no unselected disk may be modified.
 
-**Estado / Status: PENDIENTE / PENDING.**
+**Estado / Status: DISEÑO EN PR #31; IMPLEMENTACIÓN PENDIENTE / DESIGN IN PR #31; IMPLEMENTATION PENDING.** Ver [C3-INSTALLER-RECOVERY.md](C3-INSTALLER-RECOVERY.md). / See [C3-INSTALLER-RECOVERY.md](C3-INSTALLER-RECOVERY.md).
 
 ### C4 — Actualizaciones seguras y rollback / Safe updates and rollback
 
@@ -124,7 +124,7 @@ Nunca se mezclarán resultados de A y B. / Results from A and B must never be mi
 
 **Aceptación / Acceptance:** artefactos verificables, secretos fuera del rootfs, política de actualización de seguridad y excepciones documentadas. / Verifiable artifacts, secrets excluded from rootfs, security-update policy, and documented exceptions.
 
-**Estado / Status: PENDIENTE / PENDING.** Existen checksums y firma efímera del APK en CI; todavía no equivalen a una cadena de suministro de release. / CI produces checksums and an ephemeral APK signature; this is not yet a release-grade supply chain.
+**Estado / Status: THREAT MODEL INICIAL EN PR #31; CONTROLES PENDIENTES / INITIAL THREAT MODEL IN PR #31; CONTROLS PENDING.** Existen checksums y firma efímera del APK en CI; todavía no equivalen a una cadena de suministro de release. Ver [C5-SECURITY-THREAT-MODEL.md](C5-SECURITY-THREAT-MODEL.md). / CI produces checksums and an ephemeral APK signature; this is not yet a release-grade supply chain. See [C5-SECURITY-THREAT-MODEL.md](C5-SECURITY-THREAT-MODEL.md).
 
 ### C6 — Integración Rattle + AnTT / Rattle + AnTT integration
 
@@ -322,4 +322,4 @@ C5 continúa como trabajo transversal: no se pospone hasta el final. C6 y C7 pue
 | Android v1 | Objetivo opcional; Termux/proot vs rooted chroot sin decidir / Optional target; Termux/proot vs rooted chroot undecided |
 | C0/C8 benchmarks | Run 50486091982: Alpine 423.379 ms, Rattle 541.905 ms; paired speedup 0.9075, wins 4–6. Docker lifecycle only; images not equivalent, no winner / Run 50486091982: Alpine 423.379 ms, Rattle 541.905 ms; paired speedup 0.9075, wins 4–6. Solo ciclo Docker; imágenes no equivalentes, sin ganador |
 
-**Siguiente acción ejecutable / Next executable action:** revisar y fusionar PR #30 tras revisión final; abrir C3 para especificar instalador, particionado seguro y recuperación. En paralelo, iniciar C5 con threat model, SBOM, procedencia y política de claves/CVE. / Review and merge PR #30 after final review; open C3 to specify the installer, safe partitioning, and recovery. In parallel, start C5 with a threat model, SBOM, provenance, and key/CVE policy.
+**Siguiente acción ejecutable / Next executable action:** revisar y fusionar PR #30; revisar los diseños C3/C5 de PR #31; después implementar C3 en incrementos con pruebas de disco destino y recuperación, y convertir el threat model C5 en controles verificables. / Review and merge PR #30; review the C3/C5 designs in PR #31; then implement C3 in increments with target-disk and recovery tests, and turn the C5 threat model into verifiable controls.
