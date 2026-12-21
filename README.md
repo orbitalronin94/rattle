@@ -413,7 +413,7 @@ After C1 closes, the proposed order is: C2 first user and minimal system; C5 sec
 ## 8. What does not exist yet
 
 - No production ISO or installer.
-- The first-user and non-root login flow is implemented in PR #30. The earlier revision passed 20/20 QEMU cycles, but the current HEAD (`c4e67830f637536542ca4525d73b8935c30c2294`) has no associated Actions runs; the earlier result does not validate the current `doas` hardening. It is not integrated into `main`.
+- The first-user and non-root login flow is implemented in PR #30 (current HEAD `beffc78dc09fc51cd61b4054b0c4b0faa45ad65a`). The earlier revision passed 20/20 QEMU cycles, but no Actions runs/check-runs are visible for this current HEAD; the earlier result does not validate the current `doas` hardening. It is not integrated into `main`.
 - No validated update, rollback, or recovery system.
 - No implemented Android v1 support.
 - No universal hardware compatibility.
