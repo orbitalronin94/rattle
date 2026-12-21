@@ -28,6 +28,18 @@ class SmokeEvidenceTests(unittest.TestCase):
             {"firstboot_bypassed_after_marker": False},
         ]))
 
+    def test_gpt_boot_evidence_requires_gpt_and_efi_partition(self):
+        guid = "C12A7328-F81F-11D2-BA4B-00A0C93EC93B"
+        self.assertTrue(MODULE.gpt_layout_has_efi_system_partition({
+            "label": "gpt", "partitions": [{"type": guid}]
+        }))
+        self.assertFalse(MODULE.gpt_layout_has_efi_system_partition({
+            "label": "dos", "partitions": [{"type": guid}]
+        }))
+        self.assertFalse(MODULE.gpt_layout_has_efi_system_partition({
+            "label": "gpt", "partitions": [{"type": "8300"}]
+        }))
+
 
 if __name__ == "__main__":
     unittest.main()
