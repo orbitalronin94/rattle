@@ -494,6 +494,7 @@ def main() -> int:
             "kernel_powerdown": all(item["kernel_powerdown"] for item in runs),
             "firstboot_user_created": runs[0]["firstboot_user_created"],
             "firstboot_bypassed_after_marker": firstboot_bypass_was_observed(runs),
+            "firstboot_marker_persisted": all(item["firstboot_marker_persisted"] for item in runs),
             "non_root_login": all(item["non_root_login"] for item in runs),
             "authenticated_doas": all(item["authenticated_doas"] for item in runs),
             "password_not_echoed": all(item["password_not_echoed"] for item in runs),
