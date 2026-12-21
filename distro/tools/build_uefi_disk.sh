@@ -110,7 +110,6 @@ truncate -s "$ROOT_SIZE" "$ROOT_IMG"
 mkfs.ext4 -F -q -U "$ROOT_UUID" -L RONIN_ROOT -d "$ROOTFS_DIR" "$ROOT_IMG"
 
 # Compose a sparse GPT disk. ESP: sectors 2048..133119; root: 133120 onward.
-rm -f "$DISK_IMG"
 truncate -s "$DISK_SIZE" "$DISK_BUILD_IMG"
 cat > "$WORK_DIR/partition-table.sfdisk" <<EOF
 label: gpt
