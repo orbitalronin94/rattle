@@ -175,7 +175,7 @@ La decisión está aplazada. Antes de anunciar soporte se probarán dispositivos
 | C0 | Baseline reproducible de Alpine | Parcial |
 | C1 | Imagen D0, arranque y apagado fiables | Superado e integrado: 20/20 en run 50483272297 |
 | C2 | Sistema mínimo utilizable y usuario no-root | PR #30: doas exacto, root passwd/shadow únicos, UID 0 exclusivo y wheel con GID canónico de 32 bits; el stack limpio #49–#53 hereda la misma política y sus tests; CI exact-HEAD pendiente; abierto y no integrado |
-| C3 | Instalador y recuperación | #32 inventario read-only (10 tests, fail-closed en Btrfs/multidisco); #33 preflight (17 tests); builders limitan rm -rf; #36 y el writer UEFI publican mktemp+ln -T sin sobrescribir destinos especiales y separan uefi-SHA256SUMS del rootfs SHA256SUMS; solo inspecciona el namespace actual; hardware, todos los namespaces, rescate y CI exact-HEAD pendientes |
+| C3 | Instalador y recuperación | #32 inventario read-only (10 tests, fail-closed en Btrfs/multidisco); #33 preflight (17 tests); #36 construye imagen UEFI file-backed de 4 GiB; ambos writers publican con mktemp+ln -T y rechazan destinos existentes/especiales; regresiones de rutas reforzadas. PR #36 sigue en conflicto con su base apilada y su HEAD actual no tiene CI; hardware, todos los namespaces, rescate y escritor físico pendientes |
 | C4 | Actualizaciones seguras y rollback | Pendiente |
 | C5 | Seguridad y cadena de suministro | SBOM PR #34 endurecido contra rutas absolutas/traversal, aliases duplicados, límite de 16 MiB y rechazo de lecturas truncadas (15 tests definidos); escáner PR #35 con PKCS#8 cifrado, lectura por bloques, límite de 1 MiB para shadow, presupuesto agregado de 8 GiB, verificación de longitud exacta, rechazo de rutas/aliases inseguros y validación de root UID 0/wheel GID (28 tests definidos). El workflow pasó en un HEAD anterior (#35, SHA 49edf491), pero no hay run para el HEAD actual c2ab28c; no extrapolar ese PASS a las 28 pruebas. CI exact-HEAD pendiente; nada integrado |
 | C6 | Integración Rattle + AnTT | Gate pareado endurecido contra NaN/Inf, ratios/resúmenes manipulados y SHA no fijados; 19 tests definidos; workflow stage 0 aún sin ejecutar y sin victoria upstream |
@@ -195,7 +195,7 @@ Después de cerrar C1, el orden propuesto es: C2 primer usuario y sistema mínim
 ## 8. Lo que todavía no existe
 
 - No hay ISO de producción ni instalador.
-- El flujo de primer usuario y login no-root está implementado en PR #30. La revisión anterior pasó 20/20 ciclos QEMU, pero el HEAD actual (`c4e67830f637536542ca4525d73b8935c30c2294`) no tiene ejecuciones Actions asociadas; el resultado anterior no valida el endurecimiento actual de `doas`. Sigue sin integrarse en `main`.
+- El flujo de primer usuario y login no-root está implementado en PR #30. El HEAD actual (`beffc78dc09fc51cd61b4054b0c4b0faa45ad65a`) no tiene ejecuciones Actions/check-runs visibles; el resultado histórico 20/20 no valida este HEAD. Sigue sin integrarse en `main`.
 - No hay sistema de actualización, rollback o recuperación validado.
 - No hay soporte Android v1 implementado.
 - No hay compatibilidad universal con hardware.
@@ -380,8 +380,8 @@ The decision is deferred. Before announcing support, real ARM64 devices will be 
 |---|---|---|
 | C0 | Reproducible Alpine baseline | Partial |
 | C1 | D0 image, reliable boot and shutdown | Passed and merged: 20/20 in run 50483272297 |
-| C2 | Usable minimal system and non-root user | PR #30: exact doas policy, unique root passwd/shadow records, UID 0 exclusive to root and canonical 32-bit wheel GID; clean stack #49–#53 inherits the same policy and tests; exact-head CI pending; open and not merged |
-| C3 | Installer and recovery | #32 read-only inventory (10 tests, fail-closed on Btrfs/multi-device filesystems); #33 preflight (17 tests); builders constrain rm -rf; #36 and the UEFI writer publish via mktemp+ln -T without overwriting special targets and keep uefi-SHA256SUMS separate from rootfs SHA256SUMS; current mount namespace only; hardware, all namespaces, rescue and exact-head CI pending |
+| C2 | Usable minimal system and non-root user | PR #30: exact doas policy, unique root passwd/shadow records, UID 0 exclusive to root and canonical 32-bit wheel GID; current HEAD `beffc78dc09fc51cd61b4054b0c4b0faa45ad65a` has no visible Actions checks; open and not merged |
+| C3 | Installer and recovery | #32 read-only inventory (10 tests, fail-closed on Btrfs/multi-device filesystems); #33 preflight (17 tests); #36 builds a 4 GiB file-backed UEFI image; both writers publish via mktemp+ln -T and refuse existing/special targets; path regressions hardened. PR #36 remains conflicted with its stacked base and its current HEAD has no CI; hardware, all namespaces, rescue and physical writer pending |
 | C4 | Safe updates and rollback | Pending |
 | C5 | Security and supply chain | PR #34 SBOM input rejects absolute/traversal paths, duplicate canonical aliases and a 16 MiB APK DB limit and truncated-read rejection (15 tests defined); PR #35 scanner detects encrypted PKCS#8, scans incrementally, bounds account databases, and validates unique root UID 0/wheel GID and rejects truncated account DBs (26 tests); CI for both current heads pending; nothing merged |
 | C6 | Rattle + AnTT integration | Paired gate hardened against NaN/Inf, tampered ratios/summaries and unpinned SHAs; 19 tests defined; stage-0 workflow not run and no upstream win claimed |
