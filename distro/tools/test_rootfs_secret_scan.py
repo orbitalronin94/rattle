@@ -183,6 +183,22 @@ class RootfsSecretScanTests(unittest.TestCase):
         with temp, self.assertRaises(SecretScanError):
             scan_rootfs(path)
 
+    def test_symlink_etc_ancestor_is_rejected(self):
+        temp = tempfile.TemporaryDirectory()
+        path = Path(temp.name) / "rootfs.tar.gz"
+        with tarfile.open(path, "w:gz") as archive:
+            link = tarfile.TarInfo("etc")
+            link.type = tarfile.SYMTYPE
+            link.linkname = "../../outside"
+            archive.addfile(link)
+            for name, payload in self.clean_files().items():
+                data = payload if isinstance(payload, bytes) else payload.encode("utf-8")
+                info = tarfile.TarInfo(name)
+                info.size = len(data)
+                archive.addfile(info, io.BytesIO(data))
+        with temp, self.assertRaisesRegex(SecretScanError, "shadows protected path ancestor"):
+            scan_rootfs(path)
+
     def test_shadow_symlink_alias_is_rejected(self):
         temp = tempfile.TemporaryDirectory()
         path = Path(temp.name) / "rootfs.tar.gz"
