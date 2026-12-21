@@ -193,18 +193,18 @@ def guest_hostname_verified(data: bytes) -> bool:
 
 
 def dhcp_lease_verified(data: bytes) -> bool:
-    # "Obtaining IP via DHCP" proves only an attempt; require a valid IPv4 lease.
-    for match in re.finditer(
+    # Require exactly one unambiguous successful lease record, not a DHCP attempt.
+    leases = list(re.finditer(
         rb"(?im)^(?:udhcpc: )?lease of ((?:[0-9]{1,3}\.){3}[0-9]{1,3}) obtained(?:,|\s|$)",
         data,
-    ):
-        try:
-            ipaddress.IPv4Address(match.group(1).decode("ascii"))
-            return True
-        except ipaddress.AddressValueError:
-            continue
-    return False
-
+    ))
+    if len(leases) != 1:
+        return False
+    try:
+        ipaddress.IPv4Address(leases[0].group(1).decode("ascii"))
+    except ipaddress.AddressValueError:
+        return False
+    return True
 def firstboot_marker_verified(data: bytes) -> bool:
     # Accept one complete, standalone success record only. Substrings, truncated
     # output, duplicate records, or contradictory FAIL records are not evidence.
