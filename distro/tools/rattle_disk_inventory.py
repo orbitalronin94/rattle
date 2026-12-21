@@ -83,6 +83,7 @@ def parse_swaps(path: Path) -> set[str] | None:
         result.add(fields[0])
     return result
 
+
 def _device_record(node: Path, parent_name: str | None = None) -> dict[str, Any]:
     dev = read_text(node / "dev")
     device_dir = node / "device"
@@ -229,8 +230,8 @@ def build_inventory(
         disks.append(disk)
 
     swap_devs: set[str] = set()
-    swap_resolved = swaps is not None
-    for swap_path in swaps or set():
+    swap_resolved = True
+    for swap_path in swaps:
         if swap_path.startswith("/dev/"):
             swap_name = Path(swap_path).resolve().name
             if swap_name.startswith("zram"):
