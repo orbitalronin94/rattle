@@ -39,6 +39,7 @@ def group(group_id, pair_ids, speedups):
         }
         pairs.append({
             "pair": pair_id,
+            "first": "alpine" if pair_id % 2 else "rattle_ronin",
             "alpine_phase_timings": alpine_phases,
             "rattle_phase_timings": rattle_phases,
             "phase_speedups": phase_speedups,
@@ -107,6 +108,18 @@ class UefiAggregationTests(unittest.TestCase):
         reports = self.reports()
         reports[0]["pairs"][0]["pair"] = 3
         with self.assertRaisesRegex(ValueError, "group 1 must contain pair IDs"):
+            MODULE.summarize(reports)
+
+    def test_non_alternating_pair_order_fails_closed(self):
+        reports = self.reports()
+        reports[0]["pairs"][1]["first"] = "alpine"
+        with self.assertRaisesRegex(ValueError, "invalid A/B order"):
+            MODULE.summarize(reports)
+
+    def test_missing_runner_identity_fails_closed(self):
+        reports = self.reports()
+        reports[2]["host_runner"] = "unknown"
+        with self.assertRaisesRegex(ValueError, "host runner identity"):
             MODULE.summarize(reports)
 
     def test_failed_guest_check_fails_closed(self):
