@@ -192,6 +192,10 @@ def guest_hostname_verified(data: bytes) -> bool:
     return bool(re.search(rb"RONIN_C2_HOSTNAME=rattle-ronin(?:\r?\n|$)", data))
 
 
+def guest_user_verified(data: bytes) -> bool:
+    return bool(re.search(rb"RONIN_C2_USER=ronintest(?:\r?\n|$)", data))
+
+
 def dhcp_lease_verified(data: bytes) -> bool:
     # Require exactly one unambiguous successful lease record, not a DHCP attempt.
     leases = list(re.finditer(
@@ -289,7 +293,8 @@ def verify_non_root_and_doas(serial: socket.socket, serial_log) -> bytes:
     serial.sendall(C2_TEST_PASSWORD + b"\n")
     data.extend(wait_serial(serial, serial_log, rb"[$#] ?(?:\x1b\[6n)?\s*$", 45))
     serial.sendall(
-        b"printf 'RONIN_C2_HOSTNAME='; hostname; printf 'RONIN_C2_UID='; id -u; "
+        b"printf 'RONIN_C2_HOSTNAME='; hostname; printf 'RONIN_C2_USER='; id -un; "
+        b"printf 'RONIN_C2_UID='; id -u; "
         b"doas sh -c 'id -u; state_dir=/var/lib/rattle-ronin; marker=$state_dir/firstboot-v1; "
         b"if [ -d \"$state_dir\" ] && [ ! -L \"$state_dir\" ] && "
         b"[ \"$(stat -c '%u:%a' \"$state_dir\")\" = 0:755 ] && "
@@ -307,6 +312,8 @@ def verify_non_root_and_doas(serial: socket.socket, serial_log) -> bytes:
     data.extend(wait_serial(serial, serial_log, rb"RONIN_C2_DOAS_OK", 45))
     if not re.search(rb"RONIN_C2_HOSTNAME=rattle-ronin(?:\r?\n|$)", bytes(data)):
         raise RuntimeError(f"guest hostname does not match rattle-ronin: {bytes(data[-2000:])!r}")
+    if not guest_user_verified(bytes(data)):
+        raise RuntimeError(f"first-boot login is not ronintest: {bytes(data[-2000:])!r}")
     if not re.search(rb"RONIN_C2_UID=[1-9][0-9]*", bytes(data)):
         raise RuntimeError(f"first-boot account is not a non-root user: {bytes(data[-2000:])!r}")
     if not firstboot_marker_verified(bytes(data)):
@@ -426,6 +433,7 @@ def run_one_boot(
                     "qemu_log": str(qemu_log_path),
                     "login_prompt": b"rattle-ronin login:" in bytes(serial_data),
                     "guest_hostname": guest_hostname_verified(login_data),
+                    "firstboot_username": guest_user_verified(login_data),
                     "ronin_core_guest_runtime": b"RONIN_CORE_SMOKE_OK" in serial_data,
                     "dhcp": dhcp_lease_verified(bytes(serial_data)),
                     "firstboot_user_created": boot_index == 1 and b"RATTLE_FIRSTBOOT_COMPLETE" in serial_data,
@@ -509,6 +517,7 @@ def main() -> int:
             "gpt_disk_boot": gpt_uefi_layout_verified and len(runs) == boot_count,
             "rootfs_login_prompt": all(item["login_prompt"] for item in runs),
             "guest_hostname": all(item["guest_hostname"] for item in runs),
+            "firstboot_username": all(item["firstboot_username"] for item in runs),
             "ronin_core_guest_runtime": all(item["ronin_core_guest_runtime"] for item in runs),
             "initramfs_dhcp": all(item["dhcp"] for item in runs),
             "clean_guest_shutdown": all(item["clean_shutdown"] for item in runs),
