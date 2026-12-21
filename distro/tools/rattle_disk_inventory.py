@@ -36,18 +36,29 @@ def unescape_mount_field(value: str) -> str:
     )
 
 
-def parse_mountinfo(path: Path) -> list[dict[str, str]]:
+def parse_mountinfo_status(path: Path) -> tuple[list[dict[str, str]], bool]:
+    """Return parsed mounts and whether the complete mount table was readable."""
     mounts: list[dict[str, str]] = []
     try:
         lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
-        return mounts
+        return mounts, False
+    if not lines:
+        return mounts, False
     for line in lines:
+        if not line.strip():
+            continue
         left, separator, right = line.partition(" - ")
         fields = left.split()
         right_fields = right.split()
-        if not separator or len(fields) < 6 or len(right_fields) < 2:
-            continue
+        if (
+            not separator
+            or len(fields) < 6
+            or len(right_fields) < 2
+            or not fields[2].count(":") == 1
+            or not all(part.isdigit() for part in fields[2].split(":"))
+        ):
+            return mounts, False
         mounts.append(
             {
                 "major_minor": fields[2],
@@ -56,7 +67,12 @@ def parse_mountinfo(path: Path) -> list[dict[str, str]]:
                 "source": unescape_mount_field(right_fields[1]),
             }
         )
-    return mounts
+    return mounts, bool(mounts)
+
+
+def parse_mountinfo(path: Path) -> list[dict[str, str]]:
+    """Compatibility helper returning parsed records; safety decisions use status."""
+    return parse_mountinfo_status(path)[0]
 
 
 def parse_swaps(path: Path) -> set[str] | None:
@@ -168,7 +184,7 @@ def build_inventory(
     mountinfo_path: Path,
     swaps_path: Path,
 ) -> dict[str, Any]:
-    mounts = parse_mountinfo(mountinfo_path)
+    mounts, mountinfo_resolved = parse_mountinfo_status(mountinfo_path)
     swaps = parse_swaps(swaps_path)
     mountpoints_by_dev: dict[str, list[str]] = {}
     root_devs: set[str] = set()
@@ -285,10 +301,10 @@ def build_inventory(
     # Filesystems such as Btrfs, ZFS, Bcachefs and overlay may span backing
     # devices not represented by mountinfo's single major:minor source.
     # Refuse preflight rather than risk missing one of those devices.
-    root_resolved = bool(root_devs) and all(
+    root_resolved = mountinfo_resolved and bool(root_devs) and all(
         m["filesystem"] in SUPPORTED_SINGLE_DEVICE_FILESYSTEMS for m in root_mount_records
     )
-    boot_resolved = all(
+    boot_resolved = mountinfo_resolved and all(
         m["filesystem"] in SUPPORTED_SINGLE_DEVICE_FILESYSTEMS for m in boot_mount_records
     )
     for dev in root_devs:
