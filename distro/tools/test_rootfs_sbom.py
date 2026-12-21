@@ -83,6 +83,20 @@ R:bin/sample
             create_spdx_document(packages, "3.25.1", "def456", 1760000000, "a" * 64)["documentNamespace"],
         )
 
+    def test_truncated_installed_database_member_is_rejected(self):
+        class Member:
+            name = "lib/apk/db/installed"
+            size = 10
+
+        class Archive:
+            @staticmethod
+            def extractfile(_member):
+                return io.BytesIO(b"short")
+
+        from generate_rootfs_sbom import read_bounded_member
+        with self.assertRaisesRegex(SbomError, "truncated"):
+            read_bounded_member(Archive(), Member(), 100)
+
     def test_read_installed_database_from_rootfs_tar(self):
         with tempfile.TemporaryDirectory() as temp:
             archive_path = Path(temp) / "rootfs.tar.gz"
