@@ -271,8 +271,11 @@ def verify_non_root_and_doas(serial: socket.socket, serial_log) -> bytes:
     data.extend(wait_serial(serial, serial_log, rb"[$#] ?(?:\x1b\[6n)?\s*$", 45))
     serial.sendall(
         b"printf 'RONIN_C2_HOSTNAME='; hostname; printf 'RONIN_C2_UID='; id -u; "
-        b"marker=/var/lib/rattle-ronin/firstboot-v1; "
-        b"if [ \"$(sed -n '1p' \"$marker\")\" = schema=1 ] && "
+        b"state_dir=/var/lib/rattle-ronin; marker=$state_dir/firstboot-v1; "
+        b"if [ -d \"$state_dir\" ] && [ ! -L \"$state_dir\" ] && "
+        b"[ \"$(stat -c '%u:%a' \"$state_dir\")\" = 0:755 ] && "
+        b"[ -f \"$marker\" ] && [ ! -L \"$marker\" ] && "
+        b"[ \"$(sed -n '1p' \"$marker\")\" = schema=1 ] && "
         b"[ \"$(sed -n '2p' \"$marker\")\" = username=ronintest ] && "
         b"[ \"$(wc -l < \"$marker\" | tr -d ' ')\" = 2 ] && "
         b"[ \"$(stat -c '%u:%a' \"$marker\")\" = 0:600 ]; "
