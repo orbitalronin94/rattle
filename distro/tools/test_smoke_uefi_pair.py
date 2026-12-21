@@ -11,9 +11,9 @@ SPEC.loader.exec_module(MODULE)
 
 class SmokeEvidenceTests(unittest.TestCase):
     def test_guest_hostname_requires_runtime_command_output(self):
-        self.assertTrue(MODULE.guest_hostname_verified(b"RONIN_C2_HOSTNAME=rattle-ronin\\r\\n"))
+        self.assertTrue(MODULE.guest_hostname_verified(b"RONIN_C2_HOSTNAME=rattle-ronin\r\n"))
         self.assertFalse(MODULE.guest_hostname_verified(b"rattle-ronin login:"))
-        self.assertFalse(MODULE.guest_hostname_verified(b"RONIN_C2_HOSTNAME=other-host\\r\\n"))
+        self.assertFalse(MODULE.guest_hostname_verified(b"RONIN_C2_HOSTNAME=other-host\r\n"))
 
     def test_firstboot_bypass_requires_a_later_boot(self):
         self.assertFalse(MODULE.firstboot_bypass_was_observed([
