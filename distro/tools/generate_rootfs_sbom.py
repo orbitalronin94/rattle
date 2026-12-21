@@ -12,6 +12,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+MAX_APK_DB_BYTES = 16 * 1024 * 1024
+
 
 class SbomError(ValueError):
     """Raised when the APK installed database cannot be represented safely."""
@@ -70,6 +72,27 @@ def normalized_member_path(name: str) -> str:
     return normalized
 
 
+def read_bounded_member(
+    archive: tarfile.TarFile,
+    member: tarfile.TarInfo,
+    max_bytes: int,
+) -> bytes:
+    if member.size < 0 or member.size > max_bytes:
+        raise SbomError(
+            f"APK installed database is oversized or invalid ({member.size} bytes)."
+        )
+    stream = archive.extractfile(member)
+    if stream is None:
+        raise SbomError("Could not read APK installed database from rootfs archive.")
+    with stream:
+        payload = stream.read(max_bytes + 1)
+    if len(payload) != member.size:
+        raise SbomError("APK installed database member is truncated.")
+    if len(payload) > max_bytes:
+        raise SbomError("APK installed database exceeds the configured size limit.")
+    return payload
+
+
 def read_installed_database(rootfs_tar: Path) -> str:
     try:
         with tarfile.open(rootfs_tar, "r:gz") as archive:
@@ -81,22 +104,10 @@ def read_installed_database(rootfs_tar: Path) -> str:
             ]
             if len(candidates) != 1 or not candidates[0].isfile():
                 raise SbomError("Rootfs archive must contain exactly one regular lib/apk/db/installed file.")
-            member = candidates[0]
-            if member.size < 0 or member.size > MAX_APK_DB_BYTES:
-                raise SbomError(
-                    f"APK installed database is oversized or invalid ({member.size} bytes)."
-                )
-            stream = archive.extractfile(member)
-            if stream is None:
-                raise SbomError("Could not read APK installed database from rootfs archive.")
-            with stream:
-                payload = stream.read(MAX_APK_DB_BYTES + 1)
-            if len(payload) > MAX_APK_DB_BYTES:
-                raise SbomError("APK installed database exceeds the configured size limit.")
+            payload = read_bounded_member(archive, candidates[0], MAX_APK_DB_BYTES)
             return payload.decode("utf-8", errors="strict")
     except (OSError, tarfile.TarError, UnicodeDecodeError) as exc:
         raise SbomError(f"Cannot read rootfs archive: {exc}") from exc
-
 
 def create_spdx_document(
     packages: list[dict[str, str]],
