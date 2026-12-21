@@ -2,9 +2,9 @@
 
 ## Status / Estado
 
-**ES:** Diseño y prototipos read-only/dry-run, no instalador implementado. PR #32 define 13 tests y excluye dm/md/loop/ram/zram de los targets; sigue backing y registra holders. PR #33 define 20 tests y rechaza discos o particiones con holders (LVM/RAID/device-mapper). Los HEADs actuales no tienen CI; el run 50488644728 solo valida revisiones anteriores (7/13 tests). El inventario cubre únicamente /proc/self/mountinfo del namespace actual. No se acepta confirmación ni se escribe ningún disco.
+**ES:** C3 tiene inventario read-only (#32), preflight dry-run (#33) y un prototipo de imagen UEFI file-backed (#36), pero todavía no un instalador físico ni recuperación. PR #32 define 13 tests y excluye dm/md/loop/ram/zram de los targets; sigue backing y registra holders. PR #33 define 20 tests y rechaza discos o particiones con holders (LVM/RAID/device-mapper). El run histórico 50490673366 arrancó una imagen file-backed 4/4 veces bajo OVMF/QEMU; corresponde a una revisión anterior de #36, no al HEAD reconstruido. El HEAD limpio actual aún necesita CI. El inventario cubre únicamente /proc/self/mountinfo del namespace actual. Ningún código de esta rama escribe dispositivos físicos.
 
-**EN:** Read-only/dry-run prototypes, not an implemented installer. PR #32 defines 13 tests and excludes dm/md/loop/ram/zram from targets; it follows backing and records holders. PR #33 defines 20 tests and rejects disks or partitions with holders (LVM/RAID/device-mapper). Current heads have no CI; run 50488644728 validates earlier revisions only (7/13 tests). Inventory covers only /proc/self/mountinfo in the current namespace. No confirmation is accepted and no disk is written.
+**EN:** C3 now has read-only inventory (#32), dry-run preflight (#33), and a file-backed UEFI image prototype (#36), but no physical installer or recovery path. PR #32 defines 13 tests and excludes dm/md/loop/ram/zram from targets; it follows backing and records holders. PR #33 defines 20 tests and rejects disks or partitions with holders (LVM/RAID/device-mapper). Historical run 50490673366 booted a 4 GiB file-backed image 4/4 times under OVMF/QEMU; it belongs to an earlier #36 revision, not the rebuilt HEAD. The current clean HEAD still needs CI. Inventory covers only /proc/self/mountinfo in the current namespace. No code on this branch writes physical devices.
 
 ## Goals / Objetivos
 
@@ -248,6 +248,6 @@ The output declares `writes_authorized=false` and `destructive_operations_perfor
 
 ## Scope warning / Advertencia de alcance
 
-C3 is design-only in this PR. No installer, rescue image, backup tool, or destructive disk writer is implemented. The current 1 GiB GPT/UEFI image remains a laboratory artifact.
+C3 remains incomplete. The file-backed image builder creates only a new regular file inside OUT_DIR; it does not open or write physical block devices. There is still no physical-disk apply mode, rescue image, backup/restore tool, or demonstrated hardware installation. The historical 4/4 OVMF/QEMU run is not CI evidence for this rebuilt branch; its exact HEAD must pass CI before the prototype can be treated as validated.
 
-C3 es solo diseño en esta PR. No se implementa instalador, imagen de rescate, herramienta de backup ni escritor destructivo de discos. La imagen GPT/UEFI actual de 1 GiB sigue siendo un artefacto de laboratorio.
+C3 sigue incompleto. El builder de imagen file-backed crea únicamente un fichero regular nuevo dentro de OUT_DIR; no abre ni escribe dispositivos físicos de bloques. Todavía no existe modo apply sobre disco físico, imagen de rescate, herramienta de backup/restauración ni instalación demostrada en hardware. El run histórico 4/4 de OVMF/QEMU no es evidencia CI de esta rama reconstruida; su HEAD exacto debe superar CI antes de considerar validado el prototipo.
