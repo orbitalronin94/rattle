@@ -18,6 +18,7 @@ on:
       - "distro/tools/rattle_uefi_smoke.py"
       - "distro/tools/benchmark_uefi_pair.py"
       - "distro/tools/test_benchmark_uefi_pair.py"
+      - "distro/tools/test_smoke_uefi_pair.py"
       - "distro/tools/aggregate_uefi_pair.py"
       - "distro/tools/benchmark_rootfs_pair.py"
       - "distro/tools/test_benchmark_rootfs_pair.py"
@@ -37,6 +38,7 @@ on:
       - "distro/tools/rattle_uefi_smoke.py"
       - "distro/tools/benchmark_uefi_pair.py"
       - "distro/tools/test_benchmark_uefi_pair.py"
+      - "distro/tools/test_smoke_uefi_pair.py"
       - "distro/tools/aggregate_uefi_pair.py"
       - "distro/tools/benchmark_rootfs_pair.py"
       - "distro/tools/test_benchmark_rootfs_pair.py"
@@ -79,6 +81,7 @@ jobs:
             distro/tools/rattle_uefi_smoke.py \
             distro/tools/benchmark_uefi_pair.py \
             distro/tools/test_benchmark_uefi_pair.py \
+            distro/tools/test_smoke_uefi_pair.py \
             distro/tools/aggregate_uefi_pair.py \
             distro/tools/test_aggregate_uefi_pair.py \
             distro/tools/benchmark_rootfs_pair.py \
@@ -176,7 +179,7 @@ jobs:
       - name: Install QEMU, OVMF and Python
         run: |
           sudo apt-get update
-          sudo apt-get install -y qemu-system-x86 ovmf python3
+          sudo apt-get install -y qemu-system-x86 ovmf python3 util-linux
       - name: Checkout
         uses: actions/checkout@v4
       - name: Download paired disk images
