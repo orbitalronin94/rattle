@@ -206,7 +206,7 @@ def gpt_layout_has_efi_system_partition(partition_table: dict) -> bool:
     esp_guid = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
     return any(
         isinstance(partition, dict)
-        and str(partition.get("type", "")).strip().strip("{}").lower() == esp_guid
+        and str(partition.get("type", "")).strip().strip("{}").lower() in {esp_guid, "u"}
         for partition in partitions
     )
 
@@ -470,7 +470,7 @@ def main() -> int:
         "boot_count": boot_count,
         "successful_boots": len(runs),
         "checks": {
-            "uefi_firmware": True,
+            "uefi_firmware": code.name.startswith("OVMF_CODE") and vars_template.name.startswith("OVMF_VARS"),
             "gpt_disk_boot": gpt_uefi_layout_verified and len(runs) == boot_count,
             "rootfs_login_prompt": all(item["login_prompt"] for item in runs),
             "guest_hostname": all(item["guest_hostname"] for item in runs),
