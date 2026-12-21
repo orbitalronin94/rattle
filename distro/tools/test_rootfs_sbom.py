@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from generate_rootfs_sbom import (
+    MAX_APK_DB_BYTES,
     SbomError,
     create_spdx_document,
     parse_apk_installed,
@@ -82,6 +83,20 @@ R:bin/sample
             create_spdx_document(packages, "3.25.1", "def456", 1760000000, "a" * 64)["documentNamespace"],
         )
 
+    def test_truncated_installed_database_member_is_rejected(self):
+        class Member:
+            name = "lib/apk/db/installed"
+            size = 10
+
+        class Archive:
+            @staticmethod
+            def extractfile(_member):
+                return io.BytesIO(b"short")
+
+        from generate_rootfs_sbom import read_bounded_member
+        with self.assertRaisesRegex(SbomError, "truncated"):
+            read_bounded_member(Archive(), Member(), 100)
+
     def test_read_installed_database_from_rootfs_tar(self):
         with tempfile.TemporaryDirectory() as temp:
             archive_path = Path(temp) / "rootfs.tar.gz"
@@ -91,6 +106,55 @@ R:bin/sample
                 info.size = len(payload)
                 archive.addfile(info, io.BytesIO(payload))
             self.assertEqual(read_installed_database(archive_path), APK_DB)
+
+    def test_oversized_installed_database_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            archive_path = Path(temp) / "oversized.tar.gz"
+            payload = b"x" * (MAX_APK_DB_BYTES + 1)
+            with tarfile.open(archive_path, "w:gz") as archive:
+                info = tarfile.TarInfo("./lib/apk/db/installed")
+                info.size = len(payload)
+                archive.addfile(info, io.BytesIO(payload))
+            with self.assertRaisesRegex(SbomError, "oversized or invalid"):
+                read_installed_database(archive_path)
+
+    def test_absolute_installed_database_path_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            archive_path = Path(temp) / "absolute.tar.gz"
+            with tarfile.open(archive_path, "w:gz") as archive:
+                payload = APK_DB.encode("utf-8")
+                info = tarfile.TarInfo("/lib/apk/db/installed")
+                info.size = len(payload)
+                archive.addfile(info, io.BytesIO(payload))
+            with self.assertRaisesRegex(SbomError, "Absolute path"):
+                read_installed_database(archive_path)
+
+    def test_traversal_member_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            archive_path = Path(temp) / "traversal.tar.gz"
+            with tarfile.open(archive_path, "w:gz") as archive:
+                payload = APK_DB.encode("utf-8")
+                info = tarfile.TarInfo("./lib/apk/db/installed")
+                info.size = len(payload)
+                archive.addfile(info, io.BytesIO(payload))
+                unsafe = b"unexpected"
+                info = tarfile.TarInfo("./../../outside")
+                info.size = len(unsafe)
+                archive.addfile(info, io.BytesIO(unsafe))
+            with self.assertRaisesRegex(SbomError, "Path traversal"):
+                read_installed_database(archive_path)
+
+    def test_duplicate_normalized_installed_database_alias_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            archive_path = Path(temp) / "duplicate.tar.gz"
+            with tarfile.open(archive_path, "w:gz") as archive:
+                for name in ("./lib/apk/db/installed", "././lib/apk/db/installed"):
+                    payload = APK_DB.encode("utf-8")
+                    info = tarfile.TarInfo(name)
+                    info.size = len(payload)
+                    archive.addfile(info, io.BytesIO(payload))
+            with self.assertRaisesRegex(SbomError, "exactly one regular"):
+                read_installed_database(archive_path)
 
     def test_missing_or_ambiguous_installed_database_is_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
