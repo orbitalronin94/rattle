@@ -219,8 +219,8 @@ def main() -> int:
         "strict_v1_boot_gate": gate,
         "limitations": [
             "Measures QEMU TCG first-boot path, user provisioning, login, doas and ACPI shutdown; not physical hardware.",
-            "Both images use a disposable QEMU snapshot overlay and fresh OVMF variables for every sample.",
-            "Both images run the same uncompressed C2 source directly; the Rattle rootfs installation is byte-for-byte identical to the Alpine reference.",
+            "Each sample uses a fresh per-pair disk copy and fresh OVMF variables; two boots run against the same writable disk with QEMU snapshot rollback disabled.",
+            "Both rootfs builds use the same expected Alpine package manifest, signed RONIN Core APK, C2 guest-smoke script, kernel/initramfs and normalized GPT geometry; unique filesystem and disk identifiers mean the complete images are not byte-for-byte identical.",
             "The build job verifies identical sysinit, boot, default, and shutdown OpenRC runlevel symlink sets before benchmarking.",
             "A/B order alternates; each sample is a new QEMU process on the same runner.",
         ],
