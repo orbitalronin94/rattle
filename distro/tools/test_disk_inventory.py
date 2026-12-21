@@ -82,6 +82,24 @@ class DiskInventoryTests(unittest.TestCase):
         (node / "holders").mkdir()
         return node
 
+    def test_unreadable_swap_table_fails_closed(self):
+        self.swaps.unlink()
+        result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
+        self.assertFalse(result["swap_backing_resolved"])
+
+    def test_empty_or_malformed_swap_table_fails_closed(self):
+        for content in (
+            "",
+            "Filename Type Size Used\\n",
+            "bad header\\n",
+            "Filename Type Size Used Priority\\n/swapfile file nope 0 -2\\n",
+            "Filename Type Size Used Priority\\n/dev/sdb1 partition 1024 invalid 0\\n",
+        ):
+            with self.subTest(content=content):
+                self.swaps.write_text(content, encoding="utf-8")
+                result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
+                self.assertFalse(result["swap_backing_resolved"])
+
     def test_inventory_maps_root_and_boot_to_physical_disk(self):
         result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
         by_name = {item["name"]: item for item in result["devices"]}
