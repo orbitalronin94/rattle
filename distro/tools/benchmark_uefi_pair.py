@@ -11,6 +11,14 @@ import subprocess
 import sys
 from pathlib import Path
 
+REQUIRED_CHECK_KEYS = frozenset({
+    "uefi_firmware", "gpt_disk_boot", "rootfs_login_prompt", "guest_hostname",
+    "ronin_core_guest_runtime", "initramfs_dhcp", "clean_guest_shutdown",
+    "acpi_handler_marker", "kernel_powerdown", "firstboot_user_created",
+    "firstboot_bypassed_after_marker", "non_root_login", "authenticated_doas",
+    "password_not_echoed",
+})
+
 REQUIRED_PHASE_KEYS = frozenset({
     "qemu_start_to_serial_connect_seconds",
     "qemu_start_to_firstboot_prompt_seconds",
@@ -118,8 +126,11 @@ def run_side(side: str, image: Path, pair: int) -> dict:
         )
     report = ROOT / f"ronin-uefi-smoke-{group}.json"
     data = json.loads(report.read_text(encoding="utf-8"))
-    if data.get("successful_boots") != 1 or not all(data.get("checks", {}).values()):
-        raise RuntimeError(f"{side} UEFI checks incomplete: {json.dumps(data.get('checks'), sort_keys=True)}")
+    checks = data.get("checks")
+    if (data.get("successful_boots") != 1 or not isinstance(checks, dict)
+            or set(checks) != REQUIRED_CHECK_KEYS
+            or not all(value is True for value in checks.values())):
+        raise RuntimeError(f"{side} UEFI checks incomplete or unexpected: {json.dumps(checks, sort_keys=True)}")
     run = data["runs"][0]
     return {
         "side": side,
