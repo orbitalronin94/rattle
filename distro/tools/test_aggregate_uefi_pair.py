@@ -55,7 +55,18 @@ def group(group_id, pair_ids, speedups):
             "shutdown_speedup": speedup,
             "cycle_speedup": speedup,
         })
-    return {"pair_group": group_id, "host_runner": f"runner-{group_id}", "pairs": pairs}
+    return {
+        "pair_group": group_id,
+        "host_runner": f"runner-{group_id}",
+        "host": {
+            "system": "Linux",
+            "release": "6.8.0",
+            "machine": "x86_64",
+            "processor": "",
+            "cpu_count": 4,
+        },
+        "pairs": pairs,
+    }
 
 
 class UefiAggregationTests(unittest.TestCase):
@@ -127,6 +138,23 @@ class UefiAggregationTests(unittest.TestCase):
         reports[2]["host_runner"] = " UNKNOWN "
         with self.assertRaisesRegex(ValueError, "host runner identity"):
             MODULE.summarize(reports)
+
+    def test_missing_host_platform_metadata_fails_closed(self):
+        reports = self.reports()
+        del reports[0]["host"]
+        with self.assertRaisesRegex(ValueError, "host platform metadata"):
+            MODULE.summarize(reports)
+
+    def test_invalid_host_cpu_count_fails_closed(self):
+        reports = self.reports()
+        reports[0]["host"]["cpu_count"] = 0
+        with self.assertRaisesRegex(ValueError, "host CPU count"):
+            MODULE.summarize(reports)
+
+    def test_summary_retains_per_group_host_platforms(self):
+        result = MODULE.summarize(self.reports())
+        self.assertEqual(result["host_platforms"]["1"]["machine"], "x86_64")
+        self.assertEqual(result["host_platforms"]["1"]["cpu_count"], 4)
 
     def test_missing_qemu_version_fails_closed(self):
         reports = self.reports()
