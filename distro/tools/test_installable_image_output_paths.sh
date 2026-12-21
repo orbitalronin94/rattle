@@ -43,9 +43,9 @@ expect_refused outside "$OUT/../outside.img"
 
 # A pre-existing sidecar must not be followed or overwritten, even when
 # the requested disk image path itself is new.
-printf '%s\\n' 'sidecar-sentinel' > "$OUT/sidecar-sentinel"
+printf '%s\n' 'sidecar-sentinel' > "$OUT/sidecar-sentinel"
 ln -s "$OUT/sidecar-sentinel" "$OUT/install-partition-table.txt"
-if ROOTFS_DIR="$ROOTFS_DIR" OUT_DIR="$OUT" DISK_IMG="$OUT/fresh.img" \\
+if ROOTFS_DIR="$ROOTFS_DIR" OUT_DIR="$OUT" DISK_IMG="$OUT/fresh.img" \
     sh "$REPO_ROOT/distro/tools/build_installable_image.sh" >"$TMP/sidecar.log" 2>&1; then
   echo "expected an existing sidecar symlink to be rejected" >&2
   exit 1
