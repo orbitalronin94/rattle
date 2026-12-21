@@ -245,6 +245,27 @@ class DiskInventoryTests(unittest.TestCase):
         result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
         self.assertFalse(result["root_backing_resolved"])
 
+    def test_unreadable_mountinfo_fails_closed_for_root_and_boot(self):
+        self.mountinfo.unlink()
+        result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
+        self.assertFalse(result["root_backing_resolved"])
+        self.assertFalse(result["boot_backing_resolved"])
+
+    def test_empty_mountinfo_fails_closed_for_root_and_boot(self):
+        self.mountinfo.write_text("", encoding="utf-8")
+        result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
+        self.assertFalse(result["root_backing_resolved"])
+        self.assertFalse(result["boot_backing_resolved"])
+
+    def test_malformed_mountinfo_fails_closed_for_root_and_boot(self):
+        self.mountinfo.write_text(
+            "36 25 malformed-device-id / / rw,relatime - ext4 /dev/sda2 rw\\n",
+            encoding="utf-8",
+        )
+        result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
+        self.assertFalse(result["root_backing_resolved"])
+        self.assertFalse(result["boot_backing_resolved"])
+
     def test_mountinfo_unescapes_spaces_and_text_output_is_explicitly_read_only(self):
         self.mountinfo.write_text(
             "36 25 8:17 / /mnt/data\\040drive rw,relatime - ext4 /dev/sdb1 rw\n",
