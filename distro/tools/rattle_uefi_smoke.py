@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import ipaddress
 import os
 import re
 import shutil
@@ -192,12 +193,17 @@ def guest_hostname_verified(data: bytes) -> bool:
 
 
 def dhcp_lease_verified(data: bytes) -> bool:
-    # "Obtaining IP via DHCP" proves only an attempt; require udhcpc's lease result.
-    return bool(re.search(
-        rb"(?im)^(?:udhcpc: )?lease of (?:[0-9]{1,3}\.){3}[0-9]{1,3} obtained(?:,|\s|$)",
+    # "Obtaining IP via DHCP" proves only an attempt; require a valid IPv4 lease.
+    for match in re.finditer(
+        rb"(?im)^(?:udhcpc: )?lease of ((?:[0-9]{1,3}\\.){3}[0-9]{1,3}) obtained(?:,|\\s|$)",
         data,
-    ))
-
+    ):
+        try:
+            ipaddress.IPv4Address(match.group(1).decode("ascii"))
+            return True
+        except ipaddress.AddressValueError:
+            continue
+    return False
 
 def firstboot_marker_verified(data: bytes) -> bool:
     # Accept one complete, standalone success record only. Substrings, truncated
