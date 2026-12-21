@@ -190,6 +190,15 @@ C2_TEST_PASSWORD = b"Rattle-C2-Test-Only-2026!"
 def guest_hostname_verified(data: bytes) -> bool:
     return bool(re.search(rb"RONIN_C2_HOSTNAME=rattle-ronin(?:\r?\n|$)", data))
 
+
+def dhcp_lease_verified(data: bytes) -> bool:
+    # "Obtaining IP via DHCP" proves only an attempt; require udhcpc's lease result.
+    return bool(re.search(
+        rb"(?im)^(?:udhcpc: )?lease of (?:[0-9]{1,3}\\.){3}[0-9]{1,3} obtained(?:,|\\s|$)",
+        data,
+    ))
+
+
 def firstboot_marker_verified(data: bytes) -> bool:
     # Accept one complete, standalone success record only. Substrings, truncated
     # output, duplicate records, or contradictory FAIL records are not evidence.
@@ -367,7 +376,7 @@ def run_one_boot(
                     phase_timings["login_prompt_wait_seconds"] = round(login_prompt_at - login_wait_started, 3)
                     if boot_index > 1 and b"RATTLE_FIRSTBOOT_USERNAME" in serial_data:
                         raise RuntimeError("first-boot wizard unexpectedly repeated after completion")
-                    if b"lease of " not in serial_data and b"Obtaining IP via DHCP" not in serial_data:
+                    if not dhcp_lease_verified(bytes(serial_data)):
                         raise RuntimeError(
                             f"initramfs did not report DHCP; serial tail={bytes(serial_data[-4000:])!r}"
                         )
@@ -412,7 +421,7 @@ def run_one_boot(
                     "login_prompt": b"rattle-ronin login:" in bytes(serial_data),
                     "guest_hostname": guest_hostname_verified(login_data),
                     "ronin_core_guest_runtime": b"RONIN_CORE_SMOKE_OK" in serial_data,
-                    "dhcp": b"lease of " in serial_data or b"Obtaining IP via DHCP" in serial_data,
+                    "dhcp": dhcp_lease_verified(bytes(serial_data)),
                     "firstboot_user_created": boot_index == 1 and b"RATTLE_FIRSTBOOT_COMPLETE" in serial_data,
                     "firstboot_bypassed_after_marker": boot_index > 1 and b"RATTLE_FIRSTBOOT_USERNAME" not in serial_data,
                     "firstboot_marker_persisted": firstboot_marker_verified(login_data),
