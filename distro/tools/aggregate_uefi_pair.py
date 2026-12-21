@@ -35,7 +35,8 @@ def summarize(group_reports: list[dict]) -> dict:
                 f"group {group_id} must contain pair IDs {expected_pair_ids}, got {actual_pair_ids}"
             )
         host_runner = report.get("host_runner")
-        if not isinstance(host_runner, str) or not host_runner.strip() or host_runner == "unknown":
+        if (not isinstance(host_runner, str) or not host_runner.strip()
+                or host_runner.strip().lower() in {"unknown", "none", "null"}):
             raise ValueError(f"group {group_id} is missing a verifiable host runner identity")
         for item in pairs:
             pair_id = int(item["pair"])
@@ -62,7 +63,10 @@ def summarize(group_reports: list[dict]) -> dict:
             checks = detail.get("checks") or {}
             if not checks or not all(checks.values()):
                 raise ValueError(f"pair {pair_id} {side} has incomplete/failed checks")
-            qemu_versions.add(detail.get("qemu_version"))
+            qemu_version = detail.get("qemu_version")
+            if not isinstance(qemu_version, str) or not qemu_version.strip():
+                raise ValueError(f"pair {pair_id} {side} has missing QEMU version identity")
+            qemu_versions.add(qemu_version.strip())
             digest = detail.get("disk_sha256")
             if not isinstance(digest, str) or len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest.lower()):
                 raise ValueError(f"pair {pair_id} {side} has an invalid disk SHA-256")
