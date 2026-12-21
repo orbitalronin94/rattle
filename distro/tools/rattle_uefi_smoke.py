@@ -197,6 +197,37 @@ def firstboot_bypass_was_observed(runs: list[dict]) -> bool:
     )
 
 
+def gpt_layout_has_efi_system_partition(partition_table: dict) -> bool:
+    if not isinstance(partition_table, dict) or partition_table.get("label") != "gpt":
+        return False
+    partitions = partition_table.get("partitions")
+    if not isinstance(partitions, list):
+        return False
+    esp_guid = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
+    return any(
+        isinstance(partition, dict)
+        and str(partition.get("type", "")).strip().strip("{}").lower() == esp_guid
+        for partition in partitions
+    )
+
+
+def verify_gpt_uefi_layout(image: Path) -> bool:
+    sfdisk = shutil.which("sfdisk")
+    if not sfdisk:
+        raise RuntimeError("sfdisk is required to verify the GPT/EFI System Partition")
+    result = subprocess.run(
+        [sfdisk, "--json", str(image)],
+        check=True,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    document = json.loads(result.stdout)
+    if not gpt_layout_has_efi_system_partition(document.get("partitiontable")):
+        raise RuntimeError("disk image is not GPT with an EFI System Partition")
+    return True
+
+
 def provision_firstboot_user(
     serial: socket.socket, serial_log, boot_started: float
 ) -> tuple[bytes, dict]:
@@ -385,6 +416,7 @@ def main() -> int:
     image = Path(os.environ.get("RONIN_DISK_IMAGE", "rattle-ronin-uefi.img")).resolve()
     if not image.is_file():
         raise SystemExit(f"disk image not found: {image}")
+    gpt_uefi_layout_verified = verify_gpt_uefi_layout(image)
     boot_count = int(os.environ.get("RONIN_BOOT_COUNT", "1"))
     if boot_count < 1 or boot_count > 20:
         raise SystemExit("RONIN_BOOT_COUNT must be between 1 and 20")
@@ -439,7 +471,7 @@ def main() -> int:
         "successful_boots": len(runs),
         "checks": {
             "uefi_firmware": True,
-            "gpt_disk_boot": True,
+            "gpt_disk_boot": gpt_uefi_layout_verified and len(runs) == boot_count,
             "rootfs_login_prompt": all(item["login_prompt"] for item in runs),
             "guest_hostname": all(item["guest_hostname"] for item in runs),
             "ronin_core_guest_runtime": all(item["ronin_core_guest_runtime"] for item in runs),
