@@ -33,6 +33,9 @@ class SmokeEvidenceTests(unittest.TestCase):
         self.assertTrue(MODULE.gpt_layout_has_efi_system_partition({
             "label": "gpt", "partitions": [{"type": guid}]
         }))
+        self.assertTrue(MODULE.gpt_layout_has_efi_system_partition({
+            "label": "gpt", "partitions": [{"type": "U"}]
+        }))
         self.assertFalse(MODULE.gpt_layout_has_efi_system_partition({
             "label": "dos", "partitions": [{"type": guid}]
         }))
