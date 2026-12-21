@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 REPO_ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)"
-ROOTFS_DIR="\${ROOTFS_DIR:?ROOTFS_DIR must point to a verified rootfs artifact directory}"
+ROOTFS_DIR="${ROOTFS_DIR:?ROOTFS_DIR must point to a verified rootfs artifact directory}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 OUT="$TMP/out"
@@ -40,5 +40,19 @@ grep -qx 'symlink-target' "$OUT/sentinel"
 
 expect_refused outside "$OUT/../outside.img"
 [ ! -e "$TMP/outside.img" ]
+
+# A pre-existing sidecar must not be followed or overwritten, even when
+# the requested disk image path itself is new.
+printf '%s\\n' 'sidecar-sentinel' > "$OUT/sidecar-sentinel"
+ln -s "$OUT/sidecar-sentinel" "$OUT/install-partition-table.txt"
+if ROOTFS_DIR="$ROOTFS_DIR" OUT_DIR="$OUT" DISK_IMG="$OUT/fresh.img" \\
+    sh "$REPO_ROOT/distro/tools/build_installable_image.sh" >"$TMP/sidecar.log" 2>&1; then
+  echo "expected an existing sidecar symlink to be rejected" >&2
+  exit 1
+fi
+grep -qx 'sidecar-sentinel' "$OUT/sidecar-sentinel"
+[ -L "$OUT/install-partition-table.txt" ]
+[ ! -e "$OUT/fresh.img" ]
+[ -z "$(find "$OUT" -maxdepth 1 -name '.rattle-installable-image.*' -print -quit)" ]
 
 echo "RATTLE_INSTALL_IMAGE_OUTPUT_PATH_TESTS_OK"
