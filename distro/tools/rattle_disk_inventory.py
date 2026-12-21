@@ -59,18 +59,29 @@ def parse_mountinfo(path: Path) -> list[dict[str, str]]:
     return mounts
 
 
-def parse_swaps(path: Path) -> set[str]:
+def parse_swaps(path: Path) -> set[str] | None:
     try:
         lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
-        return set()
+        # An unreadable swap table is unknown state, never proof of no active swap.
+        return None
+    if not lines or lines[0].split() != ["Filename", "Type", "Size", "Used", "Priority"]:
+        return None
     result: set[str] = set()
     for line in lines[1:]:
         fields = line.split()
-        if fields:
-            result.add(fields[0])
+        if not fields:
+            continue
+        if len(fields) != 5 or not fields[0].startswith("/") or fields[1] not in {"file", "partition"}:
+            return None
+        try:
+            int(fields[2])
+            int(fields[3])
+            int(fields[4])
+        except ValueError:
+            return None
+        result.add(fields[0])
     return result
-
 
 def _device_record(node: Path, parent_name: str | None = None) -> dict[str, Any]:
     dev = read_text(node / "dev")
