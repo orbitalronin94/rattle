@@ -188,7 +188,7 @@ C2_TEST_PASSWORD = b"Rattle-C2-Test-Only-2026!"
 
 
 def guest_hostname_verified(data: bytes) -> bool:
-    return bool(re.search(rb"RONIN_C2_HOSTNAME=rattle-ronin(?:\\r?\\n|$)", data))
+    return bool(re.search(rb"RONIN_C2_HOSTNAME=rattle-ronin(?:\r?\n|$)", data))
 
 
 def firstboot_bypass_was_observed(runs: list[dict]) -> bool:
@@ -360,7 +360,7 @@ def run_one_boot(
                     "serial_log": str(serial_log_path),
                     "qemu_log": str(qemu_log_path),
                     "login_prompt": b"rattle-ronin login:" in bytes(serial_data),
-                    "guest_hostname": bool(re.search(rb"RONIN_C2_HOSTNAME=rattle-ronin(?:\r?\n|$)", login_data)),
+                    "guest_hostname": guest_hostname_verified(login_data),
                     "ronin_core_guest_runtime": b"RONIN_CORE_SMOKE_OK" in serial_data,
                     "dhcp": b"lease of " in serial_data or b"Obtaining IP via DHCP" in serial_data,
                     "firstboot_user_created": boot_index == 1 and b"RATTLE_FIRSTBOOT_COMPLETE" in serial_data,
