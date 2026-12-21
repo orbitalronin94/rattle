@@ -38,6 +38,16 @@ def summarize(group_reports: list[dict]) -> dict:
         if (not isinstance(host_runner, str) or not host_runner.strip()
                 or host_runner.strip().lower() in {"unknown", "none", "null"}):
             raise ValueError(f"group {group_id} is missing a verifiable host runner identity")
+        host = report.get("host")
+        if not isinstance(host, dict):
+            raise ValueError(f"group {group_id} is missing host platform metadata")
+        for field in ("system", "release", "machine"):
+            value = host.get(field)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"group {group_id} has missing host {field} identity")
+        cpu_count = host.get("cpu_count")
+        if isinstance(cpu_count, bool) or not isinstance(cpu_count, int) or cpu_count <= 0:
+            raise ValueError(f"group {group_id} has invalid host CPU count")
         for item in pairs:
             pair_id = int(item["pair"])
             expected_first = "alpine" if pair_id % 2 else "rattle_ronin"
@@ -190,6 +200,10 @@ def summarize(group_reports: list[dict]) -> dict:
         },
         "host_runners": {
             str(group_id): groups[group_id].get("host_runner", "unknown")
+            for group_id in sorted(groups)
+        },
+        "host_platforms": {
+            str(group_id): groups[group_id]["host"]
             for group_id in sorted(groups)
         },
         "phase_timings_seconds": phase_summary,
