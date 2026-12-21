@@ -271,7 +271,7 @@ def verify_non_root_and_doas(serial: socket.socket, serial_log) -> bytes:
     data.extend(wait_serial(serial, serial_log, rb"[$#] ?(?:\x1b\[6n)?\s*$", 45))
     serial.sendall(
         b"printf 'RONIN_C2_HOSTNAME='; hostname; printf 'RONIN_C2_UID='; id -u; "
-        b"state_dir=/var/lib/rattle-ronin; marker=$state_dir/firstboot-v1; "
+        b"doas sh -c 'id -u; state_dir=/var/lib/rattle-ronin; marker=$state_dir/firstboot-v1; "
         b"if [ -d \"$state_dir\" ] && [ ! -L \"$state_dir\" ] && "
         b"[ \"$(stat -c '%u:%a' \"$state_dir\")\" = 0:755 ] && "
         b"[ -f \"$marker\" ] && [ ! -L \"$marker\" ] && "
@@ -280,7 +280,7 @@ def verify_non_root_and_doas(serial: socket.socket, serial_log) -> bytes:
         b"[ \"$(wc -l < \"$marker\" | tr -d ' ')\" = 2 ] && "
         b"[ \"$(stat -c '%u:%a' \"$marker\")\" = 0:600 ]; "
         b"then echo RONIN_C2_FIRSTBOOT_MARKER_OK; else echo RONIN_C2_FIRSTBOOT_MARKER_FAIL; fi; "
-        b"doas sh -c 'id -u; echo RONIN_C2_DOAS_OK'\n"
+        b"echo RONIN_C2_DOAS_OK'\\n"
     )
     data.extend(wait_serial(serial, serial_log, rb"[Pp]assword:\s*$", 45))
     time.sleep(0.5)
@@ -292,7 +292,7 @@ def verify_non_root_and_doas(serial: socket.socket, serial_log) -> bytes:
         raise RuntimeError(f"first-boot account is not a non-root user: {bytes(data[-2000:])!r}")
     if not firstboot_marker_verified(bytes(data)):
         raise RuntimeError(f"persistent first-boot marker is missing, malformed, or mismatched: {bytes(data[-2000:])!r}")
-    if not re.search(rb"\n0\r?\nRONIN_C2_DOAS_OK", bytes(data)):
+    if not re.search(rb"\n0\r?\nRONIN_C2_FIRSTBOOT_MARKER_OK\\r?\\nRONIN_C2_DOAS_OK", bytes(data)):
         raise RuntimeError(f"authenticated doas did not execute as root: {bytes(data[-2000:])!r}")
     if C2_TEST_PASSWORD in bytes(data):
         raise RuntimeError("test password was echoed to the serial console")
