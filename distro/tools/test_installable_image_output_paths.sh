@@ -19,6 +19,19 @@ tar -czf "$ROOTFS/rattle-ronin-rootfs.tar.gz" -C "$TMP/archive-root" shadow
 printf '%s\n' 'schema=test-rootfs' > "$ROOTFS/rootfs-manifest.txt"
 (cd "$ROOTFS" && sha256sum rattle-ronin-rootfs.tar.gz > SHA256SUMS)
 
+expect_size_refused() {
+  value="$1"
+  if DISK_SIZE_GIB="$value" ROOTFS_DIR="$ROOTFS" OUT_DIR="$OUT" \
+      sh "$BUILDER" >"$TMP/size.log" 2>&1; then
+    echo "expected invalid image size to be refused: $value" >&2
+    exit 1
+  fi
+}
+expect_size_refused 3
+expect_size_refused 65
+expect_size_refused 999999999999999999999999999999999999999999
+expect_size_refused -4
+
 # The builder checks tool presence before checking output paths. Stub only
 # tools that must not be reached in these negative-path tests.
 for tool in grub-mkstandalone mkfs.fat mmd mcopy mkfs.ext4 sfdisk dd truncate blkid uuidgen; do
