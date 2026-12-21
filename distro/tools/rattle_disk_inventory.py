@@ -83,6 +83,7 @@ def parse_swaps(path: Path) -> set[str] | None:
         result.add(fields[0])
     return result
 
+
 def _device_record(node: Path, parent_name: str | None = None) -> dict[str, Any]:
     dev = read_text(node / "dev")
     device_dir = node / "device"
