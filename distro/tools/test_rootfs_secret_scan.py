@@ -28,6 +28,20 @@ class RootfsSecretScanTests(unittest.TestCase):
             "./usr/bin/ronin-core": b"binary payload",
         }
 
+    def test_truncated_account_database_member_is_rejected(self):
+        class Member:
+            name = "etc/passwd"
+            size = 10
+
+        class Archive:
+            @staticmethod
+            def extractfile(_member):
+                return io.BytesIO(b"short")
+
+        from scan_rootfs_secrets import read_member
+        with self.assertRaisesRegex(SecretScanError, "Truncated account database"):
+            read_member(Archive(), Member(), 100)
+
     def test_clean_rootfs_passes_and_reports_read_only_result(self):
         temp, path = self.make_archive(self.clean_files())
         with temp:
