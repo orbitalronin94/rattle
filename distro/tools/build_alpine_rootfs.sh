@@ -30,7 +30,6 @@ done
 [ -f "$REPO_ROOT/ronin-core/rust/Cargo.toml" ] || { echo "Missing in-tree RONIN Core Rust crate" >&2; exit 2; }
 [ -f "$REPO_ROOT/distro/packages/ronin-core/APKBUILD" ] || { echo "Missing RONIN Core APKBUILD" >&2; exit 2; }
 
-rm -rf "$ROOTFS_DIR"
 # Canonicalize output paths before any recursive deletion. ROOTFS_DIR must
 # be a child of OUT_DIR; reject dot components, symlink targets and paths
 # that escape the artifact directory.
