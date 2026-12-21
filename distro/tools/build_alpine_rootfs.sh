@@ -123,13 +123,15 @@ if grep -q '^root::' "$ROOTFS_DIR/etc/shadow"; then
   sed -i 's/^root::/root:!:/' "$ROOTFS_DIR/etc/shadow"
 fi
 grep -q '^root:!:' "$ROOTFS_DIR/etc/shadow"
-# The direct C2 state machine owns ttyS0, then execs getty after provisioning.
+# The single-file first-boot wrapper owns ttyS0, then execs getty after provisioning.
 sed -i '/^ttyS0:/d' "$ROOTFS_DIR/etc/inittab"
-install -m 0755 "$REPO_ROOT/distro/tools/rattle-firstboot-console.sh" \
-  "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console"
-cmp "$REPO_ROOT/distro/tools/rattle-firstboot-console.sh" \
+sh "$REPO_ROOT/distro/tools/build_firstboot_launcher.sh" \
+  "$REPO_ROOT/distro/tools/rattle-firstboot-console.sh" \
   "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console"
 sh -n "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console"
+for applet in awk base64 gzip; do
+  chroot "$ROOTFS_DIR" sh -c "command -v $applet >/dev/null"
+done
 printf '%s\n' 'ttyS0::respawn:/usr/sbin/rattle-firstboot-console' >> "$ROOTFS_DIR/etc/inittab"
 grep -q 'rattle-firstboot-console' "$ROOTFS_DIR/etc/inittab"
 test -x "$ROOTFS_DIR/usr/bin/doas"
