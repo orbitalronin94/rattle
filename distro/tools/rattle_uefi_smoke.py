@@ -195,7 +195,7 @@ def guest_hostname_verified(data: bytes) -> bool:
 def dhcp_lease_verified(data: bytes) -> bool:
     # "Obtaining IP via DHCP" proves only an attempt; require a valid IPv4 lease.
     for match in re.finditer(
-        rb"(?im)^(?:udhcpc: )?lease of ((?:[0-9]{1,3}\\.){3}[0-9]{1,3}) obtained(?:,|\\s|$)",
+        rb"(?im)^(?:udhcpc: )?lease of ((?:[0-9]{1,3}\.){3}[0-9]{1,3}) obtained(?:,|\s|$)",
         data,
     ):
         try:
