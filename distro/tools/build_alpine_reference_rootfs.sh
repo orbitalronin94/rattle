@@ -8,6 +8,7 @@ ALPINE_BRANCH="${ALPINE_BRANCH:-v3.25}"
 ROOTFS_DIR="${ROOTFS_DIR:-$PWD/out/alpine-reference-rootfs}"
 OUT_DIR="${OUT_DIR:-$PWD/out}"
 ARCH="${APK_ARCH:-x86_64}"
+RONIN_CORE_SMOKE="${RONIN_CORE_SMOKE:-0}"
 REPOSITORIES_FILE="${REPOSITORIES_FILE:-$OUT_DIR/repositories}"
 RONIN_CORE_APK="${RONIN_CORE_APK:-$OUT_DIR/ronin-core.apk}"
 RONIN_CORE_PUBKEY="${RONIN_CORE_PUBKEY:-$(find "$OUT_DIR" -maxdepth 1 -type f -name '*.rsa.pub' -print -quit)}"
@@ -19,6 +20,7 @@ case "$OUT_DIR" in ""|"/"|"/." ) echo "Refusing unsafe OUT_DIR: $OUT_DIR" >&2; e
 [ "$(id -u)" -eq 0 ] || { echo "Run as root inside Alpine 3.25" >&2; exit 2; }
 [ -f /etc/alpine-release ] || { echo "Must run inside Alpine Linux" >&2; exit 2; }
 case "$(cat /etc/alpine-release)" in 3.25*) ;; *) echo "Expected Alpine 3.25" >&2; exit 2 ;; esac
+case "$RONIN_CORE_SMOKE" in 0|1) ;; *) echo "RONIN_CORE_SMOKE must be 0 or 1" >&2; exit 2 ;; esac
 for file in "$REPOSITORIES_FILE" "$RONIN_CORE_APK" "$RONIN_CORE_PUBKEY" "$EXPECTED_PACKAGES"; do
   [ -f "$file" ] || { echo "Missing required input: $file" >&2; exit 2; }
 done
@@ -121,6 +123,17 @@ done
 for service in killprocs savecache mount-ro; do
   [ -x "$ROOTFS_DIR/etc/init.d/$service" ] && ln -sf "/etc/init.d/$service" "$ROOTFS_DIR/etc/runlevels/shutdown/$service"
 done
+if [ "$RONIN_CORE_SMOKE" = "1" ]; then
+  mkdir -p "$ROOTFS_DIR/etc/local.d"
+  install -Dm755 "$REPO_ROOT/distro/tools/ronin-core-guest-smoke.sh" \
+    "$ROOTFS_DIR/etc/local.d/ronin-core-smoke.start"
+  sh -n "$ROOTFS_DIR/etc/local.d/ronin-core-smoke.start"
+  [ -x "$ROOTFS_DIR/etc/init.d/local" ] || {
+    echo "OpenRC local service is missing; cannot run guest-side smoke" >&2
+    exit 2
+  }
+  ln -sf /etc/init.d/local "$ROOTFS_DIR/etc/runlevels/default/local"
+fi
 printf '%s\n' 'rattle-ronin' > "$ROOTFS_DIR/etc/hostname"
 cat > "$ROOTFS_DIR/etc/fstab" <<'EOF'
 proc  /proc  proc  defaults  0 0
@@ -129,10 +142,18 @@ devpts /dev/pts devpts gid=5,mode=620 0 0
 tmpfs /run   tmpfs mode=0755,nosuid,nodev 0 0
 EOF
 cat > "$ROOTFS_DIR/etc/issue" <<'EOF'
-Alpine Linux 3.25 — C2 feature-equivalent reference
+Rattle Ronin — Alpine Linux 3.25
 Kernel \r on \m (\l)
 EOF
 rm -f "$ROOTFS_DIR/etc/motd"
+cat > "$ROOTFS_DIR/etc/os-release" <<'EOF'
+NAME="Rattle Ronin"
+ID=rattle-ronin
+ID_LIKE=alpine
+PRETTY_NAME="Rattle Ronin — Alpine bootstrap"
+VERSION_ID="0.1.0-bootstrap"
+HOME_URL="https://github.com/orbitalronin94/rattle"
+EOF
 
 cp "$REPOSITORIES_FILE" "$ROOTFS_DIR/etc/apk/repositories"
 printf '%s\n' \

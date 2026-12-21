@@ -256,6 +256,10 @@ def run_one_boot(
             "-serial", f"unix:{serial_path},server=on,wait=off",
             "-no-reboot",
         ]
+        if os.environ.get("RONIN_QEMU_SNAPSHOT", "0") == "1":
+            # Use a disposable copy-on-write overlay so every A/B boot starts
+            # from the same unmodified disk image and first-boot state.
+            cmd.append("-snapshot")
         boot_started = time.monotonic()
         with qemu_log_path.open("wb") as qemu_log, serial_log_path.open("wb") as serial_log:
             proc = subprocess.Popen(cmd, stdout=qemu_log, stderr=subprocess.STDOUT)
