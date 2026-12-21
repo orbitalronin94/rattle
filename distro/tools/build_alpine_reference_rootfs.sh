@@ -12,6 +12,7 @@ REPOSITORIES_FILE="${REPOSITORIES_FILE:-$OUT_DIR/repositories}"
 RONIN_CORE_APK="${RONIN_CORE_APK:-$OUT_DIR/ronin-core.apk}"
 RONIN_CORE_PUBKEY="${RONIN_CORE_PUBKEY:-$(find "$OUT_DIR" -maxdepth 1 -type f -name '*.rsa.pub' -print -quit)}"
 EXPECTED_PACKAGES="${EXPECTED_PACKAGES:-$OUT_DIR/packages.txt}"
+REPO_ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)"
 
 case "$ROOTFS_DIR" in ""|"/"|"/." ) echo "Refusing unsafe ROOTFS_DIR: $ROOTFS_DIR" >&2; exit 2 ;; esac
 case "$OUT_DIR" in ""|"/"|"/." ) echo "Refusing unsafe OUT_DIR: $OUT_DIR" >&2; exit 2 ;; esac
@@ -27,20 +28,16 @@ done
 
 mkdir -p "$OUT_DIR"
 OUT_DIR="$(cd "$OUT_DIR" && pwd -P)"
-[ "$OUT_DIR" != "/" ] || { echo "Refusing filesystem root as OUT_DIR" >&2; exit 2; }
 case "$ROOTFS_DIR" in
   /*) ;;
   *) ROOTFS_DIR="$PWD/$ROOTFS_DIR" ;;
 esac
-while [ "$ROOTFS_DIR" != "/" ] && [ "${ROOTFS_DIR%/}" != "$ROOTFS_DIR" ]; do
-  ROOTFS_DIR="${ROOTFS_DIR%/}"
-done
 ROOTFS_BASE="$(basename "$ROOTFS_DIR")"
 case "$ROOTFS_BASE" in
   ""|"."|"..") echo "Refusing unsafe reference rootfs basename: $ROOTFS_BASE" >&2; exit 2 ;;
 esac
 ROOTFS_PARENT="$(dirname "$ROOTFS_DIR")"
-[ -d "$ROOTFS_PARENT" ] || { echo "Reference rootfs parent must already exist: $ROOTFS_PARENT" >&2; exit 2; }
+mkdir -p "$ROOTFS_PARENT"
 ROOTFS_PARENT="$(cd "$ROOTFS_PARENT" && pwd -P)"
 ROOTFS_DIR="$ROOTFS_PARENT/$ROOTFS_BASE"
 case "$ROOTFS_DIR" in
@@ -74,13 +71,81 @@ if ! cmp -s "$EXPECTED_PACKAGES" "$OUT_DIR/alpine-reference-packages.txt"; then
   exit 3
 fi
 
+# Match Rattle's C2, network, ACPI and OpenRC features. The reference keeps
+# the original uncompressed first-boot script; Rattle's candidate uses the
+# compact self-extracting launcher, so the comparison measures equivalent behavior.
+mkdir -p "$ROOTFS_DIR/etc/runlevels/sysinit" "$ROOTFS_DIR/etc/runlevels/boot" \
+  "$ROOTFS_DIR/etc/runlevels/default" "$ROOTFS_DIR/etc/runlevels/shutdown"
+mkdir -p "$ROOTFS_DIR/etc/network" "$ROOTFS_DIR/etc/acpi/PWRF" "$ROOTFS_DIR/root" "$ROOTFS_DIR/var/log"
+cat > "$ROOTFS_DIR/etc/modules" <<'EOF'
+button
+evdev
+EOF
+if grep -q '^root::' "$ROOTFS_DIR/etc/shadow"; then
+  sed -i 's/^root::/root:!:/' "$ROOTFS_DIR/etc/shadow"
+fi
+grep -q '^root:!:' "$ROOTFS_DIR/etc/shadow"
+sed -i '/^ttyS0:/d' "$ROOTFS_DIR/etc/inittab"
+install -Dm755 "$REPO_ROOT/distro/tools/rattle-firstboot-console.sh" \
+  "$ROOTFS_DIR/usr/sbin/rattle-firstboot-console"
+printf '%s\n' 'ttyS0::respawn:/usr/sbin/rattle-firstboot-console' >> "$ROOTFS_DIR/etc/inittab"
+test -x "$ROOTFS_DIR/usr/bin/doas"
+if ! grep -q '^wheel:' "$ROOTFS_DIR/etc/group"; then
+  chroot "$ROOTFS_DIR" addgroup -S wheel
+fi
+grep -q '^wheel:' "$ROOTFS_DIR/etc/group"
+rm -rf "$ROOTFS_DIR/etc/doas.conf" "$ROOTFS_DIR/etc/doas.d"
+cat > "$ROOTFS_DIR/etc/network/interfaces" <<'EOF'
+auto lo
+iface lo inet loopback
+
+auto eth0
+iface eth0 inet dhcp
+EOF
+cat > "$ROOTFS_DIR/etc/acpi/PWRF/00000080" <<'EOF'
+#!/bin/sh
+printf '%s\n' 'RONIN_ACPI_POWER_EVENT' > /dev/ttyS0
+sync
+exec /sbin/poweroff
+EOF
+chmod 0755 "$ROOTFS_DIR/etc/acpi/PWRF/00000080"
+for service in devfs dmesg mdev; do
+  [ -x "$ROOTFS_DIR/etc/init.d/$service" ] && ln -sf "/etc/init.d/$service" "$ROOTFS_DIR/etc/runlevels/sysinit/$service"
+done
+for service in modules hwdrivers hostname networking; do
+  [ -x "$ROOTFS_DIR/etc/init.d/$service" ] && ln -sf "/etc/init.d/$service" "$ROOTFS_DIR/etc/runlevels/boot/$service"
+done
+for service in bootmisc syslog crond acpid; do
+  [ -x "$ROOTFS_DIR/etc/init.d/$service" ] && ln -sf "/etc/init.d/$service" "$ROOTFS_DIR/etc/runlevels/default/$service"
+done
+for service in killprocs savecache mount-ro; do
+  [ -x "$ROOTFS_DIR/etc/init.d/$service" ] && ln -sf "/etc/init.d/$service" "$ROOTFS_DIR/etc/runlevels/shutdown/$service"
+done
+printf '%s\n' 'rattle-ronin' > "$ROOTFS_DIR/etc/hostname"
+cat > "$ROOTFS_DIR/etc/fstab" <<'EOF'
+proc  /proc  proc  defaults  0 0
+sysfs /sys   sysfs defaults  0 0
+devpts /dev/pts devpts gid=5,mode=620 0 0
+tmpfs /run   tmpfs mode=0755,nosuid,nodev 0 0
+EOF
+cat > "$ROOTFS_DIR/etc/issue" <<'EOF'
+Alpine Linux 3.25 — C2 feature-equivalent reference
+Kernel \r on \m (\l)
+EOF
+rm -f "$ROOTFS_DIR/etc/motd"
+
 cp "$REPOSITORIES_FILE" "$ROOTFS_DIR/etc/apk/repositories"
 printf '%s\n' \
   "schema=alpine-reference-rootfs-manifest-v1" \
   "alpine_branch=$ALPINE_BRANCH" \
   "architecture=$ARCH" \
-  "comparison_profile=package-equivalent-stock-alpine" \
+  "comparison_profile=feature-equivalent-alpine-c2" \
   "ronin_core_apk=$(basename "$RONIN_CORE_APK")" \
+  "firstboot_console=local-interactive-user-provisioning" \
+  "privilege_tool=doas" "admin_group=wheel" "doas_requires_password=yes" \
+  "root_account=locked" \
+  "network_config=openrc-ifupdown-eth0-dhcp" \
+  "acpi_poweroff=busybox-acpid-handler" \
   "package_count=$(wc -l < "$OUT_DIR/alpine-reference-packages.txt" | tr -d ' ')" \
   > "$OUT_DIR/alpine-reference-manifest.txt"
 

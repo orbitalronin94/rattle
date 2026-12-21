@@ -237,7 +237,7 @@ iface eth0 inet dhcp
 EOF
 cat > "$ROOTFS_DIR/etc/issue" <<'EOF'
 Rattle Ronin — Alpine Linux 3.25
-Kernel \\r on \\m (\\l)
+Kernel \r on \m (\l)
 EOF
 rm -f "$ROOTFS_DIR/etc/motd"
 # Enable only standard OpenRC services that are part of the installed package set.
