@@ -1,8 +1,11 @@
 #!/bin/sh
 set -eu
 REPO_ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)"
-if grep -Eq '^rm -f "\\$DISK_IMG"ROOTFS_DIR="${ROOTFS_DIR:?ROOTFS_DIR must point to a verified rootfs artifact directory}"
-TMP="$(mktemp -d)"
+if grep -Eq '^[[:space:]]*rm -f "\\$DISK_IMG"$' "$REPO_ROOT/distro/tools/build_installable_image.sh"; then
+  echo "builder must never unlink the caller-selected image path" >&2
+  exit 1
+fi
+ROOTFS_DIR="${ROOTFS_DIR:?ROOTFS_DIR must point to a verified rootfs artifact directory}"
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 OUT="$TMP/out"
 mkdir -p "$OUT"
