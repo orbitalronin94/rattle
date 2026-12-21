@@ -12,7 +12,7 @@ SPEC.loader.exec_module(MODULE)
 def group(group_id, pair_ids, speedups):
     pairs = []
     for pair_id, speedup in zip(pair_ids, speedups):
-        checks = {"uefi": True, "firstboot": True, "doas": True, "acpi": True}
+        checks = {key: True for key in MODULE.REQUIRED_CHECK_KEYS}
         alpine_phases = {key: 10.0 for key in MODULE.REQUIRED_PHASE_KEYS}
         rattle_phases = {key: 10.0 / speedup for key in MODULE.REQUIRED_PHASE_KEYS}
         phase_speedups = {
@@ -209,6 +209,19 @@ class UefiAggregationTests(unittest.TestCase):
         del reports[0]["pairs"][0]["phase_speedups"]
         with self.assertRaises(ValueError):
             MODULE.summarize(reports)
+
+    def test_missing_guest_check_fails_closed(self):
+        reports = self.reports()
+        del reports[0]["pairs"][0]["alpine"]["checks"]["authenticated_doas"]
+        with self.assertRaisesRegex(ValueError, "incomplete, unexpected, or failed checks"):
+            MODULE.summarize(reports)
+
+    def test_unrecognized_guest_check_fails_closed(self):
+        reports = self.reports()
+        reports[0]["pairs"][0]["alpine"]["checks"]["made_up_check"] = True
+        with self.assertRaisesRegex(ValueError, "incomplete, unexpected, or failed checks"):
+            MODULE.summarize(reports)
+
 
 
 if __name__ == "__main__":
