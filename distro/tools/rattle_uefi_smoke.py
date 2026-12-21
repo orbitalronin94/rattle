@@ -191,7 +191,11 @@ def guest_hostname_verified(data: bytes) -> bool:
     return bool(re.search(rb"RONIN_C2_HOSTNAME=rattle-ronin(?:\r?\n|$)", data))
 
 def firstboot_marker_verified(data: bytes) -> bool:
-    return b"RONIN_C2_FIRSTBOOT_MARKER_OK" in data and b"RONIN_C2_FIRSTBOOT_MARKER_FAIL" not in data
+    # Accept one complete, standalone success record only. Substrings, truncated
+    # output, duplicate records, or contradictory FAIL records are not evidence.
+    success_records = re.findall(rb"(?m)^RONIN_C2_FIRSTBOOT_MARKER_OK\\r?$", data)
+    failure_records = re.findall(rb"(?m)^RONIN_C2_FIRSTBOOT_MARKER_FAIL\\r?$", data)
+    return len(success_records) == 1 and not failure_records
 
 
 
@@ -210,7 +214,7 @@ def gpt_layout_has_efi_system_partition(partition_table: dict) -> bool:
     esp_guid = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
     return any(
         isinstance(partition, dict)
-        and str(partition.get("type", "")).strip().strip("{}").lower() in {esp_guid, "u"}
+        and str(partition.get("type", "")).strip().strip("{}").lower() == esp_guid
         for partition in partitions
     )
 
