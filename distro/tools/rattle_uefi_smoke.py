@@ -193,8 +193,8 @@ def guest_hostname_verified(data: bytes) -> bool:
 def firstboot_marker_verified(data: bytes) -> bool:
     # Accept one complete, standalone success record only. Substrings, truncated
     # output, duplicate records, or contradictory FAIL records are not evidence.
-    success_records = re.findall(rb"(?m)^RONIN_C2_FIRSTBOOT_MARKER_OK\\r?$", data)
-    failure_records = re.findall(rb"(?m)^RONIN_C2_FIRSTBOOT_MARKER_FAIL\\r?$", data)
+    success_records = re.findall(rb"(?m)^RONIN_C2_FIRSTBOOT_MARKER_OK\r?$", data)
+    failure_records = re.findall(rb"(?m)^RONIN_C2_FIRSTBOOT_MARKER_FAIL\r?$", data)
     return len(success_records) == 1 and not failure_records
 
 
