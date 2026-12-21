@@ -14,6 +14,7 @@ MAX_SHADOW_BYTES = 1024 * 1024
 MAX_ACCOUNT_DB_BYTES = 1024 * 1024
 SCAN_CHUNK_BYTES = 1024 * 1024
 SECRET_OVERLAP_BYTES = 512
+MAX_ROOTFS_SCAN_BYTES = 8 * 1024 * 1024 * 1024
 SECRET_PATTERNS = {
     "private_key_pem": re.compile(
         rb"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"
@@ -70,16 +71,22 @@ def member_contains_secret(archive: tarfile.TarFile, member: tarfile.TarInfo) ->
     overlap_size = SECRET_OVERLAP_BYTES
     overlap = b""
     found: set[str] = set()
+    bytes_read = 0
     with stream:
         while True:
             chunk = stream.read(SCAN_CHUNK_BYTES)
             if not chunk:
                 break
+            bytes_read += len(chunk)
+            if bytes_read > member.size:
+                raise SecretScanError(f"Rootfs member {member.name} exceeds its declared tar size.")
             window = overlap + chunk
             for kind, pattern in SECRET_PATTERNS.items():
                 if pattern.search(window):
                     found.add(kind)
             overlap = window[-overlap_size:] if overlap_size else b""
+    if bytes_read != member.size:
+        raise SecretScanError(f"Truncated rootfs member {member.name}: read {bytes_read} of {member.size} bytes.")
     return sorted(found)
 
 
@@ -164,11 +171,17 @@ def scan_rootfs(rootfs_tar: Path) -> dict[str, Any]:
                 )
 
             scanned_files = 0
+            total_scan_bytes = 0
             findings: list[dict[str, str]] = []
             for member in members:
                 if not member.isfile():
                     continue
                 scanned_files += 1
+                if member.size < 0:
+                    raise SecretScanError(f"Invalid negative size for rootfs member {member.name}.")
+                total_scan_bytes += member.size
+                if total_scan_bytes > MAX_ROOTFS_SCAN_BYTES:
+                    raise SecretScanError("Rootfs regular-file content exceeds the 8 GiB scan budget.")
                 for kind in member_contains_secret(archive, member):
                     findings.append({"type": kind, "path": normalized_member_path(member.name)})
             if findings:
