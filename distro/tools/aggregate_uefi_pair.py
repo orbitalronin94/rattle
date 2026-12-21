@@ -8,7 +8,7 @@ import os
 import statistics
 from pathlib import Path
 
-from benchmark_uefi_pair import REQUIRED_PHASE_KEYS, strict_boot_gate
+from benchmark_uefi_pair import REQUIRED_CHECK_KEYS, REQUIRED_PHASE_KEYS, strict_boot_gate
 
 RESULTS_DIR = Path(os.environ.get("UEFI_RESULTS_DIR", "uefi-paired-results"))
 OUTPUT = Path(os.environ.get("UEFI_SUMMARY_OUT", "uefi-paired-benchmark-summary.json"))
@@ -70,9 +70,10 @@ def summarize(group_reports: list[dict]) -> dict:
         side_timings = {}
         for side in ("alpine", "rattle_ronin"):
             detail = sample.get(side) or {}
-            checks = detail.get("checks") or {}
-            if not checks or not all(checks.values()):
-                raise ValueError(f"pair {pair_id} {side} has incomplete/failed checks")
+            checks = detail.get("checks")
+            if (not isinstance(checks, dict) or set(checks) != REQUIRED_CHECK_KEYS
+                    or not all(value is True for value in checks.values())):
+                raise ValueError(f"pair {pair_id} {side} has incomplete, unexpected, or failed checks")
             qemu_version = detail.get("qemu_version")
             if not isinstance(qemu_version, str) or not qemu_version.strip():
                 raise ValueError(f"pair {pair_id} {side} has missing QEMU version identity")
