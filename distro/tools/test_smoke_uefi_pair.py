@@ -16,18 +16,18 @@ class SmokeEvidenceTests(unittest.TestCase):
         self.assertFalse(MODULE.guest_hostname_verified(b"RONIN_C2_HOSTNAME=other-host\r\n"))
 
     def test_firstboot_marker_must_be_explicitly_verified(self):
-        self.assertTrue(MODULE.firstboot_marker_verified(b"RONIN_C2_FIRSTBOOT_MARKER_OK\\r\\n"))
+        self.assertTrue(MODULE.firstboot_marker_verified(b"RONIN_C2_FIRSTBOOT_MARKER_OK\r\n"))
         self.assertFalse(MODULE.firstboot_marker_verified(b"rattle-ronin login:"))
-        self.assertFalse(MODULE.firstboot_marker_verified(b"prefix RONIN_C2_FIRSTBOOT_MARKER_OK\\n"))
-        self.assertFalse(MODULE.firstboot_marker_verified(b"RONIN_C2_FIRSTBOOT_MARKER_OK_suffix\\n"))
+        self.assertFalse(MODULE.firstboot_marker_verified(b"prefix RONIN_C2_FIRSTBOOT_MARKER_OK\n"))
+        self.assertFalse(MODULE.firstboot_marker_verified(b"RONIN_C2_FIRSTBOOT_MARKER_OK_suffix\n"))
         self.assertFalse(MODULE.firstboot_marker_verified(b"RONIN_C2_FIRSTBOOT_MARKER_OK"))
         self.assertFalse(MODULE.firstboot_marker_verified(
-            b"RONIN_C2_FIRSTBOOT_MARKER_OK\\nRONIN_C2_FIRSTBOOT_MARKER_OK\\n"
+            b"RONIN_C2_FIRSTBOOT_MARKER_OK\nRONIN_C2_FIRSTBOOT_MARKER_OK\n"
         ))
         self.assertFalse(MODULE.firstboot_marker_verified(
-            b"RONIN_C2_FIRSTBOOT_MARKER_OK\\nRONIN_C2_FIRSTBOOT_MARKER_FAIL\\n"
+            b"RONIN_C2_FIRSTBOOT_MARKER_OK\nRONIN_C2_FIRSTBOOT_MARKER_FAIL\n"
         ))
-        self.assertFalse(MODULE.firstboot_marker_verified(b"RONIN_C2_FIRSTBOOT_MARKER_FAIL\\n"))
+        self.assertFalse(MODULE.firstboot_marker_verified(b"RONIN_C2_FIRSTBOOT_MARKER_FAIL\n"))
 
     def test_firstboot_bypass_requires_a_later_boot(self):
         self.assertFalse(MODULE.firstboot_bypass_was_observed([
