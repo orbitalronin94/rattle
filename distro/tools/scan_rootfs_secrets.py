@@ -52,7 +52,12 @@ def read_member(
     if stream is None:
         raise SecretScanError(f"Cannot read rootfs member {member.name}.")
     with stream:
-        return stream.read(MAX_SHADOW_BYTES + 1)
+        payload = stream.read(max_bytes + 1)
+    if len(payload) != member.size:
+        raise SecretScanError(f"Truncated account database member {member.name}.")
+    if len(payload) > max_bytes:
+        raise SecretScanError(f"Account database member {member.name} exceeds its size limit.")
+    return payload
 
 
 def member_contains_secret(archive: tarfile.TarFile, member: tarfile.TarInfo) -> list[str]:
