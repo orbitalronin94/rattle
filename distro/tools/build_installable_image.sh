@@ -16,7 +16,16 @@ GPT_BACKUP_RESERVE_SECTORS=34
 case "$DISK_SIZE_GIB" in
   ''|*[!0-9]*) echo "DISK_SIZE_GIB must be a positive integer" >&2; exit 2 ;;
 esac
-[ "$DISK_SIZE_GIB" -ge 4 ] || { echo "Minimum install image size is provisionally 4 GiB" >&2; exit 2; }
+# Strip leading zeroes before bounded comparisons to avoid shell arithmetic
+# overflow on untrusted, arbitrarily long environment-variable input.
+while [ "${DISK_SIZE_GIB#0}" != "$DISK_SIZE_GIB" ]; do
+  DISK_SIZE_GIB="${DISK_SIZE_GIB#0}"
+done
+[ -n "$DISK_SIZE_GIB" ] || DISK_SIZE_GIB=0
+case "$DISK_SIZE_GIB" in
+  [4-9]|[1-5][0-9]|6[0-4]) ;;
+  *) echo "DISK_SIZE_GIB must be between 4 and 64 GiB" >&2; exit 2 ;;
+esac
 [ -f "$ROOTFS_DIR/rattle-ronin-rootfs.tar.gz" ] || { echo "Missing rootfs tarball" >&2; exit 2; }
 [ -f "$ROOTFS_DIR/SHA256SUMS" ] || { echo "Missing rootfs SHA256SUMS" >&2; exit 2; }
 [ -f "$ROOTFS_DIR/rootfs-manifest.txt" ] || { echo "Missing rootfs manifest" >&2; exit 2; }
