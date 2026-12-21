@@ -27,6 +27,9 @@ class SmokeEvidenceTests(unittest.TestCase):
         self.assertFalse(MODULE.dhcp_lease_verified(b"udhcpc: lease of 10.0.2.15 failed\n"))
         self.assertFalse(MODULE.dhcp_lease_verified(b"lease of 999.999.999.999 obtained\n"))
         self.assertFalse(MODULE.dhcp_lease_verified(
+            b"lease of 10.0.2.15 obtained\nlease of 10.0.2.16 obtained\n"
+        ))
+        self.assertFalse(MODULE.dhcp_lease_verified(
             b"lease of 999.999.999.999 obtained\n"
         ))
 
