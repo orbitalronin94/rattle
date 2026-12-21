@@ -6,6 +6,7 @@ if grep -Eq '^[[:space:]]*rm -f "\\$DISK_IMG"$' "$REPO_ROOT/distro/tools/build_i
   exit 1
 fi
 ROOTFS_DIR="${ROOTFS_DIR:?ROOTFS_DIR must point to a verified rootfs artifact directory}"
+TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 OUT="$TMP/out"
 mkdir -p "$OUT"
