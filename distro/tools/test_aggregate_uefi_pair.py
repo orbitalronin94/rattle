@@ -122,6 +122,18 @@ class UefiAggregationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "host runner identity"):
             MODULE.summarize(reports)
 
+    def test_unknown_runner_identity_is_case_insensitive(self):
+        reports = self.reports()
+        reports[2]["host_runner"] = " UNKNOWN "
+        with self.assertRaisesRegex(ValueError, "host runner identity"):
+            MODULE.summarize(reports)
+
+    def test_missing_qemu_version_fails_closed(self):
+        reports = self.reports()
+        reports[0]["pairs"][0]["alpine"]["qemu_version"] = ""
+        with self.assertRaisesRegex(ValueError, "missing QEMU version identity"):
+            MODULE.summarize(reports)
+
     def test_failed_guest_check_fails_closed(self):
         reports = self.reports()
         reports[0]["pairs"][0]["alpine"]["checks"]["doas"] = False
