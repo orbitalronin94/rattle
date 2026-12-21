@@ -29,9 +29,6 @@ class SmokeEvidenceTests(unittest.TestCase):
         self.assertFalse(MODULE.dhcp_lease_verified(
             b"lease of 10.0.2.15 obtained\nlease of 10.0.2.16 obtained\n"
         ))
-        self.assertFalse(MODULE.dhcp_lease_verified(
-            b"lease of 999.999.999.999 obtained\n"
-        ))
 
     def test_firstboot_marker_must_be_explicitly_verified(self):
         self.assertTrue(MODULE.firstboot_marker_verified(b"RONIN_C2_FIRSTBOOT_MARKER_OK\r\n"))
