@@ -435,7 +435,7 @@ def main() -> int:
             "acpi_handler_marker": all(item["acpi_handler_marker"] for item in runs),
             "kernel_powerdown": all(item["kernel_powerdown"] for item in runs),
             "firstboot_user_created": runs[0]["firstboot_user_created"],
-            "firstboot_bypassed_after_marker": all(item["firstboot_bypassed_after_marker"] for item in runs[1:]),
+            "firstboot_bypassed_after_marker": len(runs) > 1 and all(item["firstboot_bypassed_after_marker"] for item in runs[1:]),
             "non_root_login": all(item["non_root_login"] for item in runs),
             "authenticated_doas": all(item["authenticated_doas"] for item in runs),
             "password_not_echoed": all(item["password_not_echoed"] for item in runs),
