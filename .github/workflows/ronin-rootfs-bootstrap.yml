@@ -64,6 +64,8 @@ jobs:
           sh distro/tools/test_firstboot_user.sh
           sh distro/tools/test_firstboot_launcher.sh
           sh -n distro/tools/build_alpine_reference_rootfs.sh
+          sh -n distro/tools/test_alpine_reference_rootfs_paths.sh
+          sh distro/tools/test_alpine_reference_rootfs_paths.sh
           python3 -m py_compile \
             distro/tools/benchmark_rootfs_pair.py \
             distro/tools/test_benchmark_rootfs_pair.py
