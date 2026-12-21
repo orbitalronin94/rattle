@@ -15,7 +15,7 @@ from pathlib import Path
 
 REQUIRED_CHECK_KEYS = frozenset({
     "uefi_firmware", "gpt_disk_boot", "rootfs_login_prompt", "guest_hostname",
-    "ronin_core_guest_runtime", "initramfs_dhcp", "clean_guest_shutdown",
+    "firstboot_username", "ronin_core_guest_runtime", "initramfs_dhcp", "clean_guest_shutdown",
     "acpi_handler_marker", "kernel_powerdown", "firstboot_user_created",
     "firstboot_bypassed_after_marker", "firstboot_marker_persisted",
     "non_root_login", "authenticated_doas",
