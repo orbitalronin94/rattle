@@ -5,6 +5,8 @@ on:
     paths:
       - "distro/tools/rattle_disk_inventory.py"
       - "distro/tools/test_disk_inventory.py"
+      - "distro/tools/rattle_install_preflight.py"
+      - "distro/tools/test_install_preflight.py"
       - ".github/workflows/rattle-disk-inventory.yml"
   push:
     branches:
@@ -38,13 +40,22 @@ jobs:
         run: |
           python -m py_compile \
             distro/tools/rattle_disk_inventory.py \
-            distro/tools/test_disk_inventory.py
+            distro/tools/test_disk_inventory.py \
+            distro/tools/rattle_install_preflight.py \
+            distro/tools/test_install_preflight.py
 
       - name: Unit tests
         run: |
           python -m unittest discover \
             -s distro/tools \
             -p 'test_disk_inventory.py' \
+            -v
+
+      - name: Install preflight unit tests
+        run: |
+          python -m unittest discover \
+            -s distro/tools \
+            -p 'test_install_preflight.py' \
             -v
 
       - name: Inspect runner without modifying disks
