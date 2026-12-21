@@ -1,0 +1,33 @@
+import importlib.util
+from pathlib import Path
+import unittest
+
+SCRIPT = Path(__file__).with_name("rattle_uefi_smoke.py")
+SPEC = importlib.util.spec_from_file_location("rattle_uefi_smoke", SCRIPT)
+MODULE = importlib.util.module_from_spec(SPEC)
+assert SPEC.loader is not None
+SPEC.loader.exec_module(MODULE)
+
+
+class SmokeEvidenceTests(unittest.TestCase):
+    def test_guest_hostname_requires_runtime_command_output(self):
+        self.assertTrue(MODULE.guest_hostname_verified(b"RONIN_C2_HOSTNAME=rattle-ronin\\r\\n"))
+        self.assertFalse(MODULE.guest_hostname_verified(b"rattle-ronin login:"))
+        self.assertFalse(MODULE.guest_hostname_verified(b"RONIN_C2_HOSTNAME=other-host\\r\\n"))
+
+    def test_firstboot_bypass_requires_a_later_boot(self):
+        self.assertFalse(MODULE.firstboot_bypass_was_observed([
+            {"firstboot_bypassed_after_marker": False}
+        ]))
+        self.assertTrue(MODULE.firstboot_bypass_was_observed([
+            {"firstboot_bypassed_after_marker": False},
+            {"firstboot_bypassed_after_marker": True},
+        ]))
+        self.assertFalse(MODULE.firstboot_bypass_was_observed([
+            {"firstboot_bypassed_after_marker": False},
+            {"firstboot_bypassed_after_marker": False},
+        ]))
+
+
+if __name__ == "__main__":
+    unittest.main()
