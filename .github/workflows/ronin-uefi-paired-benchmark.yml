@@ -1,6 +1,31 @@
 name: Rattle Ronin — paired C2 UEFI benchmark
 
 on:
+  # Run the paired benchmark workflow on perf branches as well as PR events.
+  # PRs may target stacked benchmark branches whose base workflow predates the
+  # latest path filters; the push trigger keeps validation attached to HEAD.
+  push:
+    branches:
+      - "perf/**"
+    paths:
+      - "distro/tools/build_alpine_rootfs.sh"
+      - "distro/tools/build_alpine_reference_rootfs.sh"
+      - "distro/tools/build_uefi_disk.sh"
+      - "distro/tools/test_uefi_disk_output_paths.sh"
+      - "distro/tools/rattle-firstboot-console.sh"
+      - "distro/tools/test_firstboot_user.sh"
+      - "distro/tools/ronin-core-guest-smoke.sh"
+      - "distro/tools/rattle_uefi_smoke.py"
+      - "distro/tools/benchmark_uefi_pair.py"
+      - "distro/tools/test_benchmark_uefi_pair.py"
+      - "distro/tools/test_smoke_uefi_pair.py"
+      - "distro/tools/aggregate_uefi_pair.py"
+      - "distro/tools/benchmark_rootfs_pair.py"
+      - "distro/tools/test_benchmark_rootfs_pair.py"
+      - "distro/tools/test_aggregate_uefi_pair.py"
+      - "distro/packages/ronin-core/**"
+      - "ronin-core/rust/**"
+      - ".github/workflows/ronin-uefi-paired-benchmark.yml"
   pull_request:
     paths:
       - "distro/tools/build_alpine_rootfs.sh"
@@ -8,15 +33,16 @@ on:
       - "distro/tools/build_uefi_disk.sh"
       - "distro/tools/test_uefi_disk_output_paths.sh"
       - "distro/tools/rattle-firstboot-console.sh"
-      - "distro/tools/rattle-firstboot-launcher.sh"
-      - "distro/tools/build_firstboot_launcher.sh"
-      - "distro/tools/test_firstboot_launcher.sh"
+      - "distro/tools/test_firstboot_user.sh"
       - "distro/tools/ronin-core-guest-smoke.sh"
       - "distro/tools/rattle_uefi_smoke.py"
       - "distro/tools/test_smoke_uefi_pair.py"
       - "distro/tools/benchmark_uefi_pair.py"
       - "distro/tools/test_benchmark_uefi_pair.py"
+      - "distro/tools/test_smoke_uefi_pair.py"
       - "distro/tools/aggregate_uefi_pair.py"
+      - "distro/tools/benchmark_rootfs_pair.py"
+      - "distro/tools/test_benchmark_rootfs_pair.py"
       - "distro/tools/test_aggregate_uefi_pair.py"
       - "distro/packages/ronin-core/**"
       - "ronin-core/rust/**"
@@ -49,17 +75,20 @@ jobs:
           sh -n distro/tools/build_uefi_disk.sh
           sh -n distro/tools/test_uefi_disk_output_paths.sh
           sh -n distro/tools/rattle-firstboot-console.sh
-          sh -n distro/tools/build_firstboot_launcher.sh
-          sh -n distro/tools/test_firstboot_launcher.sh
-          sh distro/tools/test_firstboot_launcher.sh
+          sh -n distro/tools/test_firstboot_user.sh
+          sh distro/tools/test_firstboot_user.sh
           sh -n distro/tools/ronin-core-guest-smoke.sh
           python3 -m py_compile \
             distro/tools/rattle_uefi_smoke.py \
             distro/tools/benchmark_uefi_pair.py \
             distro/tools/test_benchmark_uefi_pair.py \
+            distro/tools/test_smoke_uefi_pair.py \
             distro/tools/aggregate_uefi_pair.py \
-            distro/tools/test_aggregate_uefi_pair.py
+            distro/tools/test_aggregate_uefi_pair.py \
+            distro/tools/benchmark_rootfs_pair.py \
+            distro/tools/test_benchmark_rootfs_pair.py
           python3 -m unittest discover -s distro/tools -p 'test_*uefi_pair.py' -v
+          python3 -m unittest discover -s distro/tools -p 'test_benchmark_rootfs_pair.py' -v
       - name: Build Rattle Ronin rootfs with guest diagnostics enabled
         run: |
           RONIN_CORE_SMOKE=1 \
@@ -81,6 +110,26 @@ jobs:
           grep -qx 'rattle-ronin' out/alpine/rootfs/etc/hostname
           test -x out/alpine/rootfs/etc/local.d/ronin-core-smoke.start
           cmp out/rattle/rootfs/etc/local.d/ronin-core-smoke.start out/alpine/rootfs/etc/local.d/ronin-core-smoke.start
+      - name: Verify identical OpenRC runlevel services
+        run: |
+          set -eu
+          for level in sysinit boot default shutdown; do
+            for side in rattle alpine; do
+              directory="out/$side/rootfs/etc/runlevels/$level"
+              test -d "$directory"
+              (
+                for link in "$directory"/*; do
+                  [ -L "$link" ] && printf '%s\n' "${link##*/}"
+                done
+              ) | LC_ALL=C sort > "out/$side/$level-services.txt"
+            done
+            cmp "out/rattle/$level-services.txt" "out/alpine/$level-services.txt"
+          done
+          for side in rattle alpine; do
+            for service in killprocs mount-ro savecache; do
+              test -L "out/$side/rootfs/etc/runlevels/shutdown/$service"
+            done
+          done
       - name: Build identical-layout UEFI disk images
         run: |
           set -eu
@@ -131,7 +180,7 @@ jobs:
       - name: Install QEMU, OVMF and Python
         run: |
           sudo apt-get update
-          sudo apt-get install -y qemu-system-x86 ovmf python3
+          sudo apt-get install -y qemu-system-x86 ovmf python3 util-linux
       - name: Checkout
         uses: actions/checkout@v4
       - name: Download paired disk images

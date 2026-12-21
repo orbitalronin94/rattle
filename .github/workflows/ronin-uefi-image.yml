@@ -12,6 +12,7 @@ on:
       - "distro/tools/build_uefi_disk.sh"
       - "distro/tools/test_uefi_disk_output_paths.sh"
       - "distro/tools/rattle_uefi_smoke.py"
+      - "distro/tools/test_smoke_uefi_pair.py"
       - "distro/packages/ronin-core/**"
       - "ronin-core/rust/**"
       - ".github/workflows/ronin-uefi-image.yml"
@@ -27,6 +28,7 @@ on:
       - "distro/tools/build_uefi_disk.sh"
       - "distro/tools/test_uefi_disk_output_paths.sh"
       - "distro/tools/rattle_uefi_smoke.py"
+      - "distro/tools/test_smoke_uefi_pair.py"
       - "distro/packages/ronin-core/**"
       - "ronin-core/rust/**"
       - ".github/workflows/ronin-uefi-image.yml"
@@ -56,12 +58,13 @@ jobs:
           sh -n distro/tools/rattle-firstboot-launcher.sh
           sh -n distro/tools/build_firstboot_launcher.sh
           sh -n distro/tools/test_firstboot_launcher.sh
-          sh distro/tools/test_firstboot_launcher.sh
           sh -n distro/tools/test_firstboot_user.sh
           sh distro/tools/test_firstboot_user.sh
+          sh distro/tools/test_firstboot_launcher.sh
           sh -n distro/tools/build_uefi_disk.sh
           sh -n distro/tools/test_uefi_disk_output_paths.sh
-          python3 -m py_compile distro/tools/rattle_uefi_smoke.py
+          python3 -m py_compile distro/tools/rattle_uefi_smoke.py distro/tools/test_smoke_uefi_pair.py
+          python3 -m unittest distro/tools/test_smoke_uefi_pair.py -v
       - name: Build rootfs with RONIN Core
         run: |
           RONIN_CORE_SMOKE=1 \
@@ -124,7 +127,7 @@ jobs:
       - name: Install QEMU and OVMF
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf util-linux
       - name: Run four clean UEFI boot/poweroff cycles
         env:
           RONIN_DISK_IMAGE: image/rattle-ronin-uefi.img
