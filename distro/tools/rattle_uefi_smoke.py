@@ -225,13 +225,15 @@ def verify_non_root_and_doas(serial: socket.socket, serial_log) -> bytes:
     serial.sendall(C2_TEST_PASSWORD + b"\n")
     data.extend(wait_serial(serial, serial_log, rb"[$#] ?(?:\x1b\[6n)?\s*$", 45))
     serial.sendall(
-        b"printf 'RONIN_C2_UID='; id -u; "
+        b"printf 'RONIN_C2_HOSTNAME='; hostname; printf 'RONIN_C2_UID='; id -u; "
         b"doas sh -c 'id -u; echo RONIN_C2_DOAS_OK'\n"
     )
     data.extend(wait_serial(serial, serial_log, rb"[Pp]assword:\s*$", 45))
     time.sleep(0.5)
     serial.sendall(C2_TEST_PASSWORD + b"\n")
     data.extend(wait_serial(serial, serial_log, rb"RONIN_C2_DOAS_OK", 45))
+    if not re.search(rb"RONIN_C2_HOSTNAME=rattle-ronin(?:\r?\n|$)", bytes(data)):
+        raise RuntimeError(f"guest hostname does not match rattle-ronin: {bytes(data[-2000:])!r}")
     if not re.search(rb"RONIN_C2_UID=[1-9][0-9]*", bytes(data)):
         raise RuntimeError(f"first-boot account is not a non-root user: {bytes(data[-2000:])!r}")
     if not re.search(rb"\n0\r?\nRONIN_C2_DOAS_OK", bytes(data)):
@@ -347,7 +349,8 @@ def run_one_boot(
                     "shutdown_seconds": round(shutdown_seconds, 3),
                     "serial_log": str(serial_log_path),
                     "qemu_log": str(qemu_log_path),
-                    "hostname": b"rattle-ronin login:" in bytes(serial_data),
+                    "login_prompt": b"rattle-ronin login:" in bytes(serial_data),
+                    "guest_hostname": bool(re.search(rb"RONIN_C2_HOSTNAME=rattle-ronin(?:\r?\n|$)", login_data)),
                     "ronin_core_guest_runtime": b"RONIN_CORE_SMOKE_OK" in serial_data,
                     "dhcp": b"lease of " in serial_data or b"Obtaining IP via DHCP" in serial_data,
                     "firstboot_user_created": boot_index == 1 and b"RATTLE_FIRSTBOOT_COMPLETE" in serial_data,
@@ -427,8 +430,8 @@ def main() -> int:
         "checks": {
             "uefi_firmware": True,
             "gpt_disk_boot": True,
-            "rootfs_login_prompt": all(item["hostname"] for item in runs),
-            "guest_hostname": all(item["hostname"] for item in runs),
+            "rootfs_login_prompt": all(item["login_prompt"] for item in runs),
+            "guest_hostname": all(item["guest_hostname"] for item in runs),
             "ronin_core_guest_runtime": all(item["ronin_core_guest_runtime"] for item in runs),
             "initramfs_dhcp": all(item["dhcp"] for item in runs),
             "clean_guest_shutdown": all(item["clean_shutdown"] for item in runs),
