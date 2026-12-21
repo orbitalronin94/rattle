@@ -91,6 +91,22 @@ def scan_rootfs(rootfs_tar: Path) -> dict[str, Any]:
                 (member, normalized_member_path(member.name)) for member in members
             ]
 
+            # A symlink or regular-file entry at an ancestor such as "etc"
+            # can redirect a downstream extraction of etc/passwd, group or shadow.
+            # Require every ancestor to be an actual directory entry.
+            for protected_path in ("etc/passwd", "etc/group", "etc/shadow"):
+                parts = protected_path.split("/")[:-1]
+                for depth in range(1, len(parts) + 1):
+                    ancestor = "/".join(parts[:depth])
+                    entries = [
+                        member for member, normalized in normalized_members
+                        if normalized == ancestor
+                    ]
+                    if entries and any(not member.isdir() for member in entries):
+                        raise SecretScanError(
+                            f"Non-directory archive entry shadows protected path ancestor {ancestor}."
+                        )
+
             def unique_regular_member(path: str) -> tarfile.TarInfo:
                 entries = [member for member, normalized in normalized_members if normalized == path]
                 if len(entries) != 1 or not entries[0].isfile():
@@ -139,7 +155,8 @@ def scan_rootfs(rootfs_tar: Path) -> dict[str, Any]:
                 normalized
                 for _, normalized in normalized_members
                 if normalized == "etc/doas.conf"
-                or normalized.startswith("etc/doas.d")
+                or normalized == "etc/doas.d"
+                or normalized.startswith("etc/doas.d/")
             ]
             if doas_policy:
                 raise SecretScanError(
