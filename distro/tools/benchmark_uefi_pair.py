@@ -7,8 +7,10 @@ import math
 import os
 import platform
 import statistics
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 REQUIRED_CHECK_KEYS = frozenset({
@@ -101,54 +103,63 @@ def strict_boot_gate(samples: list[dict]) -> dict:
 
 def run_side(side: str, image: Path, pair: int) -> dict:
     group = f"pair-{pair:02d}-{side}"
-    env = os.environ.copy()
-    env.update({
-        "RONIN_DISK_IMAGE": str(image),
-        "RONIN_BOOT_COUNT": "1",
-        "RONIN_BOOT_GROUP": group,
-        "RONIN_QEMU_SNAPSHOT": "1",
-        "SERIAL_LOG": f"artifacts/uefi-pair-{pair:02d}-{side}-serial.log",
-        "QEMU_LOG": f"artifacts/uefi-pair-{pair:02d}-{side}-qemu.log",
-    })
-    proc = subprocess.run(
-        [sys.executable, str(SMOKE)],
-        cwd=ROOT,
-        env=env,
-        text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        timeout=360,
-    )
-    if proc.returncode != 0:
-        raise RuntimeError(
-            f"{side} UEFI smoke failed in pair {pair} (exit {proc.returncode}):\n"
-            f"{proc.stdout[-6000:]}"
+    # Each paired sample gets an isolated disk copy. The first boot must write
+    # the first-user marker, and the second boot must observe it on the same
+    # writable disk. A fresh copy prevents one pair contaminating later pairs.
+    with tempfile.TemporaryDirectory(prefix=f"ronin-uefi-pair-{pair:02d}-{side}-") as tmp:
+        sample_image = Path(tmp) / image.name
+        shutil.copyfile(image, sample_image)
+        env = os.environ.copy()
+        env.update({
+            "RONIN_DISK_IMAGE": str(sample_image),
+            "RONIN_BOOT_COUNT": "2",
+            "RONIN_BOOT_GROUP": group,
+            "RONIN_QEMU_SNAPSHOT": "0",
+            "SERIAL_LOG": f"artifacts/uefi-pair-{pair:02d}-{side}-serial.log",
+            "QEMU_LOG": f"artifacts/uefi-pair-{pair:02d}-{side}-qemu.log",
+        })
+        proc = subprocess.run(
+            [sys.executable, str(SMOKE)],
+            cwd=ROOT,
+            env=env,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            timeout=600,
         )
-    report = ROOT / f"ronin-uefi-smoke-{group}.json"
-    data = json.loads(report.read_text(encoding="utf-8"))
-    checks = data.get("checks")
-    if (data.get("successful_boots") != 1 or not isinstance(checks, dict)
-            or set(checks) != REQUIRED_CHECK_KEYS
-            or not all(value is True for value in checks.values())):
-        raise RuntimeError(f"{side} UEFI checks incomplete or unexpected: {json.dumps(checks, sort_keys=True)}")
-    run = data["runs"][0]
-    return {
-        "side": side,
-        "disk_sha256": data["disk_sha256"],
-        "qemu_version": data["qemu_version"],
-        "boot_seconds": float(run["boot_seconds"]),
-        "phase_timings": {
-            str(key): float(value)
-            for key, value in (run.get("phase_timings") or {}).items()
-        },
-        "shutdown_seconds": float(run["shutdown_seconds"]),
-        "cycle_seconds": float(run["boot_seconds"]) + float(run["shutdown_seconds"]),
-        "checks": data["checks"],
-        "serial_log": run["serial_log"],
-        "qemu_log": run["qemu_log"],
-        "smoke_report": str(report),
-    }
-
+        if proc.returncode != 0:
+            raise RuntimeError(
+                f"{side} UEFI smoke failed in pair {pair} (exit {proc.returncode}):\\n"
+                f"{proc.stdout[-6000:]}"
+            )
+        report = ROOT / f"ronin-uefi-smoke-{group}.json"
+        data = json.loads(report.read_text(encoding="utf-8"))
+        checks = data.get("checks")
+        runs = data.get("runs")
+        if (data.get("successful_boots") != 2 or not isinstance(runs, list) or len(runs) != 2
+                or not isinstance(checks, dict) or set(checks) != REQUIRED_CHECK_KEYS
+                or not all(value is True for value in checks.values())):
+            raise RuntimeError(
+                f"{side} UEFI checks incomplete, unexpected, or missing a persistent second boot: "
+                f"{json.dumps(checks, sort_keys=True)}"
+            )
+        run = runs[0]
+        return {
+            "side": side,
+            "disk_sha256": data["disk_sha256"],
+            "qemu_version": data["qemu_version"],
+            "boot_seconds": float(run["boot_seconds"]),
+            "phase_timings": {
+                str(key): float(value)
+                for key, value in (run.get("phase_timings") or {}).items()
+            },
+            "shutdown_seconds": float(run["shutdown_seconds"]),
+            "cycle_seconds": float(run["boot_seconds"]) + float(run["shutdown_seconds"]),
+            "checks": data["checks"],
+            "serial_log": run["serial_log"],
+            "qemu_log": run["qemu_log"],
+            "smoke_report": str(report),
+        }
 
 def main() -> int:
     if PAIR_GROUP < 1 or PAIR_GROUP > 5 or PAIRS_PER_GROUP != 2:
