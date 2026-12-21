@@ -90,10 +90,10 @@ class DiskInventoryTests(unittest.TestCase):
     def test_empty_or_malformed_swap_table_fails_closed(self):
         for content in (
             "",
-            "Filename Type Size Used\\n",
-            "bad header\\n",
-            "Filename Type Size Used Priority\\n/swapfile file nope 0 -2\\n",
-            "Filename Type Size Used Priority\\n/dev/sdb1 partition 1024 invalid 0\\n",
+            "Filename Type Size Used\n",
+            "bad header\n",
+            "Filename Type Size Used Priority\n/swapfile file nope 0 -2\n",
+            "Filename Type Size Used Priority\n/dev/sdb1 partition 1024 invalid 0\n",
         ):
             with self.subTest(content=content):
                 self.swaps.write_text(content, encoding="utf-8")
