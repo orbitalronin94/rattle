@@ -190,6 +190,10 @@ C2_TEST_PASSWORD = b"Rattle-C2-Test-Only-2026!"
 def guest_hostname_verified(data: bytes) -> bool:
     return bool(re.search(rb"RONIN_C2_HOSTNAME=rattle-ronin(?:\r?\n|$)", data))
 
+def firstboot_marker_verified(data: bytes) -> bool:
+    return b"RONIN_C2_FIRSTBOOT_MARKER_OK" in data and b"RONIN_C2_FIRSTBOOT_MARKER_FAIL" not in data
+
+
 
 def firstboot_bypass_was_observed(runs: list[dict]) -> bool:
     return len(runs) > 1 and all(
@@ -267,6 +271,12 @@ def verify_non_root_and_doas(serial: socket.socket, serial_log) -> bytes:
     data.extend(wait_serial(serial, serial_log, rb"[$#] ?(?:\x1b\[6n)?\s*$", 45))
     serial.sendall(
         b"printf 'RONIN_C2_HOSTNAME='; hostname; printf 'RONIN_C2_UID='; id -u; "
+        b"marker=/var/lib/rattle-ronin/firstboot-v1; "
+        b"if [ \"$(sed -n '1p' \"$marker\")\" = schema=1 ] && "
+        b"[ \"$(sed -n '2p' \"$marker\")\" = username=ronintest ] && "
+        b"[ \"$(wc -l < \"$marker\" | tr -d ' ')\" = 2 ] && "
+        b"[ \"$(stat -c '%u:%a' \"$marker\")\" = 0:600 ]; "
+        b"then echo RONIN_C2_FIRSTBOOT_MARKER_OK; else echo RONIN_C2_FIRSTBOOT_MARKER_FAIL; fi; "
         b"doas sh -c 'id -u; echo RONIN_C2_DOAS_OK'\n"
     )
     data.extend(wait_serial(serial, serial_log, rb"[Pp]assword:\s*$", 45))
@@ -277,6 +287,8 @@ def verify_non_root_and_doas(serial: socket.socket, serial_log) -> bytes:
         raise RuntimeError(f"guest hostname does not match rattle-ronin: {bytes(data[-2000:])!r}")
     if not re.search(rb"RONIN_C2_UID=[1-9][0-9]*", bytes(data)):
         raise RuntimeError(f"first-boot account is not a non-root user: {bytes(data[-2000:])!r}")
+    if not firstboot_marker_verified(bytes(data)):
+        raise RuntimeError(f"persistent first-boot marker is missing, malformed, or mismatched: {bytes(data[-2000:])!r}")
     if not re.search(rb"\n0\r?\nRONIN_C2_DOAS_OK", bytes(data)):
         raise RuntimeError(f"authenticated doas did not execute as root: {bytes(data[-2000:])!r}")
     if C2_TEST_PASSWORD in bytes(data):
@@ -396,6 +408,7 @@ def run_one_boot(
                     "dhcp": b"lease of " in serial_data or b"Obtaining IP via DHCP" in serial_data,
                     "firstboot_user_created": boot_index == 1 and b"RATTLE_FIRSTBOOT_COMPLETE" in serial_data,
                     "firstboot_bypassed_after_marker": boot_index > 1 and b"RATTLE_FIRSTBOOT_USERNAME" not in serial_data,
+                    "firstboot_marker_persisted": firstboot_marker_verified(login_data),
                     "non_root_login": bool(re.search(rb"RONIN_C2_UID=[1-9][0-9]*", login_data)),
                     "authenticated_doas": b"RONIN_C2_DOAS_OK" in login_data,
                     "password_not_echoed": C2_TEST_PASSWORD not in bytes(serial_data),
