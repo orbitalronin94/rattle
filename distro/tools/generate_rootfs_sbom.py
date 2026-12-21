@@ -5,11 +5,14 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import posixpath
 import tarfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
+
+MAX_APK_DB_BYTES = 16 * 1024 * 1024
 
 
 class SbomError(ValueError):
@@ -60,22 +63,51 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def normalized_member_path(name: str) -> str:
+    if name.startswith("/"):
+        raise SbomError(f"Absolute path in rootfs archive: {name}.")
+    normalized = posixpath.normpath(name)
+    if normalized == ".." or normalized.startswith("../"):
+        raise SbomError(f"Path traversal in rootfs archive: {name}.")
+    return normalized
+
+
+def read_bounded_member(
+    archive: tarfile.TarFile,
+    member: tarfile.TarInfo,
+    max_bytes: int,
+) -> bytes:
+    if member.size < 0 or member.size > max_bytes:
+        raise SbomError(
+            f"APK installed database is oversized or invalid ({member.size} bytes)."
+        )
+    stream = archive.extractfile(member)
+    if stream is None:
+        raise SbomError("Could not read APK installed database from rootfs archive.")
+    with stream:
+        payload = stream.read(max_bytes + 1)
+    if len(payload) != member.size:
+        raise SbomError("APK installed database member is truncated.")
+    if len(payload) > max_bytes:
+        raise SbomError("APK installed database exceeds the configured size limit.")
+    return payload
+
+
 def read_installed_database(rootfs_tar: Path) -> str:
     try:
         with tarfile.open(rootfs_tar, "r:gz") as archive:
+            members = archive.getmembers()
+            normalized = [(member, normalized_member_path(member.name)) for member in members]
             candidates = [
-                member for member in archive.getmembers()
-                if member.name.removeprefix("./").lstrip("/") == "lib/apk/db/installed"
+                member for member, path in normalized
+                if path == "lib/apk/db/installed"
             ]
             if len(candidates) != 1 or not candidates[0].isfile():
                 raise SbomError("Rootfs archive must contain exactly one regular lib/apk/db/installed file.")
-            stream = archive.extractfile(candidates[0])
-            if stream is None:
-                raise SbomError("Could not read APK installed database from rootfs archive.")
-            return stream.read().decode("utf-8", errors="strict")
+            payload = read_bounded_member(archive, candidates[0], MAX_APK_DB_BYTES)
+            return payload.decode("utf-8", errors="strict")
     except (OSError, tarfile.TarError, UnicodeDecodeError) as exc:
         raise SbomError(f"Cannot read rootfs archive: {exc}") from exc
-
 
 def create_spdx_document(
     packages: list[dict[str, str]],
