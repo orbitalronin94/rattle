@@ -17,15 +17,15 @@ class SmokeEvidenceTests(unittest.TestCase):
 
     def test_dhcp_requires_a_successful_lease_not_an_attempt(self):
         self.assertTrue(MODULE.dhcp_lease_verified(
-            b"udhcpc: lease of 10.0.2.15 obtained, lease time 3600\\r\\n"
+            b"udhcpc: lease of 10.0.2.15 obtained, lease time 3600\r\n"
         ))
         self.assertTrue(MODULE.dhcp_lease_verified(
-            b"lease of 192.168.1.20 obtained\\n"
+            b"lease of 192.168.1.20 obtained\n"
         ))
-        self.assertFalse(MODULE.dhcp_lease_verified(b"Obtaining IP via DHCP...\\n"))
-        self.assertFalse(MODULE.dhcp_lease_verified(b"udhcpc: sending discover\\n"))
-        self.assertFalse(MODULE.dhcp_lease_verified(b"udhcpc: lease of 10.0.2.15 failed\\n"))
-        self.assertFalse(MODULE.dhcp_lease_verified(b"lease of 999.999.999.999 obtained\\n"))
+        self.assertFalse(MODULE.dhcp_lease_verified(b"Obtaining IP via DHCP...\n"))
+        self.assertFalse(MODULE.dhcp_lease_verified(b"udhcpc: sending discover\n"))
+        self.assertFalse(MODULE.dhcp_lease_verified(b"udhcpc: lease of 10.0.2.15 failed\n"))
+        self.assertFalse(MODULE.dhcp_lease_verified(b"lease of 999.999.999.999 obtained\n"))
 
     def test_firstboot_marker_must_be_explicitly_verified(self):
         self.assertTrue(MODULE.firstboot_marker_verified(b"RONIN_C2_FIRSTBOOT_MARKER_OK\r\n"))
