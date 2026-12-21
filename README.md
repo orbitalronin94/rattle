@@ -404,6 +404,12 @@ The detailed plan, gates, and acceptance criteria are in [distro/ROADMAP.md](dis
 
 After C1 closes, the proposed order is: C2 first user and minimal system; C5 security and supply chain as cross-cutting work; C3 installation and recovery; C4 signed updates and rollback; C6 Rattle/AnTT integration; C7 expanded RONIN Core functionality; C8 benchmarks on equivalent profiles; C9 real hardware; C10 public beta; C11 1.0 maintenance. Designs and audits can be prepared in parallel, but C2 rootfs implementation waits for C1, the installer waits for C2, and updates wait until installation/state and signing are defined. Android ARM64 remains a separate optional track. Detailed gates and deliverables are in [distro/ROADMAP.md](distro/ROADMAP.md).
 
+## 8. C2 paired UEFI evidence / Evidencia UEFI pareada C2
+
+**Español.** La campaña anterior completó diez parejas funcionales y Rattle Ronin ganó 9/10 ciclos, pero el gate estricto terminó en **FAIL**: una pareja perdió el ciclo y otra perdió el arranque. Las medianas (1,0141× boot, 1,1071× shutdown, 1,0261× ciclo) no anulan derrotas individuales. La PR #53 endurece el agregador con validación de orden A/B, IDs/grupos, runner y plataforma, fases, duraciones, ratios y hashes. Su HEAD actual conocido es 7f808e3df9f93ce7aa603b1674b2d67e1dc1c5b3; no tiene Actions runs/check-runs visibles. Los nuevos tests no se consideran aprobados y no hay una campaña nueva. Por tanto, no existe todavía una victoria UEFI estricta frente a Alpine.
+
+**English.** The previous campaign completed ten functional pairs and Rattle Ronin won 9/10 cycles, but the strict gate ended in **FAIL**: one pair lost the full cycle and another lost boot. The medians (1.0141× boot, 1.1071× shutdown, 1.0261× cycle) do not erase individual losses. PR #53 hardens aggregation across A/B order, pair/group IDs, runner and platform identity, phases, durations, ratios, and hashes. Its latest known HEAD is 7f808e3df9f93ce7aa603b1674b2d67e1dc1c5b3; no Actions runs/check-runs are visible. The new tests are not considered passed and no new campaign exists. Therefore, there is no strict UEFI win over Alpine yet.
+
 ## 8. What does not exist yet
 
 - No production ISO or installer.
