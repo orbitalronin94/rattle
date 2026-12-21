@@ -34,6 +34,16 @@ def summarize(group_reports: list[dict]) -> dict:
             raise ValueError(
                 f"group {group_id} must contain pair IDs {expected_pair_ids}, got {actual_pair_ids}"
             )
+        host_runner = report.get("host_runner")
+        if not isinstance(host_runner, str) or not host_runner.strip() or host_runner == "unknown":
+            raise ValueError(f"group {group_id} is missing a verifiable host runner identity")
+        for item in pairs:
+            pair_id = int(item["pair"])
+            expected_first = "alpine" if pair_id % 2 else "rattle_ronin"
+            if item.get("first") != expected_first:
+                raise ValueError(
+                    f"pair {pair_id} has invalid A/B order: expected {expected_first}, got {item.get('first')!r}"
+                )
         samples.extend(pairs)
     samples.sort(key=lambda item: int(item["pair"]))
     pair_ids = [int(item["pair"]) for item in samples]
