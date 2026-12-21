@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 REPO_ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)"
-if grep -Eq '^[[:space:]]*rm -f "\$DISK_IMG"$' "$REPO_ROOT/distro/tools/build_uefi_disk.sh"; then
+if grep -Eq '^[[:space:]]*rm -f "\$DISK_IMG"$' "$REPO_ROOT/distro/tools/build_installable_image.sh"; then
   echo "builder must never unlink the caller-selected image path" >&2
   exit 1
 fi
