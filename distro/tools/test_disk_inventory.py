@@ -87,6 +87,13 @@ class DiskInventoryTests(unittest.TestCase):
         result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
         self.assertFalse(result["swap_backing_resolved"])
 
+    def test_empty_or_malformed_swap_table_fails_closed(self):
+        for content in ("", "Filename Type Size Used\\n", "bad header\\n"):
+            with self.subTest(content=content):
+                self.swaps.write_text(content, encoding="utf-8")
+                result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
+                self.assertFalse(result["swap_backing_resolved"])
+
     def test_inventory_maps_root_and_boot_to_physical_disk(self):
         result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
         by_name = {item["name"]: item for item in result["devices"]}
