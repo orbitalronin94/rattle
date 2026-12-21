@@ -194,7 +194,7 @@ def guest_hostname_verified(data: bytes) -> bool:
 def dhcp_lease_verified(data: bytes) -> bool:
     # "Obtaining IP via DHCP" proves only an attempt; require udhcpc's lease result.
     return bool(re.search(
-        rb"(?im)^(?:udhcpc: )?lease of (?:[0-9]{1,3}\\.){3}[0-9]{1,3} obtained(?:,|\\s|$)",
+        rb"(?im)^(?:udhcpc: )?lease of (?:[0-9]{1,3}\.){3}[0-9]{1,3} obtained(?:,|\s|$)",
         data,
     ))
 
