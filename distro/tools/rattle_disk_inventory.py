@@ -59,11 +59,12 @@ def parse_mountinfo(path: Path) -> list[dict[str, str]]:
     return mounts
 
 
-def parse_swaps(path: Path) -> set[str]:
+def parse_swaps(path: Path) -> set[str] | None:
     try:
         lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
-        return set()
+        # An unreadable swap table is unknown state, never proof of no active swap.
+        return None
     result: set[str] = set()
     for line in lines[1:]:
         fields = line.split()
@@ -218,8 +219,8 @@ def build_inventory(
         disks.append(disk)
 
     swap_devs: set[str] = set()
-    swap_resolved = True
-    for swap_path in swaps:
+    swap_resolved = swaps is not None
+    for swap_path in swaps or set():
         if swap_path.startswith("/dev/"):
             swap_name = Path(swap_path).resolve().name
             if swap_name.startswith("zram"):
