@@ -32,10 +32,14 @@ case "$ROOTFS_DIR" in
   /*) ;;
   *) ROOTFS_DIR="$PWD/$ROOTFS_DIR" ;;
 esac
+ROOTFS_BASE="$(basename "$ROOTFS_DIR")"
+case "$ROOTFS_BASE" in
+  ""|"."|"..") echo "Refusing unsafe reference rootfs basename: $ROOTFS_BASE" >&2; exit 2 ;;
+esac
 ROOTFS_PARENT="$(dirname "$ROOTFS_DIR")"
 mkdir -p "$ROOTFS_PARENT"
 ROOTFS_PARENT="$(cd "$ROOTFS_PARENT" && pwd -P)"
-ROOTFS_DIR="$ROOTFS_PARENT/$(basename "$ROOTFS_DIR")"
+ROOTFS_DIR="$ROOTFS_PARENT/$ROOTFS_BASE"
 case "$ROOTFS_DIR" in
   "$OUT_DIR"/*) ;;
   *) echo "Refusing reference rootfs outside OUT_DIR: $ROOTFS_DIR" >&2; exit 2 ;;
