@@ -46,25 +46,39 @@ DISK_IMG="$OUT_DIR/$DISK_BASE"
 case "$DISK_IMG" in
   /dev/*) echo "Refusing block-device namespace; output must be a new regular image file" >&2; exit 2 ;;
 esac
-[ ! -e "$DISK_IMG" ] && [ ! -L "$DISK_IMG" ] || {
-  echo "Refusing to overwrite any existing output path: $DISK_IMG" >&2
-  exit 2
-}
+for output in "$DISK_IMG" "$OUT_DIR/install-partition-table.txt" "$OUT_DIR/install-image-manifest.txt" "$OUT_DIR/install-image-SHA256SUMS"; do
+  [ ! -e "$output" ] && [ ! -L "$output" ] || {
+    echo "Refusing to overwrite any existing output path: $output" >&2
+    exit 2
+  }
+done
 
-# Build into a fresh regular temporary file, then publish with no-clobber.
+# Build into fresh regular temporary files, then publish with no-clobber.
 DISK_BUILD_IMG="$(mktemp "$OUT_DIR/.rattle-installable-image.XXXXXX")"
 [ -f "$DISK_BUILD_IMG" ] && [ ! -L "$DISK_BUILD_IMG" ] || {
   echo "Could not create a regular temporary image file" >&2
   exit 2
 }
+PARTITION_TMP=""
+MANIFEST_TMP=""
+SUMS_TMP=""
 WORK_DIR=""
 OUTPUT_PUBLISHED=0
+PARTITION_PUBLISHED=0
+MANIFEST_PUBLISHED=0
+SUMS_PUBLISHED=0
 BUILD_SUCCESS=0
 cleanup() {
   [ -z "$WORK_DIR" ] || [ ! -d "$WORK_DIR" ] || rm -rf "$WORK_DIR"
   [ -z "$DISK_BUILD_IMG" ] || [ ! -e "$DISK_BUILD_IMG" ] || rm -f "$DISK_BUILD_IMG"
-  if [ "$OUTPUT_PUBLISHED" -eq 1 ] && [ "$BUILD_SUCCESS" -ne 1 ]; then
-    rm -f "$DISK_IMG"
+  [ -z "$PARTITION_TMP" ] || [ ! -e "$PARTITION_TMP" ] || rm -f "$PARTITION_TMP"
+  [ -z "$MANIFEST_TMP" ] || [ ! -e "$MANIFEST_TMP" ] || rm -f "$MANIFEST_TMP"
+  [ -z "$SUMS_TMP" ] || [ ! -e "$SUMS_TMP" ] || rm -f "$SUMS_TMP"
+  if [ "$BUILD_SUCCESS" -ne 1 ]; then
+    [ "$OUTPUT_PUBLISHED" -ne 1 ] || rm -f "$DISK_IMG"
+    [ "$PARTITION_PUBLISHED" -ne 1 ] || rm -f "$OUT_DIR/install-partition-table.txt"
+    [ "$MANIFEST_PUBLISHED" -ne 1 ] || rm -f "$OUT_DIR/install-image-manifest.txt"
+    [ "$SUMS_PUBLISHED" -ne 1 ] || rm -f "$OUT_DIR/install-image-SHA256SUMS"
   fi
 }
 trap cleanup EXIT
@@ -159,9 +173,28 @@ sfdisk "$DISK_BUILD_IMG" < "$PARTITION_TABLE"
 dd if="$ESP_IMG" of="$DISK_BUILD_IMG" bs=512 seek="$ESP_START_SECTORS" conv=notrunc,sparse status=none
 dd if="$ROOT_IMG" of="$DISK_BUILD_IMG" bs=512 seek="$ROOT_START_SECTORS" conv=notrunc,sparse status=none
 sfdisk --verify "$DISK_BUILD_IMG"
-sfdisk --dump "$DISK_BUILD_IMG" > "$OUT_DIR/install-partition-table.txt"
-# ln -T is atomic and refuses every existing destination type (including
-# directories, FIFOs, devices and symlinks); both paths are on OUT_DIR.
+PARTITION_TMP="$(mktemp "$OUT_DIR/.install-partition-table.XXXXXX")"
+sfdisk --dump "$DISK_BUILD_IMG" > "$PARTITION_TMP"
+
+ROOTFS_SHA256="$(sha256sum "$ROOTFS_DIR/rattle-ronin-rootfs.tar.gz" | awk '{print $1}')"
+MANIFEST_TMP="$(mktemp "$OUT_DIR/.install-image-manifest.XXXXXX")"
+printf '%s\n' \
+  "schema=rattle-ronin-installable-image-v1" \
+  "scope=file-backed-install-image-not-physical-device-installer" \
+  "architecture=x86_64" \
+  "firmware=UEFI/OVMF" \
+  "partition_table=GPT" \
+  "disk_size_gib=$DISK_SIZE_GIB" \
+  "esp=fat32,$ESP_SIZE_MIB MiB,UUID=$ESP_UUID,EFI/BOOT/BOOTX64.EFI" \
+  "root=ext4,$((ROOT_SIZE_BYTES / MIB_BYTES)) MiB,UUID=$ROOT_UUID" \
+  "rootfs_sha256=$ROOTFS_SHA256" \
+  "rootfs=verified Alpine 3.25 + OpenRC + musl + RONIN Core" \
+  "firstboot=interactive local user; root locked; doas authenticated" \
+  "writes=regular image file only; no block device opened" \
+  > "$MANIFEST_TMP"
+
+# Publish only fresh regular files. ln -T cannot follow or overwrite a
+# pre-existing file, directory, FIFO, device or symlink.
 ln -T "$DISK_BUILD_IMG" "$DISK_IMG" || {
   echo "Output path appeared during build; refusing to overwrite it" >&2
   exit 2
@@ -177,26 +210,27 @@ rm -f "$DISK_BUILD_IMG"
   exit 2
 }
 
-ROOTFS_SHA256="$(sha256sum "$ROOTFS_DIR/rattle-ronin-rootfs.tar.gz" | awk '{print $1}')"
-printf '%s\n' \
-  "schema=rattle-ronin-installable-image-v1" \
-  "scope=file-backed-install-image-not-physical-device-installer" \
-  "architecture=x86_64" \
-  "firmware=UEFI/OVMF" \
-  "partition_table=GPT" \
-  "disk_size_gib=$DISK_SIZE_GIB" \
-  "esp=fat32,$ESP_SIZE_MIB MiB,UUID=$ESP_UUID,EFI/BOOT/BOOTX64.EFI" \
-  "root=ext4,$((ROOT_SIZE_BYTES / MIB_BYTES)) MiB,UUID=$ROOT_UUID" \
-  "rootfs_sha256=$ROOTFS_SHA256" \
-  "rootfs=verified Alpine 3.25 + OpenRC + musl + RONIN Core" \
-  "firstboot=interactive local user; root locked; doas authenticated" \
-  "writes=regular image file only; no block device opened" \
-  > "$OUT_DIR/install-image-manifest.txt"
-(
-  cd "$OUT_DIR"
-  sha256sum "$(basename "$DISK_IMG")" install-partition-table.txt install-image-manifest.txt > install-image-SHA256SUMS
-  sha256sum -c install-image-SHA256SUMS
-)
+ln -T "$PARTITION_TMP" "$OUT_DIR/install-partition-table.txt" || {
+  echo "Partition table output appeared during build; refusing overwrite" >&2
+  exit 2
+}
+PARTITION_PUBLISHED=1
+rm -f "$PARTITION_TMP"
+ln -T "$MANIFEST_TMP" "$OUT_DIR/install-image-manifest.txt" || {
+  echo "Install image manifest appeared during build; refusing overwrite" >&2
+  exit 2
+}
+MANIFEST_PUBLISHED=1
+rm -f "$MANIFEST_TMP"
+SUMS_TMP="$(mktemp "$OUT_DIR/.install-image-SHA256SUMS.XXXXXX")"
+(cd "$OUT_DIR" && sha256sum "$(basename "$DISK_IMG")" install-partition-table.txt install-image-manifest.txt) > "$SUMS_TMP"
+ln -T "$SUMS_TMP" "$OUT_DIR/install-image-SHA256SUMS" || {
+  echo "Install image checksum output appeared during build; refusing overwrite" >&2
+  exit 2
+}
+SUMS_PUBLISHED=1
+rm -f "$SUMS_TMP"
+(cd "$OUT_DIR" && sha256sum -c install-image-SHA256SUMS)
 BUILD_SUCCESS=1
 
 echo "Installable UEFI image created: $DISK_IMG"
