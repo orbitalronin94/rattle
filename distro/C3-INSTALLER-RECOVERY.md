@@ -2,9 +2,9 @@
 
 ## Status / Estado
 
-**ES:** Documento de diseño, no instalador implementado. Se apoya en el rootfs Alpine 3.25, el disco GPT/UEFI de laboratorio y el flujo C2 de primer usuario (20/20 QEMU). PR #31 prepara el diseño; no autoriza escrituras destructivas ni declara que exista un instalador.
+**ES:** Documento de diseño, no instalador implementado. Se apoya en el rootfs Alpine 3.25, el disco GPT/UEFI de laboratorio y el flujo C2 de primer usuario (20/20 QEMU). PR #31 prepara el diseño; PR #32 añade un inventario read-only de discos con 15 pruebas de regresión definidas. El CI histórico cubrió una revisión anterior de siete pruebas; el CI del HEAD actual está pendiente. El parser de `/proc/swaps` rechaza también tablas inaccesibles, vacías o malformadas, para no confundir estado desconocido con ausencia de swap. No se autoriza ninguna escritura destructiva ni se declara que exista un instalador.
 
-**EN:** Design document, not an implemented installer. It builds on the Alpine 3.25 rootfs, the laboratory GPT/UEFI disk, and the C2 first-user flow (20/20 QEMU). PR #31 prepares the design; it does not authorize destructive writes or claim an installer exists.
+**EN:** Design document, not an implemented installer. It builds on the Alpine 3.25 rootfs, the laboratory GPT/UEFI disk, and the C2 first-user flow (20/20 QEMU). PR #31 prepares the design; PR #32 adds a read-only disk inventory with 15 defined regression tests. Historical CI covered an earlier seven-test revision; current-HEAD CI is pending. The `/proc/swaps` parser also rejects inaccessible, empty, or malformed tables so unknown state cannot be mistaken for no active swap. No destructive write is authorised and no installer is claimed to exist.
 
 ## Goals / Objetivos
 
