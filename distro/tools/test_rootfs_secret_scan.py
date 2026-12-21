@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import scan_rootfs_secrets as scanner
 from scan_rootfs_secrets import SecretScanError, scan_rootfs
 
 
@@ -41,6 +42,17 @@ class RootfsSecretScanTests(unittest.TestCase):
         from scan_rootfs_secrets import read_member
         with self.assertRaisesRegex(SecretScanError, "Truncated account database"):
             read_member(Archive(), Member(), 100)
+
+    def test_total_scan_budget_is_enforced(self):
+        files = self.clean_files()
+        temp, path = self.make_archive(files)
+        original = scanner.MAX_ROOTFS_SCAN_BYTES
+        scanner.MAX_ROOTFS_SCAN_BYTES = 10
+        try:
+            with temp, self.assertRaisesRegex(SecretScanError, "8 GiB scan budget"):
+                scan_rootfs(path)
+        finally:
+            scanner.MAX_ROOTFS_SCAN_BYTES = original
 
     def test_clean_rootfs_passes_and_reports_read_only_result(self):
         temp, path = self.make_archive(self.clean_files())
