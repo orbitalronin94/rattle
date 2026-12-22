@@ -12,28 +12,12 @@ on:
       - "distro/tools/build_installable_image.sh"
       - "distro/tools/test_installable_image_output_paths.sh"
       - "distro/tools/test_rootfs_output_paths.sh"
-      - "distro/tools/rattle-firstboot-console.sh"
-      - "distro/tools/test_firstboot_user.sh"
       - "distro/packages/ronin-core/**"
       - "ronin-core/rust/**"
       - ".github/workflows/ronin-uefi-image.yml"
   push:
     branches: [main]
     paths:
-      - "distro/tools/build_alpine_rootfs.sh"
-      - "distro/tools/rattle-firstboot-console.sh"
-      - "distro/tools/test_firstboot_user.sh"
-      - "distro/tools/build_uefi_disk.sh"
-      - "distro/tools/rattle_uefi_smoke.py"
-      - "distro/tools/test_smoke_uefi_pair.py"
-      - "distro/tools/build_installable_image.sh"
-      - "distro/tools/test_installable_image_output_paths.sh"
-      - "distro/tools/test_rootfs_output_paths.sh"
-      - "distro/tools/rattle-firstboot-console.sh"
-      - "distro/tools/test_firstboot_user.sh"
-      - "distro/packages/ronin-core/**"
-      - "ronin-core/rust/**"
-      - ".github/workflows/ronin-uefi-image.yml"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -191,8 +175,8 @@ jobs:
           import re
           table = Path("out/install-partition-table.txt").read_text()
           manifest = Path("out/install-image-manifest.txt").read_text()
-          assert re.search(r"size=\\s*1048576\\b", table), f"Expected 512 MiB ESP partition in sfdisk dump:\\n{table}"
-          assert "root=ext4" in manifest, f"Missing ext4 root manifest entry:\\n{manifest}"
+          assert re.search(r"size=\s*1048576\b", table), f"Expected 512 MiB ESP partition in sfdisk dump:\n{table}"
+          assert "root=ext4" in manifest, f"Missing ext4 root manifest entry:\n{manifest}"
           assert "writes=regular image file only" in manifest, f"Unsafe write scope not recorded:\\n{manifest}"
           print("INSTALL_IMAGE_LAYOUT_ASSERTIONS_OK")
           PY
