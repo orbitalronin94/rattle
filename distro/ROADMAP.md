@@ -364,3 +364,13 @@ C5 comienza como trabajo transversal desde ahora: no se pospone hasta el final. 
 
 
 **Auditoría C3-C adicional / Additional C3-C audit.** Se detectó y eliminó un `rm -rf ROOTFS_DIR` heredado que seguía ejecutándose antes de validar la ruta. Ahora la única eliminación recursiva ocurre después de canonicalizar OUT_DIR y validar contención, basename y symlink. / An inherited `rm -rf ROOTFS_DIR` was found and removed from before path validation. The only recursive deletion now occurs after canonicalizing OUT_DIR and validating containment, basename, and symlink status. PR #57 exact HEAD: `643d6e8dded17e17f9a54ed3b54cabdd91a9d324`; CI still absent.
+
+
+### C3-B follow-up — unreadable swap table / tabla de swap ilegible
+
+**ES.** La auditoría encontró que `parse_swaps()` devuelve `None` si `/proc/swaps` no se puede leer o validar, mientras que el consumidor intentaba iterarlo y terminaba con una excepción. Ahora el inventario mantiene el modo de solo lectura y marca `swap_backing_resolved=false`; se añadió una regresión para el archivo ilegible. Commits de #55: `51fc584985cd7bdc421d72d00b1391cb98eb9578` y `cf603238ca97e7adb66c8041285b379409328c79`.
+
+**EN.** The audit found that `parse_swaps()` returns `None` when `/proc/swaps` cannot be read or validated, while its consumer attempted to iterate it and crashed. The inventory now remains read-only and marks `swap_backing_resolved=false`; a regression covers an unreadable file. PR #55 commits: `51fc584985cd7bdc421d72d00b1391cb98eb9578` and `cf603238ca97e7adb66c8041285b379409328c79`.
+
+- **Estado / Status:** PR #55 exact HEAD `cf603238ca97e7adb66c8041285b379409328c79`, zero Actions runs for that exact SHA. PR #57 base `cc5b2243bcd68baabeb4580e8b1fd754a9235fff` is two commits behind #55 and must be refreshed. No test execution or pass is claimed.
+- **Siguiente gate / Next gate:** refresh the #57 stack onto the current #55 head, then run exact-head CI and audit the image builder and rootfs archive handling before considering integration. / Actualizar la pila #57 sobre el HEAD actual de #55, ejecutar CI exact-head y auditar el generador de imagen y el tratamiento del archivo rootfs antes de considerar la integración.
