@@ -121,6 +121,21 @@ class RootfsSecretScanTests(unittest.TestCase):
         with temp, self.assertRaisesRegex(SecretScanError, "Wheel group GID"):
             scan_rootfs(path)
 
+    def test_unicode_digit_wheel_gid_is_rejected_without_uncaught_value_error(self):
+        files = self.clean_files()
+        files["./etc/group"] = files["./etc/group"].replace("wheel:x:10:", "wheel:x:²:")
+        temp, path = self.make_archive(files)
+        with temp, self.assertRaisesRegex(SecretScanError, "Wheel group"):
+            scan_rootfs(path)
+
+    def test_unicode_digit_other_group_gid_is_ignored_as_invalid_not_converted(self):
+        files = self.clean_files()
+        files["./etc/group"] += "odd:x:²:other\\n"
+        temp, path = self.make_archive(files)
+        with temp:
+            result = scan_rootfs(path)
+        self.assertTrue(result["passed"])
+
     def test_unlocked_root_account_is_rejected(self):
         files = self.clean_files()
         files["./etc/shadow"] = "root:$6$hashed-password:20000:0:99999:7:::" + "\n"
