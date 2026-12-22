@@ -534,13 +534,10 @@ def main() -> int:
     }
     failed_checks = [name for name, passed in result["checks"].items() if passed is not True]
     output = Path(f"ronin-uefi-smoke-{boot_group}.json")
-    output.write_text(json.dumps(result, indent=2) + "\\n", encoding="utf-8")
+    output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result, indent=2))
     if failed_checks:
         raise SystemExit("UEFI smoke failed required checks: " + ", ".join(failed_checks))
-    return 0
-    output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps(result, indent=2))
     return 0
 
 
