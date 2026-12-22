@@ -15,6 +15,7 @@ MAX_ACCOUNT_DB_BYTES = 1024 * 1024
 SCAN_CHUNK_BYTES = 1024 * 1024
 SECRET_OVERLAP_BYTES = 512
 MAX_ROOTFS_SCAN_BYTES = 8 * 1024 * 1024 * 1024
+MAX_ARCHIVE_MEMBERS = 100_000
 SECRET_PATTERNS = {
     "private_key_pem": re.compile(
         rb"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"
@@ -30,6 +31,21 @@ SECRET_PATTERNS = {
 class SecretScanError(ValueError):
     """Raised when the rootfs fails a credential-safety check."""
 
+
+
+
+def bounded_archive_members(archive: tarfile.TarFile) -> list[tarfile.TarInfo]:
+    """Read archive headers with a hard cap before retaining unbounded metadata."""
+    members: list[tarfile.TarInfo] = []
+    while True:
+        member = archive.next()
+        if member is None:
+            return members
+        members.append(member)
+        if len(members) > MAX_ARCHIVE_MEMBERS:
+            raise SecretScanError(
+                f"Rootfs archive exceeds the {MAX_ARCHIVE_MEMBERS}-member metadata limit."
+            )
 
 def normalized_member_path(name: str) -> str:
     # Canonicalize harmless tar spellings, but reject paths that can escape
@@ -93,7 +109,7 @@ def member_contains_secret(archive: tarfile.TarFile, member: tarfile.TarInfo) ->
 def scan_rootfs(rootfs_tar: Path) -> dict[str, Any]:
     try:
         with tarfile.open(rootfs_tar, "r:gz") as archive:
-            members = archive.getmembers()
+            members = bounded_archive_members(archive)
             normalized_members = [
                 (member, normalized_member_path(member.name)) for member in members
             ]
