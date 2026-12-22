@@ -43,17 +43,17 @@ class SmokeEvidenceTests(unittest.TestCase):
         self.assertFalse(MODULE.dhcp_lease_verified(b"Obtaining IP via DHCP...\n"))
         self.assertFalse(MODULE.dhcp_lease_verified(b"udhcpc: sending discover\n"))
         self.assertFalse(MODULE.dhcp_lease_verified(b"udhcpc: lease of 10.0.2.15 failed\n"))
-        self.assertFalse(MODULE.dhcp_lease_verified(b"lease of 999.999.999.999 obtained\\n"))
+        self.assertFalse(MODULE.dhcp_lease_verified(b"lease of 999.999.999.999 obtained\n"))
         for unusable in (
             "0.0.0.0", "127.0.0.1", "169.254.1.2",
             "224.0.0.1", "255.255.255.255",
         ):
             with self.subTest(address=unusable):
                 self.assertFalse(MODULE.dhcp_lease_verified(
-                    f"lease of {unusable} obtained\\n".encode()
+                    f"lease of {unusable} obtained\n".encode()
                 ))
         self.assertFalse(MODULE.dhcp_lease_verified(
-            b"lease of 10.0.2.15 obtained\\nlease of 10.0.2.16 obtained\\n"
+            b"lease of 10.0.2.15 obtained\nlease of 10.0.2.16 obtained\n"
         ))
 
     def test_firstboot_marker_must_be_explicitly_verified(self):
