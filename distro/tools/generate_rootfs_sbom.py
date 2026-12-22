@@ -13,6 +13,7 @@ from typing import Any
 from urllib.parse import quote
 
 MAX_APK_DB_BYTES = 16 * 1024 * 1024
+MAX_ARCHIVE_MEMBERS = 100_000
 
 
 class SbomError(ValueError):
@@ -63,6 +64,21 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+
+
+def bounded_archive_members(archive: tarfile.TarFile) -> list[tarfile.TarInfo]:
+    """Read archive headers incrementally with a hard metadata-count limit."""
+    members: list[tarfile.TarInfo] = []
+    while True:
+        member = archive.next()
+        if member is None:
+            return members
+        members.append(member)
+        if len(members) > MAX_ARCHIVE_MEMBERS:
+            raise SbomError(
+                f"Rootfs archive exceeds the {MAX_ARCHIVE_MEMBERS}-member metadata limit."
+            )
+
 def normalized_member_path(name: str) -> str:
     if name.startswith("/"):
         raise SbomError(f"Absolute path in rootfs archive: {name}.")
@@ -96,7 +112,7 @@ def read_bounded_member(
 def read_installed_database(rootfs_tar: Path) -> str:
     try:
         with tarfile.open(rootfs_tar, "r:gz") as archive:
-            members = archive.getmembers()
+            members = bounded_archive_members(archive)
             normalized = [(member, normalized_member_path(member.name)) for member in members]
             candidates = [
                 member for member, path in normalized

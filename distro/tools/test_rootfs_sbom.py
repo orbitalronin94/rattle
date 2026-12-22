@@ -5,6 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import generate_rootfs_sbom as sbom_module
+
 from generate_rootfs_sbom import (
     MAX_APK_DB_BYTES,
     SbomError,
@@ -106,6 +108,26 @@ R:bin/sample
                 info.size = len(payload)
                 archive.addfile(info, io.BytesIO(payload))
             self.assertEqual(read_installed_database(archive_path), APK_DB)
+
+    def test_archive_member_metadata_limit_is_enforced(self):
+        with tempfile.TemporaryDirectory() as temp:
+            archive_path = Path(temp) / "too-many-members.tar.gz"
+            with tarfile.open(archive_path, "w:gz") as archive:
+                payload = APK_DB.encode("utf-8")
+                installed = tarfile.TarInfo("./lib/apk/db/installed")
+                installed.size = len(payload)
+                archive.addfile(installed, io.BytesIO(payload))
+                for index in range(4):
+                    extra = tarfile.TarInfo(f"./metadata/{index}")
+                    extra.size = 0
+                    archive.addfile(extra)
+            original_limit = sbom_module.MAX_ARCHIVE_MEMBERS
+            sbom_module.MAX_ARCHIVE_MEMBERS = 4
+            try:
+                with self.assertRaisesRegex(SbomError, "member metadata limit"):
+                    read_installed_database(archive_path)
+            finally:
+                sbom_module.MAX_ARCHIVE_MEMBERS = original_limit
 
     def test_oversized_installed_database_is_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
