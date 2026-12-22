@@ -130,7 +130,7 @@ class RootfsSecretScanTests(unittest.TestCase):
 
     def test_unicode_digit_other_group_gid_is_rejected_cleanly(self):
         files = self.clean_files()
-        files["./etc/group"] += "odd:x:²:other\\n"
+        files["./etc/group"] += "odd:x:²:other\n"
         temp, path = self.make_archive(files)
         with temp, self.assertRaisesRegex(SecretScanError, "Malformed /etc/group GID"):
             scan_rootfs(path)
