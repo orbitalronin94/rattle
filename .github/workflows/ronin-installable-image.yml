@@ -57,6 +57,7 @@ jobs:
           sh -n distro/tools/build_installable_image.sh
           sh -n distro/tools/test_installable_image_output_paths.sh
           python3 -m py_compile distro/tools/rattle_uefi_smoke.py
+          python3 distro/tools/test_smoke_uefi_pair.py
       - name: Build verified Alpine rootfs
         run: |
           RONIN_CORE_SMOKE=1 \
