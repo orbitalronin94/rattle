@@ -109,6 +109,7 @@
 - La matriz CI QEMU 50486092003 pasó 20/20 ciclos: login no-root, doas autenticado, sin contraseña en logs serie, marcador persistente, DHCP, RONIN Core y apagado ACPI limpio.
 - Se verifican firmas APK; el APK local de RONIN Core se firma e instala usando su clave pública.
 - La clave de firma APK CI es efímera y no se copia al rootfs.
+- PR #35 ejecuta un escaneo acotado del rootfs antes de publicarlo: 11/11 tests, 1.307 ficheros regulares, cero hallazgos de los patrones definidos, root bloqueado y sin política doas preinstalada (run 50489909366).
 
 ## Rootfs SBOM prototype / Prototipo SBOM del rootfs
 
@@ -119,6 +120,20 @@ Límites: es un inventario de paquetes instalados, no un análisis de archivos n
 **EN — PR #34:** the bootstrap workflow generates an SPDX 2.3 document from `/lib/apk/db/installed` inside the actual rootfs tarball. Run [50489184819](https://github.com/orbitalronin94/rattle/actions/runs/50489184819) completed successfully: 44 packages, 44 `DESCRIBES` relationships, per-package PURLs, architecture and version, raw APK license metadata retained as comments without reinterpretation, the rootfs SHA-256 digest embedded in the document, and SHA-256 verification of all five published artifacts. The SBOM artifact is retained alongside the rootfs and manifests.
 
 Limitations: this is an installed-package inventory, not file analysis or a complete source-code dependency graph. SPDX declared licenses remain `NOASSERTION`; original APK fields are preserved for review. It does not establish SLSA provenance, sign releases, or replace vulnerability auditing.
+
+## Rootfs credential scan / Escaneo de credenciales del rootfs
+
+**ES — PR #35:** antes de publicar el rootfs, CI escanea el tar real en modo de solo lectura. Run [50489909366](https://github.com/orbitalronin94/rattle/actions/runs/50489909366) pasó 11/11 pruebas y revisó 1.307 ficheros regulares: cero hallazgos de claves privadas PEM/PGP o patrones de credenciales GitHub, AWS y Slack. También verifica exactamente una entrada root bloqueada en `/etc/shadow` y rechaza `/etc/doas.conf` o drop-ins `/etc/doas.d` en la imagen base. El informe `secret-scan.json` se publica con el rootfs y está incluido en SHA256SUMS; el manifiesto registra `secret_scan=passed`.
+
+Alcance limitado: no escanea el historial Git, código fuente, logs de CI, secretos de cuentas conectadas ni todos los formatos posibles. No es un escáner de CVE ni sustituye GitHub secret scanning, revisión manual o controles de custodia de claves. Cero hallazgos significa que no coincidieron los patrones definidos, no que se haya demostrado ausencia universal de secretos.
+
+**EN — PR #35:** before rootfs publication, CI scans the actual tar archive in read-only mode. Run [50489909366](https://github.com/orbitalronin94/rattle/actions/runs/50489909366) passed 11/11 tests and inspected 1,307 regular files: zero findings for PEM/PGP private keys or GitHub, AWS, and Slack credential patterns. It also requires exactly one locked root entry in `/etc/shadow` and rejects `/etc/doas.conf` or `/etc/doas.d` drop-ins in the base image. The `secret-scan.json` report is published with the rootfs and included in SHA256SUMS; the manifest records `secret_scan=passed`.
+
+Limited scope: it does not scan Git history, source code, CI logs, connected-account secrets, or every possible secret format. It is not a CVE scanner and does not replace GitHub secret scanning, manual review, or key-custody controls. Zero findings means none of the defined patterns matched, not that universal absence of secrets has been proven.
+
+**ES — Revisión del escáner (PR #35, pendiente de CI):** una revisión posterior detectó que un archivo tar podía incluir una entrada regular y un alias symlink con el mismo nombre normalizado `etc/shadow`. El escáner ahora exige exactamente una entrada total y que sea un fichero regular; se añadió una regresión para el alias symlink. Además, el escaneo de ficheros regulares es incremental (bloques de 1 MiB con solapamiento acotado), limita `/etc/shadow` a 1 MiB y añade regresiones para tokens partidos en límites de bloque y para `/etc/shadow` sobredimensionado. También se detecta el encabezado PKCS#8 cifrado. Estos cambios aún no tienen una ejecución Actions asociada al HEAD actual; el resultado histórico 11/11 no los valida.
+
+**EN — Scanner review (PR #35, CI pending):** a later review found that a tar archive could contain both a regular entry and a symlink alias with the same normalized `etc/shadow` name. The scanner now requires exactly one total entry and requires it to be a regular file; a symlink-alias regression was added. Regular files are also scanned incrementally (1 MiB chunks with bounded overlap), `/etc/shadow` is capped at 1 MiB, and regressions cover tokens split across chunk boundaries and oversized shadow files. Encrypted PKCS#8 headers are also detected. These changes do not yet have an Actions run associated with the current HEAD; the historical 11/11 result does not validate them.
 
 ## Open controls and decisions / Controles y decisiones pendientes
 
@@ -187,3 +202,37 @@ Son objetivos de servicio propuestos, no una promesa de soporte publicada:
 This document is a baseline threat model, not proof that Rattle Ronin is secure. The current system remains a laboratory image. C5 is not complete until the open controls are implemented, tested, and reviewed.
 
 Este documento es un threat model inicial, no una prueba de que Rattle Ronin sea seguro. El sistema actual sigue siendo una imagen de laboratorio. C5 no está completo hasta implementar, probar y revisar los controles pendientes.
+
+
+## C5 archive path validation / Validación de rutas del archivo C5
+
+**EN:** The secret scanner now rejects absolute tar member paths and any normalized path that escapes the rootfs through parent-directory traversal. This prevents a credential scan from passing an archive that could write outside the intended root when consumed by an extractor. Regression tests cover absolute paths and `../` traversal. The scanner still requires exactly one regular `/etc/shadow`, rejects aliases, scans regular files incrementally, and detects encrypted PKCS#8 private-key headers. These changes are implemented in PR #35; they are not accepted as validated until the current commit has an actual CI run.
+
+**ES:** El escáner de secretos ahora rechaza rutas absolutas dentro del tar y cualquier ruta normalizada que escape del rootfs mediante segmentos de directorio padre. Así se evita que el análisis de credenciales dé el visto bueno a un archivo que, al extraerse, pueda escribir fuera de la raíz prevista. Las pruebas de regresión cubren rutas absolutas y traversal con `../`. El escáner sigue exigiendo un único `/etc/shadow` regular, rechaza aliases, analiza archivos regulares por bloques y detecta cabeceras de claves privadas PKCS#8 cifradas. Estos cambios están implementados en la PR #35; no se consideran validados hasta que el commit actual tenga una ejecución real de CI.
+
+
+## Bounded account database reads / Lecturas acotadas de bases de cuentas
+
+**EN:** The scanner now reads passwd, group and shadow with explicit byte limits and verifies that the extracted payload length exactly matches the tar header size. Truncated account database members fail closed rather than allowing a partial parse. A regression test covers a short stream with a larger declared member size. The SBOM generator uses the same exact-length check for the APK installed database and defines its 16 MiB bound; its suite now defines 15 tests.
+
+**ES:** El escáner lee passwd, group y shadow con límites explícitos y verifica que la longitud del contenido extraído coincida exactamente con el tamaño declarado en la cabecera tar. Las bases truncadas fallan de forma cerrada en vez de permitir un análisis parcial. Una regresión cubre un stream corto con tamaño declarado mayor. El generador SBOM aplica la misma comprobación exacta al APK installed database y define su límite de 16 MiB; su suite define ahora 15 pruebas.
+
+## C5 account database invariants / Invariantes de bases de cuentas
+
+**EN:** The scanner now validates more than the locked shadow hash. It requires exactly one regular /etc/passwd, /etc/group, and /etc/shadow; exactly one root passwd record with UID 0; no additional UID-0 account; exactly one wheel group with a positive canonical 32-bit GID not shared by another group; and a locked root shadow record. Account database reads are size-bounded. Regression coverage includes duplicate root entries, a second UID-0 account, missing account databases, duplicate wheel records, wheel GID 0, and numeric GID aliases (including leading-zero spellings). PR #35 currently defines 28 tests; its latest head still has no Actions run, so these checks remain unvalidated.
+
+**ES:** El escáner ya no comprueba solo el hash bloqueado de shadow. Exige un único /etc/passwd, /etc/group y /etc/shadow regular; un único registro root en passwd con UID 0; ningún segundo usuario con UID 0; un único grupo wheel con GID positivo, canónico y de 32 bits, no compartido por otro grupo; y root bloqueado en shadow. Las lecturas de las bases de cuentas tienen límite de tamaño. Las regresiones cubren entradas root duplicadas, un segundo usuario UID 0, bases ausentes, wheel duplicado, GID 0 y aliases numéricos de GID (incluidas representaciones con ceros iniciales). La PR #35 define ahora 28 pruebas; su último HEAD aún no tiene ejecución Actions, por lo que estos controles siguen sin validar.
+
+
+## Protected-path ancestor validation / Validación de ancestros de rutas protegidas
+
+**EN:** A further archive review found that a non-directory entry named `etc` could shadow the ancestor directory for the account databases during downstream extraction, even if `etc/passwd`, `etc/group`, and `etc/shadow` were individually regular tar members. The scanner now rejects non-directory entries at every explicit ancestor of those protected paths. A regression covers a symlinked `etc` entry. The doas drop-in check was also narrowed to the exact `etc/doas.d` directory and its descendants. This is implemented in commit `a36c5e6` with regression `94d45c8`; the current head still requires CI.
+
+**ES:** Una revisión adicional del archivo detectó que una entrada no-directorio llamada `etc` podía suplantar el directorio ancestro de las bases de cuentas durante una extracción posterior, aunque `etc/passwd`, `etc/group` y `etc/shadow` fueran entradas regulares por separado. El escáner ahora rechaza entradas no-directorio en todos los ancestros explícitos de esas rutas protegidas. Se añade una regresión para un `etc` simbólico. También se limita la detección de drop-ins de doas al directorio exacto `etc/doas.d` y sus descendientes. Implementado en `a36c5e6` con regresión `94d45c8`; el HEAD actual sigue pendiente de CI.
+
+
+## Bounded full-rootfs scan / Límite del escaneo completo del rootfs
+
+**EN:** The secret scanner now enforces an aggregate 8 GiB budget across regular-file contents, in addition to chunked reads and the per-account-database limits. Each scanned member must yield exactly its declared tar size; truncated streams and streams exceeding the declared size fail closed. A regression test lowers the budget for a small fixture and verifies rejection. Commits: `ad09d83` and `40e8917`. The updated suite is not yet validated by Actions.
+
+**ES:** El escáner de secretos aplica ahora un presupuesto agregado de 8 GiB al contenido de los archivos regulares, además de las lecturas por bloques y los límites individuales de las bases de cuentas. Cada miembro analizado debe entregar exactamente el tamaño declarado en tar; los streams truncados o que exceden ese tamaño fallan de forma cerrada. Una regresión reduce el presupuesto para un fixture pequeño y verifica el rechazo. Commits: `ad09d83` y `40e8917`. Actions aún no ha validado la suite actualizada.
