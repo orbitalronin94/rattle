@@ -218,6 +218,12 @@ def firstboot_marker_verified(data: bytes) -> bool:
 
 
 
+def failed_required_checks(checks: dict) -> list[str]:
+    if not isinstance(checks, dict):
+        return ["checks"]
+    return sorted(name for name, passed in checks.items() if passed is not True)
+
+
 def firstboot_bypass_was_observed(runs: list[dict]) -> bool:
     return len(runs) > 1 and all(
         item["firstboot_bypassed_after_marker"] for item in runs[1:]
@@ -532,7 +538,7 @@ def main() -> int:
         },
         "runs": runs,
     }
-    failed_checks = [name for name, passed in result["checks"].items() if passed is not True]
+    failed_checks = failed_required_checks(result["checks"])
     output = Path(f"ronin-uefi-smoke-{boot_group}.json")
     output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result, indent=2))
