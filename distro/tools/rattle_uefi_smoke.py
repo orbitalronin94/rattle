@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import ipaddress
 import os
 import re
 import shutil
@@ -15,6 +16,7 @@ from pathlib import Path
 
 
 def wait_serial(sock: socket.socket, log, pattern: bytes, timeout: int) -> bytes:
+    wait_serial._dsr_answered = False
     sock.settimeout(1)
     data = bytearray()
     deadline = time.monotonic() + timeout
@@ -29,7 +31,14 @@ def wait_serial(sock: socket.socket, log, pattern: bytes, timeout: int) -> bytes
         log.write(chunk)
         log.flush()
         data.extend(chunk)
+        # A raw QEMU serial console has no terminal emulator. BusyBox ash may
+        # issue a VT100 cursor-position query after drawing its prompt; answer
+        # Device Status Report so readline can proceed instead of hanging.
+        if b"\x1b[6n" in data and not getattr(wait_serial, "_dsr_answered", False):
+            sock.sendall(b"\x1b[1;1R")
+            wait_serial._dsr_answered = True
         if re.search(pattern, bytes(data), re.MULTILINE):
+            wait_serial._dsr_answered = False
             return bytes(data)
     raise TimeoutError(
         f"serial pattern not seen within {timeout}s: {pattern!r}; "
@@ -179,19 +188,99 @@ C2_TEST_USERNAME = "ronintest"
 C2_TEST_PASSWORD = b"Rattle-C2-Test-Only-2026!"
 
 
-def provision_firstboot_user(serial: socket.socket, serial_log) -> bytes:
-    """Drive the local first-boot wizard using a disposable CI-only credential."""
+def guest_hostname_verified(data: bytes) -> bool:
+    return bool(re.search(rb"RONIN_C2_HOSTNAME=rattle-ronin(?:\r?\n|$)", data))
+
+
+def guest_user_verified(data: bytes) -> bool:
+    return bool(re.search(rb"RONIN_C2_USER=ronintest(?:\r?\n|$)", data))
+
+
+def dhcp_lease_verified(data: bytes) -> bool:
+    # Require exactly one unambiguous successful lease record, not a DHCP attempt.
+    leases = list(re.finditer(
+        rb"(?im)^(?:udhcpc: )?lease of ((?:[0-9]{1,3}\.){3}[0-9]{1,3}) obtained(?:,|\s|$)",
+        data,
+    ))
+    if len(leases) != 1:
+        return False
+    try:
+        ipaddress.IPv4Address(leases[0].group(1).decode("ascii"))
+    except ipaddress.AddressValueError:
+        return False
+    return True
+def firstboot_marker_verified(data: bytes) -> bool:
+    # Accept one complete, standalone success record only. Substrings, truncated
+    # output, duplicate records, or contradictory FAIL records are not evidence.
+    success_records = re.findall(rb"(?m)^RONIN_C2_FIRSTBOOT_MARKER_OK\r?$", data)
+    failure_records = re.findall(rb"(?m)^RONIN_C2_FIRSTBOOT_MARKER_FAIL\r?$", data)
+    return len(success_records) == 1 and not failure_records
+
+
+
+def firstboot_bypass_was_observed(runs: list[dict]) -> bool:
+    return len(runs) > 1 and all(
+        item["firstboot_bypassed_after_marker"] for item in runs[1:]
+    )
+
+
+def gpt_layout_has_efi_system_partition(partition_table: dict) -> bool:
+    if not isinstance(partition_table, dict) or partition_table.get("label") != "gpt":
+        return False
+    partitions = partition_table.get("partitions")
+    if not isinstance(partitions, list):
+        return False
+    esp_guid = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
+    return any(
+        isinstance(partition, dict)
+        and str(partition.get("type", "")).strip().strip("{}").lower() == esp_guid
+        for partition in partitions
+    )
+
+
+def verify_gpt_uefi_layout(image: Path) -> bool:
+    sfdisk = shutil.which("sfdisk")
+    if not sfdisk:
+        raise RuntimeError("sfdisk is required to verify the GPT/EFI System Partition")
+    result = subprocess.run(
+        [sfdisk, "--json", str(image)],
+        check=True,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    document = json.loads(result.stdout)
+    if not gpt_layout_has_efi_system_partition(document.get("partitiontable")):
+        raise RuntimeError("disk image is not GPT with an EFI System Partition")
+    return True
+
+
+def provision_firstboot_user(
+    serial: socket.socket, serial_log, boot_started: float
+) -> tuple[bytes, dict]:
+    """Drive first boot and record timings at the interactive C2 milestones."""
     data = bytearray()
+    phases = {}
+    prompt_wait_started = time.monotonic()
     data.extend(wait_serial(serial, serial_log, rb"RATTLE_FIRSTBOOT_USERNAME:\s*$", 180))
+    username_prompt_at = time.monotonic()
+    phases["qemu_start_to_firstboot_prompt_seconds"] = round(username_prompt_at - boot_started, 3)
+    phases["firstboot_prompt_wait_seconds"] = round(username_prompt_at - prompt_wait_started, 3)
     serial.sendall((C2_TEST_USERNAME + "\n").encode())
     data.extend(wait_serial(serial, serial_log, rb"New password:\s*$", 45))
+    new_password_prompt_at = time.monotonic()
+    phases["username_to_password_prompt_seconds"] = round(new_password_prompt_at - username_prompt_at, 3)
     time.sleep(1.0)
     serial.sendall(C2_TEST_PASSWORD + b"\n")
     data.extend(wait_serial(serial, serial_log, rb"Retype (?:new )?password:\s*$", 45))
+    retype_prompt_at = time.monotonic()
+    phases["password_to_retype_prompt_seconds"] = round(retype_prompt_at - new_password_prompt_at, 3)
     time.sleep(1.0)
     serial.sendall(C2_TEST_PASSWORD + b"\n")
     data.extend(wait_serial(serial, serial_log, rb"RATTLE_FIRSTBOOT_COMPLETE", 90))
-    return bytes(data)
+    complete_at = time.monotonic()
+    phases["firstboot_prompt_to_complete_seconds"] = round(complete_at - username_prompt_at, 3)
+    return bytes(data), phases
 
 
 def verify_non_root_and_doas(serial: socket.socket, serial_log) -> bytes:
@@ -202,18 +291,34 @@ def verify_non_root_and_doas(serial: socket.socket, serial_log) -> bytes:
     # Let BusyBox login finish switching the tty to no-echo mode after its prompt.
     time.sleep(1.0)
     serial.sendall(C2_TEST_PASSWORD + b"\n")
-    data.extend(wait_serial(serial, serial_log, rb"[$#] ?\r?$", 45))
+    data.extend(wait_serial(serial, serial_log, rb"[$#] ?(?:\x1b\[6n)?\s*$", 45))
     serial.sendall(
+        b"printf 'RONIN_C2_HOSTNAME='; hostname; printf 'RONIN_C2_USER='; id -un; "
         b"printf 'RONIN_C2_UID='; id -u; "
-        b"doas sh -c 'id -u; echo RONIN_C2_DOAS_OK'\n"
+        b"doas sh -c 'id -u; state_dir=/var/lib/rattle-ronin; marker=$state_dir/firstboot-v1; "
+        b"if [ -d \"$state_dir\" ] && [ ! -L \"$state_dir\" ] && "
+        b"[ \"$(stat -c '%u:%a' \"$state_dir\")\" = 0:755 ] && "
+        b"[ -f \"$marker\" ] && [ ! -L \"$marker\" ] && "
+        b"[ \"$(sed -n '1p' \"$marker\")\" = schema=1 ] && "
+        b"[ \"$(sed -n '2p' \"$marker\")\" = username=ronintest ] && "
+        b"[ \"$(wc -l < \"$marker\" | tr -d ' ')\" = 2 ] && "
+        b"[ \"$(stat -c '%u:%a' \"$marker\")\" = 0:600 ]; "
+        b"then echo RONIN_C2_FIRSTBOOT_MARKER_OK; else echo RONIN_C2_FIRSTBOOT_MARKER_FAIL; fi; "
+        b"echo RONIN_C2_DOAS_OK'\n"
     )
     data.extend(wait_serial(serial, serial_log, rb"[Pp]assword:\s*$", 45))
     time.sleep(0.5)
     serial.sendall(C2_TEST_PASSWORD + b"\n")
     data.extend(wait_serial(serial, serial_log, rb"RONIN_C2_DOAS_OK", 45))
+    if not re.search(rb"RONIN_C2_HOSTNAME=rattle-ronin(?:\r?\n|$)", bytes(data)):
+        raise RuntimeError(f"guest hostname does not match rattle-ronin: {bytes(data[-2000:])!r}")
+    if not guest_user_verified(bytes(data)):
+        raise RuntimeError(f"first-boot login is not ronintest: {bytes(data[-2000:])!r}")
     if not re.search(rb"RONIN_C2_UID=[1-9][0-9]*", bytes(data)):
         raise RuntimeError(f"first-boot account is not a non-root user: {bytes(data[-2000:])!r}")
-    if not re.search(rb"\n0\r?\nRONIN_C2_DOAS_OK", bytes(data)):
+    if not firstboot_marker_verified(bytes(data)):
+        raise RuntimeError(f"persistent first-boot marker is missing, malformed, or mismatched: {bytes(data[-2000:])!r}")
+    if not re.search(rb"\n0\r?\nRONIN_C2_FIRSTBOOT_MARKER_OK\r?\nRONIN_C2_DOAS_OK", bytes(data)):
         raise RuntimeError(f"authenticated doas did not execute as root: {bytes(data[-2000:])!r}")
     if C2_TEST_PASSWORD in bytes(data):
         raise RuntimeError("test password was echoed to the serial console")
@@ -248,22 +353,43 @@ def run_one_boot(
             "-serial", f"unix:{serial_path},server=on,wait=off",
             "-no-reboot",
         ]
+        if os.environ.get("RONIN_QEMU_SNAPSHOT", "0") == "1":
+            # Use a disposable copy-on-write overlay so every A/B boot starts
+            # from the same unmodified disk image and first-boot state.
+            cmd.append("-snapshot")
         boot_started = time.monotonic()
         with qemu_log_path.open("wb") as qemu_log, serial_log_path.open("wb") as serial_log:
             proc = subprocess.Popen(cmd, stdout=qemu_log, stderr=subprocess.STDOUT)
             try:
                 serial = connect_unix(serial_path, proc, timeout=30)
                 with serial:
+                    phase_timings = {
+                        "qemu_start_to_serial_connect_seconds": round(time.monotonic() - boot_started, 3)
+                    }
                     if boot_index == 1:
-                        serial_data = bytearray(provision_firstboot_user(serial, serial_log))
+                        firstboot_data, firstboot_phases = provision_firstboot_user(
+                            serial, serial_log, boot_started
+                        )
+                        serial_data = bytearray(firstboot_data)
+                        phase_timings.update(firstboot_phases)
+                        firstboot_complete_at = time.monotonic()
                     else:
                         serial_data = bytearray()
+                        firstboot_complete_at = time.monotonic()
+                    login_wait_started = time.monotonic()
                     serial_data.extend(
                         wait_serial(serial, serial_log, rb"rattle-ronin login:\s*$", 240)
                     )
+                    login_prompt_at = time.monotonic()
+                    phase_timings["qemu_start_to_login_prompt_seconds"] = round(login_prompt_at - boot_started, 3)
+                    if boot_index == 1:
+                        phase_timings["firstboot_complete_to_login_prompt_seconds"] = round(
+                            login_prompt_at - firstboot_complete_at, 3
+                        )
+                    phase_timings["login_prompt_wait_seconds"] = round(login_prompt_at - login_wait_started, 3)
                     if boot_index > 1 and b"RATTLE_FIRSTBOOT_USERNAME" in serial_data:
                         raise RuntimeError("first-boot wizard unexpectedly repeated after completion")
-                    if b"lease of " not in serial_data and b"Obtaining IP via DHCP" not in serial_data:
+                    if not dhcp_lease_verified(bytes(serial_data)):
                         raise RuntimeError(
                             f"initramfs did not report DHCP; serial tail={bytes(serial_data[-4000:])!r}"
                         )
@@ -281,26 +407,38 @@ def run_one_boot(
                         raise RuntimeError(
                             f"RONIN Core guest-side CLI smoke failed; serial tail={bytes(serial_data[-4000:])!r}"
                         )
+                    login_started = time.monotonic()
                     login_data = verify_non_root_and_doas(serial, serial_log)
+                    authenticated_at = time.monotonic()
+                    phase_timings["login_prompt_to_authenticated_doas_seconds"] = round(
+                        authenticated_at - login_started, 3
+                    )
+                    phase_timings["qemu_start_to_authenticated_doas_seconds"] = round(
+                        authenticated_at - boot_started, 3
+                    )
                     serial_data.extend(login_data)
                     if C2_TEST_PASSWORD in bytes(serial_data):
                         raise RuntimeError("C2 test password appeared in serial output")
-                    boot_seconds = time.monotonic() - boot_started
+                    boot_seconds = authenticated_at - boot_started
                     shutdown_data, shutdown_seconds = request_clean_poweroff(
                         proc, serial, serial_log, monitor_path, qemu_log
                     )
                 return {
                     "boot": boot_index,
                     "boot_seconds": round(boot_seconds, 3),
+                    "phase_timings": phase_timings,
                     "clean_shutdown": True,
                     "shutdown_seconds": round(shutdown_seconds, 3),
                     "serial_log": str(serial_log_path),
                     "qemu_log": str(qemu_log_path),
-                    "hostname": b"rattle-ronin login:" in bytes(serial_data),
+                    "login_prompt": b"rattle-ronin login:" in bytes(serial_data),
+                    "guest_hostname": guest_hostname_verified(login_data),
+                    "firstboot_username": guest_user_verified(login_data),
                     "ronin_core_guest_runtime": b"RONIN_CORE_SMOKE_OK" in serial_data,
-                    "dhcp": b"lease of " in serial_data or b"Obtaining IP via DHCP" in serial_data,
+                    "dhcp": dhcp_lease_verified(bytes(serial_data)),
                     "firstboot_user_created": boot_index == 1 and b"RATTLE_FIRSTBOOT_COMPLETE" in serial_data,
                     "firstboot_bypassed_after_marker": boot_index > 1 and b"RATTLE_FIRSTBOOT_USERNAME" not in serial_data,
+                    "firstboot_marker_persisted": firstboot_marker_verified(login_data),
                     "non_root_login": bool(re.search(rb"RONIN_C2_UID=[1-9][0-9]*", login_data)),
                     "authenticated_doas": b"RONIN_C2_DOAS_OK" in login_data,
                     "password_not_echoed": C2_TEST_PASSWORD not in bytes(serial_data),
@@ -321,6 +459,7 @@ def main() -> int:
     image = Path(os.environ.get("RONIN_DISK_IMAGE", "rattle-ronin-uefi.img")).resolve()
     if not image.is_file():
         raise SystemExit(f"disk image not found: {image}")
+    gpt_uefi_layout_verified = verify_gpt_uefi_layout(image)
     boot_count = int(os.environ.get("RONIN_BOOT_COUNT", "1"))
     if boot_count < 1 or boot_count > 20:
         raise SystemExit("RONIN_BOOT_COUNT must be between 1 and 20")
@@ -361,7 +500,7 @@ def main() -> int:
         )
 
     result = {
-        "schema": "rattle-ronin-c2-firstboot-reliability-v3",
+        "schema": "rattle-ronin-c2-firstboot-reliability-v4",
         "scope": "rattle-ronin-lab-disk-not-release",
         "disk_image": image.name,
         "disk_sha256": digest,
@@ -374,24 +513,32 @@ def main() -> int:
         "boot_count": boot_count,
         "successful_boots": len(runs),
         "checks": {
-            "uefi_firmware": True,
-            "gpt_disk_boot": True,
-            "rootfs_login_prompt": all(item["hostname"] for item in runs),
-            "guest_hostname": all(item["hostname"] for item in runs),
+            "uefi_firmware": code.name.startswith("OVMF_CODE") and vars_template.name.startswith("OVMF_VARS"),
+            "gpt_disk_boot": gpt_uefi_layout_verified and len(runs) == boot_count,
+            "rootfs_login_prompt": all(item["login_prompt"] for item in runs),
+            "guest_hostname": all(item["guest_hostname"] for item in runs),
+            "firstboot_username": all(item["firstboot_username"] for item in runs),
             "ronin_core_guest_runtime": all(item["ronin_core_guest_runtime"] for item in runs),
             "initramfs_dhcp": all(item["dhcp"] for item in runs),
             "clean_guest_shutdown": all(item["clean_shutdown"] for item in runs),
             "acpi_handler_marker": all(item["acpi_handler_marker"] for item in runs),
             "kernel_powerdown": all(item["kernel_powerdown"] for item in runs),
             "firstboot_user_created": runs[0]["firstboot_user_created"],
-            "firstboot_bypassed_after_marker": all(item["firstboot_bypassed_after_marker"] for item in runs[1:]),
+            "firstboot_bypassed_after_marker": firstboot_bypass_was_observed(runs),
+            "firstboot_marker_persisted": all(item["firstboot_marker_persisted"] for item in runs),
             "non_root_login": all(item["non_root_login"] for item in runs),
             "authenticated_doas": all(item["authenticated_doas"] for item in runs),
             "password_not_echoed": all(item["password_not_echoed"] for item in runs),
         },
         "runs": runs,
     }
+    failed_checks = [name for name, passed in result["checks"].items() if passed is not True]
     output = Path(f"ronin-uefi-smoke-{boot_group}.json")
+    output.write_text(json.dumps(result, indent=2) + "\\n", encoding="utf-8")
+    print(json.dumps(result, indent=2))
+    if failed_checks:
+        raise SystemExit("UEFI smoke failed required checks: " + ", ".join(failed_checks))
+    return 0
     output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result, indent=2))
     return 0
