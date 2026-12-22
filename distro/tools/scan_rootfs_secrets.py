@@ -149,6 +149,13 @@ def scan_rootfs(rootfs_tar: Path) -> dict[str, Any]:
             group_entries = [line.split(":") for line in group_text.splitlines() if line]
             if any(len(entry) != 4 for entry in group_entries):
                 raise SecretScanError("Malformed /etc/group entry.")
+            for entry in group_entries:
+                raw_gid = entry[2]
+                if not raw_gid.isascii() or not raw_gid.isdigit():
+                    raise SecretScanError("Malformed /etc/group GID; expected canonical ASCII decimal.")
+                parsed_gid = int(raw_gid)
+                if parsed_gid > 4_294_967_295 or raw_gid != str(parsed_gid):
+                    raise SecretScanError("Malformed /etc/group GID; expected canonical 32-bit decimal.")
             wheel_entries = [entry for entry in group_entries if entry[0] == "wheel"]
             if (len(wheel_entries) != 1 or not wheel_entries[0][2].isascii() or not wheel_entries[0][2].isdigit()):
                 raise SecretScanError("Wheel group is missing, duplicated, or has an invalid/root GID.")
