@@ -43,6 +43,19 @@ class RootfsSecretScanTests(unittest.TestCase):
         with self.assertRaisesRegex(SecretScanError, "Truncated account database"):
             read_member(Archive(), Member(), 100)
 
+    def test_archive_member_metadata_limit_is_enforced(self):
+        files = self.clean_files()
+        files["./extra/one"] = "1"
+        files["./extra/two"] = "2"
+        temp, path = self.make_archive(files)
+        original = scanner.MAX_ARCHIVE_MEMBERS
+        scanner.MAX_ARCHIVE_MEMBERS = 4
+        try:
+            with temp, self.assertRaisesRegex(SecretScanError, "member metadata limit"):
+                scan_rootfs(path)
+        finally:
+            scanner.MAX_ARCHIVE_MEMBERS = original
+
     def test_total_scan_budget_is_enforced(self):
         files = self.clean_files()
         temp, path = self.make_archive(files)
