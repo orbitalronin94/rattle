@@ -245,6 +245,12 @@ class DiskInventoryTests(unittest.TestCase):
         result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
         self.assertFalse(result["root_backing_resolved"])
 
+    def test_unreadable_swaps_fails_closed_without_crashing(self):
+        self.swaps.unlink()
+        result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
+        self.assertFalse(result["swap_backing_resolved"])
+        self.assertTrue(result["read_only"])
+
     def test_unreadable_mountinfo_fails_closed_for_root_and_boot(self):
         self.mountinfo.unlink()
         result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
