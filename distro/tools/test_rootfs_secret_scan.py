@@ -135,6 +135,13 @@ class RootfsSecretScanTests(unittest.TestCase):
         with temp, self.assertRaisesRegex(SecretScanError, "Malformed /etc/group GID"):
             scan_rootfs(path)
 
+    def test_oversized_group_gid_is_rejected_without_integer_conversion_error(self):
+        files = self.clean_files()
+        files["./etc/group"] += "odd:x:" + ("9" * 5000) + ":other\n"
+        temp, path = self.make_archive(files)
+        with temp, self.assertRaisesRegex(SecretScanError, "Malformed /etc/group GID"):
+            scan_rootfs(path)
+
     def test_unlocked_root_account_is_rejected(self):
         files = self.clean_files()
         files["./etc/shadow"] = "root:$6$hashed-password:20000:0:99999:7:::" + "\n"
