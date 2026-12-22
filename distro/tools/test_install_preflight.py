@@ -8,6 +8,7 @@ from rattle_install_preflight import (
     MIB,
     PreflightError,
     build_install_plan,
+    positive_finite_gib,
 )
 
 
@@ -226,6 +227,14 @@ class InstallPreflightTests(unittest.TestCase):
         for value in (True, 1.5, 0, -1):
             with self.subTest(value=value), self.assertRaises(PreflightError):
                 build_install_plan(sample_inventory(), "/dev/vdb", value)
+
+    def test_cli_minimum_size_rejects_non_finite_and_non_positive_values(self):
+        import argparse
+
+        for value in ("nan", "inf", "-inf", "0", "-1"):
+            with self.subTest(value=value), self.assertRaises(argparse.ArgumentTypeError):
+                positive_finite_gib(value)
+        self.assertEqual(positive_finite_gib("4"), 4.0)
 
     def test_unknown_inventory_schema_or_write_state_is_refused(self):
         inventory = sample_inventory()
