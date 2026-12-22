@@ -140,7 +140,10 @@ def create_spdx_document(
         separators=(",", ":"),
     ).encode("utf-8")
     namespace_hash = hashlib.sha256(canonical).hexdigest()
-    created = datetime.fromtimestamp(source_epoch, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    try:
+        created = datetime.fromtimestamp(source_epoch, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    except (OverflowError, OSError, ValueError) as exc:
+        raise SbomError("Source epoch is outside the supported UTC timestamp range.") from exc
 
     spdx_packages: list[dict[str, Any]] = []
     relationships: list[dict[str, str]] = []
