@@ -107,10 +107,15 @@ mkdir -p "$STAGE"
   cd "$ROOTFS_DIR"
   sha256sum -c SHA256SUMS
 )
-tar -xOf "$ROOTFS_DIR/rattle-ronin-rootfs.tar.gz" ./etc/shadow | grep -q '^root:!:' || {
+# Read the complete member before checking it. Avoid a grep -q pipeline:
+# an early grep exit can close the pipe and mask a tar read failure.
+ARCHIVE_SHADOW="$WORK_DIR/archive-shadow"
+tar -xOf "$ROOTFS_DIR/rattle-ronin-rootfs.tar.gz" ./etc/shadow > "$ARCHIVE_SHADOW"
+grep -q '^root:!:' "$ARCHIVE_SHADOW" || {
   echo "Root account in rootfs archive is not locked" >&2
   exit 2
 }
+rm -f "$ARCHIVE_SHADOW"
 tar --numeric-owner --same-owner -xzf "$ROOTFS_DIR/rattle-ronin-rootfs.tar.gz" -C "$STAGE"
 [ -x "$STAGE/sbin/init" ] || { echo "Rootfs init is missing" >&2; exit 2; }
 [ -f "$STAGE/boot/vmlinuz-virt" ] || { echo "Rootfs kernel is missing" >&2; exit 2; }
