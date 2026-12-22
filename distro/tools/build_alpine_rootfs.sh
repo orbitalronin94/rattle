@@ -4,6 +4,22 @@
 set -eu
 [ "${TRACE:-0}" = "1" ] && set -x
 
+# Keep archive/package staging separate and remove it on every exit path.
+# Do not rely on the last command in a POSIX pipeline to report earlier errors.
+ROOTFS_TAR_TMP=""
+ROOTFS_GZIP_TMP=""
+PACKAGES_RAW_TMP=""
+PACKAGES_SORTED_TMP=""
+cleanup_rootfs_temps() {
+  for path in "$ROOTFS_TAR_TMP" "$ROOTFS_GZIP_TMP" "$PACKAGES_RAW_TMP" "$PACKAGES_SORTED_TMP"; do
+    [ -z "$path" ] || rm -f "$path"
+  done
+}
+trap cleanup_rootfs_temps EXIT
+trap 'cleanup_rootfs_temps; exit 129' HUP
+trap 'cleanup_rootfs_temps; exit 130' INT
+trap 'cleanup_rootfs_temps; exit 143' TERM
+
 ALPINE_BRANCH="${ALPINE_BRANCH:-v3.25}"
 ROOTFS_DIR="${ROOTFS_DIR:-$PWD/out/rootfs}"
 OUT_DIR="${OUT_DIR:-$PWD/out}"
@@ -249,7 +265,14 @@ grep -q '/sbin/poweroff' "$ROOTFS_DIR/etc/acpi/PWRF/00000080"
 
 
 # Capture package versions and the exact base repository configuration.
-apk --root "$ROOTFS_DIR" info -v | LC_ALL=C sort > "$OUT_DIR/packages.txt"
+PACKAGES_RAW_TMP="$(mktemp "$OUT_DIR/.packages-raw.XXXXXX")"
+PACKAGES_SORTED_TMP="$(mktemp "$OUT_DIR/.packages-sorted.XXXXXX")"
+apk --root "$ROOTFS_DIR" info -v > "$PACKAGES_RAW_TMP"
+LC_ALL=C sort "$PACKAGES_RAW_TMP" > "$PACKAGES_SORTED_TMP"
+mv -f "$PACKAGES_SORTED_TMP" "$OUT_DIR/packages.txt"
+PACKAGES_SORTED_TMP=""
+rm -f "$PACKAGES_RAW_TMP"
+PACKAGES_RAW_TMP=""
 cp "$OUT_DIR/repositories" "$ROOTFS_DIR/etc/apk/repositories"
 printf '%s\n' "schema=rattle-ronin-rootfs-manifest-v2" \
   "alpine_branch=$ALPINE_BRANCH" "architecture=$ARCH" \
@@ -263,8 +286,15 @@ printf '%s\n' "schema=rattle-ronin-rootfs-manifest-v2" \
   > "$OUT_DIR/rootfs-manifest.txt"
 
 # Stable archive metadata. Package payload bytes remain those signed by Alpine.
+ROOTFS_TAR_TMP="$(mktemp "$OUT_DIR/.rootfs-tar.XXXXXX")"
+ROOTFS_GZIP_TMP="$(mktemp "$OUT_DIR/.rootfs-gzip.XXXXXX")"
 tar --sort=name --format=posix --numeric-owner --owner=0 --group=0 \
-  --mtime='UTC 2026-01-01' -C "$ROOTFS_DIR" -cf - . | gzip -n > "$OUT_DIR/rattle-ronin-rootfs.tar.gz"
+  --mtime='UTC 2026-01-01' -C "$ROOTFS_DIR" -cf "$ROOTFS_TAR_TMP" .
+gzip -n -c "$ROOTFS_TAR_TMP" > "$ROOTFS_GZIP_TMP"
+mv -f "$ROOTFS_GZIP_TMP" "$OUT_DIR/rattle-ronin-rootfs.tar.gz"
+ROOTFS_GZIP_TMP=""
+rm -f "$ROOTFS_TAR_TMP"
+ROOTFS_TAR_TMP=""
 ( cd "$OUT_DIR" && sha256sum rattle-ronin-rootfs.tar.gz packages.txt rootfs-manifest.txt ronin-core-version.txt > SHA256SUMS )
 
 echo "Rootfs created: $OUT_DIR/rattle-ronin-rootfs.tar.gz"
