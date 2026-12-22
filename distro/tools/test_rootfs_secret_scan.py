@@ -128,13 +128,12 @@ class RootfsSecretScanTests(unittest.TestCase):
         with temp, self.assertRaisesRegex(SecretScanError, "Wheel group"):
             scan_rootfs(path)
 
-    def test_unicode_digit_other_group_gid_is_ignored_as_invalid_not_converted(self):
+    def test_unicode_digit_other_group_gid_is_rejected_cleanly(self):
         files = self.clean_files()
         files["./etc/group"] += "odd:x:²:other\\n"
         temp, path = self.make_archive(files)
-        with temp:
-            result = scan_rootfs(path)
-        self.assertTrue(result["passed"])
+        with temp, self.assertRaisesRegex(SecretScanError, "Malformed /etc/group GID"):
+            scan_rootfs(path)
 
     def test_unlocked_root_account_is_rejected(self):
         files = self.clean_files()
