@@ -205,8 +205,19 @@ def dhcp_lease_verified(data: bytes) -> bool:
     if len(leases) != 1:
         return False
     try:
-        ipaddress.IPv4Address(leases[0].group(1).decode("ascii"))
+        address = ipaddress.IPv4Address(leases[0].group(1).decode("ascii"))
     except ipaddress.AddressValueError:
+        return False
+    # A syntactically valid address is not necessarily a usable DHCP lease.
+    # Reject unspecified, loopback, link-local, multicast and reserved ranges;
+    # private addresses (including QEMU user-mode networking) remain valid.
+    if (
+        address.is_unspecified
+        or address.is_loopback
+        or address.is_link_local
+        or address.is_multicast
+        or address.is_reserved
+    ):
         return False
     return True
 def firstboot_marker_verified(data: bytes) -> bool:
