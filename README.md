@@ -84,7 +84,7 @@ Los siguientes hitos corresponden a código integrado o pruebas ejecutadas. Un h
 | PR #53: gate UEFI estricto | La campaña histórica obtuvo 9/10 victorias de ciclo, pero el gate falló por una derrota individual; la siguiente campaña y CI del HEAD exacto siguen pendientes. |
 | PR #55: preflight C3-B | Preflight de instalación dry-run con validación finita y positiva de `--minimum-size-gib`; 21 tests definidos, sin CI exacto ni ejecución declarada. |
 | PR #58: imagen C3-C | Generador de imagen GPT/UEFI respaldada por fichero y cuatro ciclos QEMU persistentes; sigue 2 commits detrás y divergente respecto al HEAD actual de #55; sin CI exacto. |
-| PR #60: hardening C5 | Rechazo de GID Unicode y GID decimal sobredimensionado antes de convertir; tres regresiones nuevas sobre la base de #35. Sin CI exacto; no integrado. |
+| PR #60: hardening C5 | Rechazo de GID Unicode y GID decimal sobredimensionado antes de convertir; cuatro regresiones nuevas sobre la base de #35: dos GID Unicode, GID decimal de 5.000 dígitos y límite de metadatos de 100.000 miembros TAR. 32 tests definidos en total; sin CI exacto; no integrado. |
 
 ### Evidencia de arranque
 
@@ -309,7 +309,7 @@ The milestones below refer to integrated code or executed tests. An engineering 
 | PR #53: strict UEFI gate | The historical campaign achieved 9/10 cycle wins, but the strict gate correctly failed on one individual loss; a fresh campaign and exact-head CI remain pending. |
 | PR #55: C3-B preflight | Dry-run installer preflight with finite-positive `--minimum-size-gib` validation; 21 tests defined, with no exact-head CI or test execution claimed. |
 | PR #58: C3-C image | File-backed GPT/UEFI image generator and four persistent QEMU cycles; still two commits behind and diverged from current #55 head; no exact-head CI. |
-| PR #60: C5 hardening | Rejects Unicode and oversized decimal GIDs before conversion; adds three regressions on the #35 base. No exact-head CI; not merged. |
+| PR #60: C5 hardening | Rejects Unicode and oversized decimal GIDs before conversion; adds four regressions on the #35 base: two Unicode GIDs, a 5,000-digit decimal GID, and a 100,000-member TAR metadata cap. 32 tests defined in total; no exact-head CI; not merged. |
 
 ### Boot evidence
 
