@@ -153,6 +153,8 @@ def scan_rootfs(rootfs_tar: Path) -> dict[str, Any]:
                 raw_gid = entry[2]
                 if not raw_gid.isascii() or not raw_gid.isdigit():
                     raise SecretScanError("Malformed /etc/group GID; expected canonical ASCII decimal.")
+                if len(raw_gid) > 10:
+                    raise SecretScanError("Malformed /etc/group GID; expected canonical 32-bit decimal.")
                 parsed_gid = int(raw_gid)
                 if parsed_gid > 4_294_967_295 or raw_gid != str(parsed_gid):
                     raise SecretScanError("Malformed /etc/group GID; expected canonical 32-bit decimal.")
