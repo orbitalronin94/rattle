@@ -169,6 +169,11 @@ R:bin/sample
         with self.assertRaises(SbomError):
             create_spdx_document(packages, "3.25.1", "abc123", 1760000000, "not-a-digest")
 
+    def test_out_of_range_source_epoch_is_rejected_without_traceback(self):
+        packages = parse_apk_installed(APK_DB)
+        with self.assertRaisesRegex(SbomError, "outside the supported UTC timestamp range"):
+            create_spdx_document(packages, "3.25.1", "abc123", 10**30, "a" * 64)
+
     def test_invalid_metadata_is_not_silently_emitted(self):
         packages = parse_apk_installed(APK_DB)
         with self.assertRaises(SbomError):
