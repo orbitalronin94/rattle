@@ -81,6 +81,9 @@ Los siguientes hitos corresponden a código integrado o pruebas ejecutadas. Un h
 | PR #23: RONIN Core en la imagen | Integración del APK en el rootfs y ejecución de la CLI desde el guest arrancado. |
 | PR #24: matriz C1 | Harness de arranque y apagado ACPI repetido, con logs por ciclo y validación de marcador del handler, Power down del kernel y salida de QEMU. La aceptación 20/20 está superada en el run 50483272297: cinco grupos, cuatro ciclos por grupo, todos los checks completos. |
 | PR #26 → PR #30: C2 | El diseño inicial de #26 se implementa en #30: wrapper ttyS0, usuario interactivo, root bloqueado, OpenDoas/wheel, marcador atómico y matriz QEMU 20/20. La PR #30 sigue abierta para revisión. |
+| PR #32: inventario C3 | Inventario read-only de discos, particiones, montajes, swap y backing mapper; 7/7 tests CI. |
+| PR #33: preflight C3 | Plan dry-run con disco explícito, WWID/serie, GPT alineado y token ligado a identidad; 13/13 tests; sin modo apply ni escrituras. |
+| PR #34: SBOM C5 | SPDX 2.3 del rootfs real con 44 paquetes, 44 relaciones, digest del tar y SHA-256 verificados en run 50489184819. |
 
 ### Evidencia de arranque
 
@@ -147,9 +150,9 @@ La decisión está aplazada. Antes de anunciar soporte se probarán dispositivos
 | C0 | Baseline reproducible de Alpine | Parcial |
 | C1 | Imagen D0, arranque y apagado fiables | Superado e integrado: 20/20 en run 50483272297 |
 | C2 | Sistema mínimo utilizable y usuario no-root | 20/20 ciclos QEMU superados en PR #30; merge y revisión pendientes |
-| C3 | Instalador y recuperación | Diseño en PR #31; implementación pendiente |
+| C3 | Instalador y recuperación | Diseño PR #31; inventario read-only PR #32 (7 tests); preflight dry-run PR #33 (13 tests); escritura pendiente |
 | C4 | Actualizaciones seguras y rollback | Pendiente |
-| C5 | Seguridad y cadena de suministro | Threat model inicial en PR #31; controles pendientes |
+| C5 | Seguridad y cadena de suministro | Threat model PR #31; SBOM SPDX 2.3 de rootfs en PR #34 (44 paquetes, hashes verificados); firma/procedencia release pendientes |
 | C6 | Integración Rattle + AnTT | Pendiente |
 | C7 | RONIN Core como herramienta de la distro | Runtime, APK y smoke guest; suite funcional ampliada pendiente |
 | C8 | Torneo de rendimiento | Pendiente |
@@ -268,6 +271,9 @@ The milestones below refer to integrated code or executed tests. An engineering 
 | PR #23: RONIN Core in the image | Integrated the APK into the rootfs and ran the CLI from the booted guest. |
 | PR #24: C1 matrix | Repeated ACPI boot/shutdown harness, with per-cycle logs and validation of the handler marker, kernel Power down, and QEMU exit. The 20/20 acceptance gate remains open. |
 | PR #26 → PR #30: C2 | The initial #26 design is implemented in #30: ttyS0 wrapper, interactive user, locked root, OpenDoas/wheel, atomic marker, and a 20/20 QEMU matrix. PR #30 remains open for review. |
+| PR #32: C3 inventory | Read-only disk, partition, mount, swap, and mapper-backing inventory; 7/7 CI tests. |
+| PR #33: C3 preflight | Dry-run plan with explicit disk, WWID/serial, aligned GPT, and identity-bound token; 13/13 tests; no apply mode or writes. |
+| PR #34: C5 SBOM | SPDX 2.3 for the actual rootfs with 44 packages, 44 relationships, archive digest, and verified SHA-256 hashes in run 50489184819. |
 
 ### Boot evidence
 
@@ -334,9 +340,9 @@ The decision is deferred. Before announcing support, real ARM64 devices will be 
 | C0 | Reproducible Alpine baseline | Partial |
 | C1 | D0 image, reliable boot and shutdown | Passed and merged: 20/20 in run 50483272297 |
 | C2 | Usable minimal system and non-root user | 20/20 QEMU cycles passed in PR #30; merge and review pending |
-| C3 | Installer and recovery | Design in PR #31; implementation pending |
+| C3 | Installer and recovery | PR #31 design; PR #32 read-only inventory (7 tests); PR #33 dry-run preflight (13 tests); writes pending |
 | C4 | Safe updates and rollback | Pending |
-| C5 | Security and supply chain | Initial threat model in PR #31; controls pending |
+| C5 | Security and supply chain | PR #31 threat model; SPDX 2.3 rootfs SBOM in PR #34 (44 packages, hashes verified); release signing/provenance pending |
 | C6 | Rattle + AnTT integration | Pending |
 | C7 | RONIN Core as a distribution tool | Runtime, APK, and guest smoke test; expanded functional suite pending |
 | C8 | Performance tournament | Pending |

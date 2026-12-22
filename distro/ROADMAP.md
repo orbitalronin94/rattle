@@ -104,7 +104,7 @@ Nunca se mezclarán resultados de A y B. / Results from A and B must never be mi
 
 **Aceptación / Acceptance:** instalación limpia y recuperación demostradas en VM y hardware de prueba; sin tocar discos no seleccionados. / Clean installation and recovery demonstrated in a VM and test hardware; no unselected disk may be modified.
 
-**Estado / Status: DISEÑO EN PR #31; IMPLEMENTACIÓN PENDIENTE / DESIGN IN PR #31; IMPLEMENTATION PENDING.** Ver [C3-INSTALLER-RECOVERY.md](C3-INSTALLER-RECOVERY.md). / See [C3-INSTALLER-RECOVERY.md](C3-INSTALLER-RECOVERY.md).
+**Estado / Status: DISEÑO PR #31; INVENTARIO READ-ONLY PR #32 (7 TESTS); PREFLIGHT DRY-RUN PR #33 (13 TESTS); ESCRITURA PENDIENTE / PR #31 DESIGN; PR #32 READ-ONLY INVENTORY (7 TESTS); PR #33 DRY-RUN PREFLIGHT (13 TESTS); INSTALL WRITES PENDING.** Estos prototipos están en ramas/PR separadas apiladas sobre este diseño; no forman todavía un instalador integrado. / These prototypes live in separate PR branches stacked on this design; they do not yet constitute an integrated installer. Ver [C3-INSTALLER-RECOVERY.md](C3-INSTALLER-RECOVERY.md). / See [C3-INSTALLER-RECOVERY.md](C3-INSTALLER-RECOVERY.md).
 
 ### C4 — Actualizaciones seguras y rollback / Safe updates and rollback
 
@@ -124,7 +124,7 @@ Nunca se mezclarán resultados de A y B. / Results from A and B must never be mi
 
 **Aceptación / Acceptance:** artefactos verificables, secretos fuera del rootfs, política de actualización de seguridad y excepciones documentadas. / Verifiable artifacts, secrets excluded from rootfs, security-update policy, and documented exceptions.
 
-**Estado / Status: THREAT MODEL INICIAL EN PR #31; CONTROLES PENDIENTES / INITIAL THREAT MODEL IN PR #31; CONTROLS PENDING.** Existen checksums y firma efímera del APK en CI; todavía no equivalen a una cadena de suministro de release. Ver [C5-SECURITY-THREAT-MODEL.md](C5-SECURITY-THREAT-MODEL.md). / CI produces checksums and an ephemeral APK signature; this is not yet a release-grade supply chain. See [C5-SECURITY-THREAT-MODEL.md](C5-SECURITY-THREAT-MODEL.md).
+**Estado / Status: THREAT MODEL PR #31; SBOM SPDX 2.3 DE ROOTFS PR #34; FIRMA/PROCEDENCIA DE RELEASE PENDIENTES / PR #31 THREAT MODEL; PR #34 SPDX 2.3 ROOTFS SBOM; RELEASE SIGNING/PROVENANCE PENDING.** Run [50489184819](https://github.com/orbitalronin94/rattle/actions/runs/50489184819) construye el rootfs Alpine 3.25.1, genera SBOM SPDX 2.3 con 44 paquetes a partir de la base APK instalada, enlaza el SHA-256 del tar rootfs y verifica todos los hashes del artefacto. El SBOM es de paquetes instalados, no un grafo completo de dependencias fuente ni una firma de release. / Run [50489184819](https://github.com/orbitalronin94/rattle/actions/runs/50489184819) builds the Alpine 3.25.1 rootfs, generates an SPDX 2.3 SBOM with 44 packages from the installed APK database, binds the rootfs tar SHA-256, and verifies all artifact hashes. This is an installed-package SBOM, not a complete source dependency graph or a release signature. Ver [C5-SECURITY-THREAT-MODEL.md](C5-SECURITY-THREAT-MODEL.md) y PR #34. / See [C5-SECURITY-THREAT-MODEL.md](C5-SECURITY-THREAT-MODEL.md) and PR #34.
 
 ### C6 — Integración Rattle + AnTT / Rattle + AnTT integration
 
