@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +22,17 @@ DEFAULT_MINIMUM_SIZE_BYTES = 4 * GIB
 
 class PreflightError(ValueError):
     """Raised when an installation target cannot be proven safe."""
+
+
+def positive_finite_gib(value: str) -> float:
+    """Parse a finite positive GiB value for the CLI."""
+    try:
+        parsed = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a number of GiB") from exc
+    if not math.isfinite(parsed) or parsed <= 0:
+        raise argparse.ArgumentTypeError("must be a finite positive number of GiB")
+    return parsed
 
 
 def build_install_plan(
@@ -165,13 +177,11 @@ def main() -> int:
     parser.add_argument("--target", required=True, help="Exact whole-disk path, e.g. /dev/vdb")
     parser.add_argument(
         "--minimum-size-gib",
-        type=float,
+        type=positive_finite_gib,
         default=4.0,
         help="Provisional minimum target size in GiB (default: 4)",
     )
     args = parser.parse_args()
-    if args.minimum_size_gib <= 0:
-        parser.error("--minimum-size-gib must be positive")
     try:
         inventory = json.loads(args.inventory.read_text(encoding="utf-8"))
         plan = build_install_plan(
