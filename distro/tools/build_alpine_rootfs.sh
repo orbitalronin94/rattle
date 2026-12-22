@@ -40,7 +40,7 @@ case "$(cat /etc/alpine-release)" in
   *) echo "Expected Alpine 3.25, got $(cat /etc/alpine-release)" >&2; exit 2 ;;
 esac
 [ -f "$REPOSITORIES_FILE" ] || { echo "Missing repositories file: $REPOSITORIES_FILE" >&2; exit 2; }
-for tool in abuild abuild-keygen cargo rustc; do
+for tool in abuild abuild-keygen cargo rustc tar gzip sort mktemp mv sha256sum; do
   command -v "$tool" >/dev/null 2>&1 || { echo "Missing required build tool: $tool" >&2; exit 2; }
 done
 [ -f "$REPO_ROOT/ronin-core/rust/Cargo.toml" ] || { echo "Missing in-tree RONIN Core Rust crate" >&2; exit 2; }
