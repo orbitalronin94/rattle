@@ -246,8 +246,10 @@ def build_inventory(
         disks.append(disk)
 
     swap_devs: set[str] = set()
-    swap_resolved = True
-    for swap_path in swaps:
+    # None means /proc/swaps could not be trusted. Keep producing a
+    # fail-closed inventory instead of raising TypeError while iterating it.
+    swap_resolved = swaps is not None
+    for swap_path in swaps or set():
         if swap_path.startswith("/dev/"):
             swap_name = Path(swap_path).resolve().name
             if swap_name.startswith("zram"):
