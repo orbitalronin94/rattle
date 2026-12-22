@@ -43,6 +43,19 @@ class RootfsSecretScanTests(unittest.TestCase):
         with self.assertRaisesRegex(SecretScanError, "Truncated account database"):
             read_member(Archive(), Member(), 100)
 
+    def test_archive_member_metadata_limit_is_enforced(self):
+        files = self.clean_files()
+        files["./extra/one"] = "1"
+        files["./extra/two"] = "2"
+        temp, path = self.make_archive(files)
+        original = scanner.MAX_ARCHIVE_MEMBERS
+        scanner.MAX_ARCHIVE_MEMBERS = 4
+        try:
+            with temp, self.assertRaisesRegex(SecretScanError, "member metadata limit"):
+                scan_rootfs(path)
+        finally:
+            scanner.MAX_ARCHIVE_MEMBERS = original
+
     def test_total_scan_budget_is_enforced(self):
         files = self.clean_files()
         temp, path = self.make_archive(files)
@@ -119,6 +132,27 @@ class RootfsSecretScanTests(unittest.TestCase):
         files["./etc/group"] += "staff:x:010:other\n"
         temp, path = self.make_archive(files)
         with temp, self.assertRaisesRegex(SecretScanError, "Wheel group GID"):
+            scan_rootfs(path)
+
+    def test_unicode_digit_wheel_gid_is_rejected_without_uncaught_value_error(self):
+        files = self.clean_files()
+        files["./etc/group"] = files["./etc/group"].replace("wheel:x:10:", "wheel:x:²:")
+        temp, path = self.make_archive(files)
+        with temp, self.assertRaisesRegex(SecretScanError, "Wheel group"):
+            scan_rootfs(path)
+
+    def test_unicode_digit_other_group_gid_is_rejected_cleanly(self):
+        files = self.clean_files()
+        files["./etc/group"] += "odd:x:²:other\n"
+        temp, path = self.make_archive(files)
+        with temp, self.assertRaisesRegex(SecretScanError, "Malformed /etc/group GID"):
+            scan_rootfs(path)
+
+    def test_oversized_group_gid_is_rejected_without_integer_conversion_error(self):
+        files = self.clean_files()
+        files["./etc/group"] += "odd:x:" + ("9" * 5000) + ":other\n"
+        temp, path = self.make_archive(files)
+        with temp, self.assertRaisesRegex(SecretScanError, "Malformed /etc/group GID"):
             scan_rootfs(path)
 
     def test_unlocked_root_account_is_rejected(self):

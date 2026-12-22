@@ -15,6 +15,7 @@ MAX_ACCOUNT_DB_BYTES = 1024 * 1024
 SCAN_CHUNK_BYTES = 1024 * 1024
 SECRET_OVERLAP_BYTES = 512
 MAX_ROOTFS_SCAN_BYTES = 8 * 1024 * 1024 * 1024
+MAX_ARCHIVE_MEMBERS = 100_000
 SECRET_PATTERNS = {
     "private_key_pem": re.compile(
         rb"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"
@@ -30,6 +31,21 @@ SECRET_PATTERNS = {
 class SecretScanError(ValueError):
     """Raised when the rootfs fails a credential-safety check."""
 
+
+
+
+def bounded_archive_members(archive: tarfile.TarFile) -> list[tarfile.TarInfo]:
+    """Read archive headers with a hard cap before retaining unbounded metadata."""
+    members: list[tarfile.TarInfo] = []
+    while True:
+        member = archive.next()
+        if member is None:
+            return members
+        members.append(member)
+        if len(members) > MAX_ARCHIVE_MEMBERS:
+            raise SecretScanError(
+                f"Rootfs archive exceeds the {MAX_ARCHIVE_MEMBERS}-member metadata limit."
+            )
 
 def normalized_member_path(name: str) -> str:
     # Canonicalize harmless tar spellings, but reject paths that can escape
@@ -93,7 +109,7 @@ def member_contains_secret(archive: tarfile.TarFile, member: tarfile.TarInfo) ->
 def scan_rootfs(rootfs_tar: Path) -> dict[str, Any]:
     try:
         with tarfile.open(rootfs_tar, "r:gz") as archive:
-            members = archive.getmembers()
+            members = bounded_archive_members(archive)
             normalized_members = [
                 (member, normalized_member_path(member.name)) for member in members
             ]
@@ -149,13 +165,22 @@ def scan_rootfs(rootfs_tar: Path) -> dict[str, Any]:
             group_entries = [line.split(":") for line in group_text.splitlines() if line]
             if any(len(entry) != 4 for entry in group_entries):
                 raise SecretScanError("Malformed /etc/group entry.")
+            for entry in group_entries:
+                raw_gid = entry[2]
+                if not raw_gid.isascii() or not raw_gid.isdigit():
+                    raise SecretScanError("Malformed /etc/group GID; expected canonical ASCII decimal.")
+                if len(raw_gid) > 10:
+                    raise SecretScanError("Malformed /etc/group GID; expected canonical 32-bit decimal.")
+                parsed_gid = int(raw_gid)
+                if parsed_gid > 4_294_967_295 or raw_gid != str(parsed_gid):
+                    raise SecretScanError("Malformed /etc/group GID; expected canonical 32-bit decimal.")
             wheel_entries = [entry for entry in group_entries if entry[0] == "wheel"]
-            if len(wheel_entries) != 1 or not wheel_entries[0][2].isdigit():
+            if (len(wheel_entries) != 1 or not wheel_entries[0][2].isascii() or not wheel_entries[0][2].isdigit()):
                 raise SecretScanError("Wheel group is missing, duplicated, or has an invalid/root GID.")
             wheel_gid = int(wheel_entries[0][2])
             if wheel_gid <= 0 or wheel_gid > 4_294_967_295 or wheel_entries[0][2] != str(wheel_gid):
                 raise SecretScanError("Wheel group is missing, duplicated, or has an invalid/root GID.")
-            if sum(entry[2].isdigit() and int(entry[2]) == wheel_gid for entry in group_entries) != 1:
+            if sum(entry[2].isascii() and entry[2].isdigit() and int(entry[2]) == wheel_gid for entry in group_entries) != 1:
                 raise SecretScanError("Wheel group GID is shared by another group.")
 
             doas_policy = [
