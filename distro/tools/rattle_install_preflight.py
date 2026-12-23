@@ -30,8 +30,19 @@ def positive_finite_gib(value: str) -> float:
         parsed = float(value)
     except ValueError as exc:
         raise argparse.ArgumentTypeError("must be a number of GiB") from exc
-    if not math.isfinite(parsed) or parsed <= 0:
-        raise argparse.ArgumentTypeError("must be a finite positive number of GiB")
+    scaled_bytes = parsed * GIB
+    # The inventory size originates from Linux block-device byte counts,
+    # represented as signed 64-bit values. Reject values that would overflow
+    # when main() converts GiB to bytes with int().
+    if (
+        not math.isfinite(parsed)
+        or parsed <= 0
+        or not math.isfinite(scaled_bytes)
+        or scaled_bytes > (2**63 - 1)
+    ):
+        raise argparse.ArgumentTypeError(
+            "must be a finite positive GiB value within the 64-bit byte range"
+        )
     return parsed
 
 
