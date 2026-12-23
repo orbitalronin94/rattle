@@ -231,7 +231,7 @@ class InstallPreflightTests(unittest.TestCase):
     def test_cli_minimum_size_rejects_non_finite_and_non_positive_values(self):
         import argparse
 
-        for value in ("nan", "inf", "-inf", "0", "-1"):
+        for value in ("nan", "inf", "-inf", "0", "-1", "1e308", "8589934592"):
             with self.subTest(value=value), self.assertRaises(argparse.ArgumentTypeError):
                 positive_finite_gib(value)
         self.assertEqual(positive_finite_gib("4"), 4.0)
