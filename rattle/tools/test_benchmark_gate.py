@@ -18,9 +18,11 @@ def sample_report(wins=10, ties=0, losses=0, valid=10):
         candidate_time = 10.0
         samples.extend([
             {"pair_index": index, "sample_index": 1, "label": "upstream",
+             "benchmark_variant": "upstream", "environment_overrides": {},
              "git_commit": "a" * 40, "exit_code": 0, "timed_out": False,
              "wall_seconds": baseline_time, "peak_sampled_rss_bytes": 1050},
             {"pair_index": index, "sample_index": 2, "label": "ronin",
+             "benchmark_variant": "ronin", "environment_overrides": {"RATTLE_PERSIST_ANTT_CACHE": "1"},
              "git_commit": "b" * 40, "exit_code": 0, "timed_out": False,
              "wall_seconds": candidate_time, "peak_sampled_rss_bytes": 1000},
         ])
@@ -31,12 +33,17 @@ def sample_report(wins=10, ties=0, losses=0, valid=10):
             "baseline_peak_sampled_rss_bytes": 1050,
             "candidate_peak_sampled_rss_bytes": 1000,
             "candidate_speedup": speedup,
+            "candidate_time_delta_seconds": candidate_time - baseline_time,
             "candidate_memory_ratio": 1.05,
         })
     return {
         "schema": "rattle-ronin-paired-benchmark-v1",
         "runner": {"label": "ubuntu-latest"},
-        "cache_state_label": "cold",
+        "cache_state_label": "variant-specific",
+        "variant_environment_overrides": {
+            "upstream": {},
+            "ronin": {"RATTLE_PERSIST_ANTT_CACHE": "1"},
+        },
         "worktrees_clean_at_start": True,
         "worktrees_clean_after": True,
         "baseline": {"label": "upstream", "git_commit": "a" * 40,
@@ -52,7 +59,7 @@ def sample_report(wins=10, ties=0, losses=0, valid=10):
             "ties": ties,
             "candidate_losses": losses,
             "candidate_speedup": {
-                "median": 1.10 if losses == 0 and ties == 0 else 1.0,
+                "median": __import__("statistics").median(p["candidate_speedup"] for p in pairs),
                 "min": min((p["candidate_speedup"] for p in pairs), default=None),
             },
             "candidate_memory_ratio": {"median": 1.05},
@@ -105,12 +112,80 @@ class BenchmarkGateTests(unittest.TestCase):
         self.assertFalse(passed)
         self.assertTrue(any("memory must not regress" in item for item in errors))
 
+    def test_variant_specific_cache_requires_declared_overrides(self):
+        report = sample_report()
+        report.pop("variant_environment_overrides")
+        passed, errors, _ = MODULE.evaluate(report)
+        self.assertFalse(passed)
+        self.assertTrue(any("requires declared per-variant" in item for item in errors))
+
+    def test_variant_environment_mismatch_blocks_gate(self):
+        report = sample_report()
+        report["samples"][1]["environment_overrides"] = {}
+        passed, errors, _ = MODULE.evaluate(report)
+        self.assertFalse(passed)
+        self.assertTrue(any("environment overrides differ" in item for item in errors))
+
     def test_failed_raw_sample_blocks_gate(self):
         report = sample_report()
         report["samples"][0]["exit_code"] = 1
         passed, errors, _ = MODULE.evaluate(report)
         self.assertFalse(passed)
         self.assertTrue(any("failed or timed out" in item for item in errors))
+
+    def test_duplicate_raw_variant_sample_blocks_gate(self):
+        report = sample_report()
+        report["samples"].append(dict(report["samples"][0]))
+        passed, errors, _ = MODULE.evaluate(report)
+        self.assertFalse(passed)
+        self.assertTrue(any("duplicate raw sample" in item for item in errors))
+
+    def test_noncontiguous_pair_indexes_block_gate(self):
+        report = sample_report()
+        report["paired_comparison"]["pairs"][0]["pair_index"] = 11
+        passed, errors, _ = MODULE.evaluate(report)
+        self.assertFalse(passed)
+        self.assertTrue(any("contiguous range" in item for item in errors))
+
+    def test_non_finite_wall_time_is_rejected(self):
+        report = sample_report()
+        report["paired_comparison"]["pairs"][0]["baseline_wall_seconds"] = float("inf")
+        report["samples"][0]["wall_seconds"] = float("inf")
+        passed, errors, _ = MODULE.evaluate(report)
+        self.assertFalse(passed)
+        self.assertTrue(any("invalid wall-time" in item for item in errors))
+
+    def test_tampered_pair_speedup_is_rejected(self):
+        report = sample_report()
+        report["paired_comparison"]["pairs"][0]["candidate_speedup"] = 99.0
+        passed, errors, _ = MODULE.evaluate(report)
+        self.assertFalse(passed)
+        self.assertTrue(any("reported speedup does not match" in item for item in errors))
+
+    def test_tampered_report_summary_is_rejected(self):
+        report = sample_report()
+        report["paired_comparison"]["candidate_wins"] = 9
+        passed, errors, _ = MODULE.evaluate(report)
+        self.assertFalse(passed)
+        self.assertTrue(any("reported candidate_wins" in item for item in errors))
+
+    def test_invalid_gate_thresholds_fail_closed(self):
+        report = sample_report()
+        passed, errors, _ = MODULE.evaluate(report, min_pairs=0)
+        self.assertFalse(passed)
+        self.assertTrue(any("minimum pair count" in item for item in errors))
+        passed, errors, _ = MODULE.evaluate(report, min_speedup=float("nan"))
+        self.assertFalse(passed)
+        self.assertTrue(any("minimum speedup" in item for item in errors))
+
+    def test_oversized_integer_numeric_value_fails_closed(self):
+        self.assertFalse(MODULE.number(10 ** 1000))
+
+    def test_non_object_report_fails_closed(self):
+        passed, errors, summary = MODULE.evaluate([])
+        self.assertFalse(passed)
+        self.assertTrue(errors)
+        self.assertFalse(summary["passed"])
 
     def test_raw_sample_metrics_must_match_paired_row(self):
         report = sample_report()

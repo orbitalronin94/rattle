@@ -7,6 +7,9 @@ on:
       - "rattle/tools/benchmark_gate.py"
       - "rattle/tools/test_benchmark_pair.py"
       - "rattle/tools/test_benchmark_gate.py"
+      - "rattle/tools/validate_stage0_pair.py"
+      - "rattle/tools/test_validate_stage0_pair.py"
+      - ".github/workflows/ronin-upstream-rattle-cache-tournament.yml"
       - ".github/workflows/ronin-benchmark-gate-tests.yml"
   push:
     branches: [main]
@@ -15,6 +18,9 @@ on:
       - "rattle/tools/benchmark_gate.py"
       - "rattle/tools/test_benchmark_pair.py"
       - "rattle/tools/test_benchmark_gate.py"
+      - "rattle/tools/validate_stage0_pair.py"
+      - "rattle/tools/test_validate_stage0_pair.py"
+      - ".github/workflows/ronin-upstream-rattle-cache-tournament.yml"
       - ".github/workflows/ronin-benchmark-gate-tests.yml"
 
 permissions:
@@ -41,9 +47,12 @@ jobs:
             rattle/tools/benchmark_pair.py \
             rattle/tools/benchmark_gate.py \
             rattle/tools/test_benchmark_pair.py \
-            rattle/tools/test_benchmark_gate.py
+            rattle/tools/test_benchmark_gate.py \
+            rattle/tools/validate_stage0_pair.py \
+            rattle/tools/test_validate_stage0_pair.py
       - name: Run benchmark harness and gate tests
         run: |
           python -m unittest \
             rattle.tools.test_benchmark_pair \
-            rattle.tools.test_benchmark_gate -v
+            rattle.tools.test_benchmark_gate \
+            rattle.tools.test_validate_stage0_pair -v
