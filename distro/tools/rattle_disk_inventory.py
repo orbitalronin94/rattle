@@ -291,13 +291,13 @@ def build_inventory(
         for part in disk["partitions"]:
             part["active_swap"] = (
                 part["major_minor"] in swap_devs
-                or part["path"] in swaps
-                or Path(part["path"]).resolve().name in swaps
+                or part["path"] in swap_paths
+                or Path(part["path"]).resolve().name in swap_paths
             )
         disk["active_swap"] = (
             disk["major_minor"] in swap_devs
-            or disk["path"] in swaps
-            or disk["name"] in swaps
+            or disk["path"] in swap_paths
+            or disk["name"] in swap_paths
         )
 
     swap_backing_disks: set[str] = set()
