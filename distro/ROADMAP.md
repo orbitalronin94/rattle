@@ -375,3 +375,10 @@ Limit: enumeration is a snapshot of visible procfs; it cannot discover processes
 ### Revalidación previa / Pre-write revalidation prototype
 
 **ES:** Se añade una función y CLI read-only para reconstruir el plan con inventario fresco y comparar identidad, token y layout. La huella incluye major:minor, WWID/serie, modelo, tamaño, transporte, removibilidad y geometría de todas las particiones existentes. Cambios, particiones nuevas, flags de uso, identidad alterada o inventario de namespaces incompleto implican rechazo. La salida sigue con writes_authorized=false; no existe apply. **EN:** A read-only function and CLI now rebuild the plan from fresh inventory and compare identity, token, and layout. The fingerprint includes major:minor, WWID/serial, model, size, transport, removable state, and all existing partition geometry. Changes, new partitions, use flags, altered identity, or incomplete namespace inventory are refused. Output remains writes_authorized=false; no apply exists.
+
+
+### C3 — emergency boot entry / entrada de emergencia (2026-12-24)
+
+**ES:** La rama `distro/c3-c-recovery-entry-ro-shell`, basada en el HEAD de integración C3-C, añade a la imagen instalable una entrada GRUB de emergencia con `init=/bin/sh` y root ext4 solicitado en solo lectura. Evita OpenRC, DHCP y servicios automáticos para diagnóstico local. No es un medio de recuperación independiente: depende del mismo disco/kernel/initramfs/rootfs, no ofrece backup/restore y no ha pasado todavía un smoke QEMU específico. No autoriza escrituras físicas. **Estado: implementado en rama, pendiente de pruebas exact-head.**
+
+**EN:** Branch `distro/c3-c-recovery-entry-ro-shell`, based on the C3-C integration head, adds an emergency GRUB entry to the install image using `init=/bin/sh` and requesting the ext4 root read-only. It bypasses OpenRC, DHCP, and automatic services for local diagnosis. It is not independent recovery media: it depends on the same disk/kernel/initramfs/rootfs, provides no backup/restore, and has not yet passed a dedicated QEMU smoke test. It does not authorize physical writes. **Status: implemented on branch, exact-head testing pending.**
