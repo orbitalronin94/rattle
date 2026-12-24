@@ -405,3 +405,9 @@ PR #62 integrates a **file-backed** install-image pipeline on a stacked branch b
 C3-B preflight rejects unknown disk states, and an unreadable `/proc/swaps` source remains fail-closed without raising an exception. PR #62 adds the inventory and preflight suites to the image workflow.
 
 **Status:** integration under review as a draft; the exact head has no Actions runs or checks yet. The image has not been claimed as built or booted on this head. Physical-disk writes, a destructive installer, recovery media, updates, and rollback are not implemented. C3 is not complete.
+
+## C3 safety update — mount namespaces / Actualización de seguridad C3 — namespaces (2026-12-24)
+
+**ES:** El inventario de discos ahora agrega los montajes de todos los namespaces de los procesos visibles en /proc, deduplicados por inode de namespace. Si no puede leer un namespace visible o su tabla está malformada, el inventario queda incompleto y el preflight rechaza el destino. Se incorporan regresiones para montajes desde otro namespace y fallos de enumeración. Esta instantánea no ve procesos ocultos por hidepid, PID namespaces externos ni cambios posteriores; todavía no autoriza escrituras físicas.
+
+**EN:** Disk inventory now aggregates mounts from all process namespaces visible in /proc, deduplicated by namespace inode. If a visible namespace cannot be read or its table is malformed, inventory is incomplete and preflight refuses the target. Regressions cover mounts from another namespace and enumeration failures. This snapshot cannot see processes hidden by hidepid, external PID namespaces, or later changes; it does not authorize physical writes.
