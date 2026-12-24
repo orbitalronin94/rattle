@@ -10,6 +10,10 @@ on:
       - "distro/tools/rattle-firstboot-console.sh"
       - "distro/tools/test_firstboot_user.sh"
       - "distro/tools/rattle_uefi_smoke.py"
+      - "distro/tools/rattle_disk_inventory.py"
+      - "distro/tools/test_disk_inventory.py"
+      - "distro/tools/rattle_install_preflight.py"
+      - "distro/tools/test_install_preflight.py"
       - "distro/packages/ronin-core/**"
       - "ronin-core/rust/**"
       - ".github/workflows/ronin-installable-image.yml"
@@ -57,6 +61,9 @@ jobs:
           sh -n distro/tools/build_installable_image.sh
           sh -n distro/tools/test_installable_image_output_paths.sh
           python3 -m py_compile distro/tools/rattle_uefi_smoke.py
+          python3 -m py_compile distro/tools/rattle_disk_inventory.py distro/tools/test_disk_inventory.py distro/tools/rattle_install_preflight.py distro/tools/test_install_preflight.py
+          python3 -m unittest discover -s distro/tools -p "test_disk_inventory.py" -v
+          python3 -m unittest discover -s distro/tools -p "test_install_preflight.py" -v
           python3 distro/tools/test_smoke_uefi_pair.py
       - name: Build verified Alpine rootfs
         run: |
