@@ -48,6 +48,7 @@ def sample_inventory():
             {
                 "name": "vdb",
                 "path": "/dev/vdb",
+                "major_minor": "8:16",
                 "size_bytes": 16 * 1024 ** 3,
                 "read_only": False,
                 "removable": False,
@@ -112,6 +113,31 @@ class InstallPreflightTests(unittest.TestCase):
         fresh["devices"][1]["mountpoints"] = ["/mnt/new-use"]
         with self.assertRaises(PreflightError):
             revalidate_install_plan(original, fresh)
+
+    def test_revalidation_rejects_new_partition_after_plan(self):
+        original = build_install_plan(sample_inventory(), "/dev/vdb")
+        fresh = sample_inventory()
+        fresh["devices"][1]["partitions"] = [{
+            "path": "/dev/vdb1",
+            "major_minor": "8:17",
+            "size_bytes": 8 * 1024 ** 3,
+            "partition_number": 1,
+            "start_sector": 2048,
+            "mountpoints": [],
+            "active_swap": False,
+            "holders_resolved": True,
+            "holders": [],
+        }]
+        with self.assertRaises(PreflightError):
+            revalidate_install_plan(original, fresh)
+
+    def test_revalidation_rejects_changed_device_node_or_removable_state(self):
+        original = build_install_plan(sample_inventory(), "/dev/vdb")
+        for field, value in (("major_minor", "8:32"), ("removable", True)):
+            fresh = sample_inventory()
+            fresh["devices"][1][field] = value
+            with self.subTest(field=field), self.assertRaises(PreflightError):
+                revalidate_install_plan(original, fresh)
 
     def test_revalidation_rejects_tampered_plan_or_confirmation_token(self):
         original = build_install_plan(sample_inventory(), "/dev/vdb")
