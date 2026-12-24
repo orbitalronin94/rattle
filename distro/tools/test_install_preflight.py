@@ -18,6 +18,7 @@ def sample_inventory():
         "read_only": True,
         "destructive_operations_performed": False,
         "mount_namespace_inventory_complete": True,
+        "mount_namespace_count": 1,
         "root_backing_resolved": True,
         "boot_backing_resolved": True,
         "swap_backing_resolved": True,
@@ -80,6 +81,12 @@ class InstallPreflightTests(unittest.TestCase):
         del inventory["mount_namespace_inventory_complete"]
         with self.assertRaises(PreflightError):
             build_install_plan(inventory, "/dev/vdb")
+
+        for value in (0, -1, True, None, "1"):
+            inventory = sample_inventory()
+            inventory["mount_namespace_count"] = value
+            with self.subTest(count=value), self.assertRaises(PreflightError):
+                build_install_plan(inventory, "/dev/vdb")
 
     def test_valid_target_returns_plan_only_and_exact_layout(self):
         plan = build_install_plan(sample_inventory(), "/dev/vdb")
