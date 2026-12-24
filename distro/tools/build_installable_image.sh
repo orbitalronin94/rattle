@@ -163,6 +163,10 @@ menuentry "Rattle Ronin emergency shell (read-only)" {
     initrd /initramfs-virt
 }
 EOF
+# Fail the image build if the emergency entry loses its read-only/no-service contract.
+grep -Fq 'menuentry "Rattle Ronin emergency shell (read-only)"' "$GRUB_CFG"
+grep -Fq 'rootfstype=ext4 ro rootwait init=/bin/sh' "$GRUB_CFG"
+grep -Fq 'console=tty0 console=ttyS0,115200n8' "$GRUB_CFG"
 
 grub-mkstandalone --format=x86_64-efi --output="$EFI_BIN" \
   --modules="part_gpt fat normal linux search search_fs_uuid" \
