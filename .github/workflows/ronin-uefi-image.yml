@@ -27,6 +27,7 @@ on:
       - "distro/tools/test_firstboot_user.sh"
       - "distro/tools/build_uefi_disk.sh"
       - "distro/tools/build_installable_image.sh"
+      - "distro/tools/test_emergency_boot.py"
       - "distro/tools/test_installable_image_output_paths.sh"
       - "distro/tools/test_rootfs_output_paths.sh"
       - "distro/tools/rattle_uefi_smoke.py"
