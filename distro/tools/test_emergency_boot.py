@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""Boot the GRUB emergency entry in disposable QEMU snapshot mode."""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+
+def receive_until(sock: socket.socket, log, pattern: bytes, timeout: int) -> bytes:
+    data = bytearray()
+    deadline = time.monotonic() + timeout
+    sock.settimeout(1)
+    while time.monotonic() < deadline:
+        try:
+            chunk = sock.recv(4096)
+        except TimeoutError:
+            continue
+        if not chunk:
+            if proc.poll() is not None:
+                raise RuntimeError("QEMU exited before expected serial marker")
+            continue
+        log.write(chunk)
+        log.flush()
+        data.extend(chunk)
+        if re.search(pattern, bytes(data), re.MULTILINE):
+            return bytes(data)
+    raise TimeoutError(
+        f"serial pattern not seen within {timeout}s: {pattern!r}; "
+        f"tail={bytes(data[-4000:])!r}"
+    )
+
+
+def main() -> int:
+    global proc
+    image = Path(os.environ.get("RONIN_DISK_IMAGE", "rattle-ronin-installable-uefi.img")).resolve()
+    if not image.is_file():
+        raise SystemExit(f"install image not found: {image}")
+    qemu = shutil.which("qemu-system-x86_64")
+    if not qemu:
+        raise SystemExit("qemu-system-x86_64 is not installed")
+    code_candidates = [Path("/usr/share/OVMF/OVMF_CODE_4M.fd"), Path("/usr/share/OVMF/OVMF_CODE.fd")]
+    vars_candidates = [Path("/usr/share/OVMF/OVMF_VARS_4M.fd"), Path("/usr/share/OVMF/OVMF_VARS.fd")]
+    code = next((p for p in code_candidates if p.is_file()), None)
+    vars_template = next((p for p in vars_candidates if p.is_file()), None)
+    if code is None or vars_template is None:
+        raise SystemExit("OVMF firmware files not found")
+
+    evidence_path = Path(os.environ.get("RONIN_EMERGENCY_EVIDENCE", "emergency-boot.json"))
+    serial_path_out = Path(os.environ.get("RONIN_EMERGENCY_SERIAL_LOG", "emergency-serial.log"))
+    qemu_path_out = Path(os.environ.get("RONIN_EMERGENCY_QEMU_LOG", "emergency-qemu.log"))
+    for path in (evidence_path, serial_path_out, qemu_path_out):
+        path.parent.mkdir(parents=True, exist_ok=True)
+
+    digest = hashlib.sha256()
+    with image.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(8 * 1024 * 1024), b""):
+            digest.update(chunk)
+
+    result = {
+        "schema": "rattle-ronin-emergency-boot-v1",
+        "scope": "disposable-qemu-snapshot-local-emergency-shell",
+        "image": image.name,
+        "image_sha256": digest.hexdigest(),
+        "firmware": str(code),
+        "machine": "pc + OVMF + TCG",
+        "snapshot_mode": True,
+        "checks": {},
+    }
+
+    with tempfile.TemporaryDirectory(prefix="ronin-emergency-") as tmp:
+        work = Path(tmp)
+        vars_copy = work / "OVMF_VARS.fd"
+        shutil.copyfile(vars_template, vars_copy)
+        serial_socket = work / "serial.sock"
+        cmd = [
+            qemu, "-machine", "pc,accel=tcg", "-m", "1024", "-smp", "2",
+            "-drive", f"if=pflash,format=raw,readonly=on,file={code}",
+            "-drive", f"if=pflash,format=raw,file={vars_copy}",
+            "-drive", f"if=none,id=disk,format=raw,file={image}",
+            "-device", "virtio-blk-pci,drive=disk",
+            "-display", "none", "-monitor", "none",
+            "-serial", f"unix:{serial_socket},server=on,wait=off",
+            "-no-reboot", "-snapshot",
+        ]
+        with qemu_path_out.open("wb") as qemu_log, serial_path_out.open("wb") as serial_log:
+            proc = subprocess.Popen(cmd, stdout=qemu_log, stderr=subprocess.STDOUT)
+            try:
+                deadline = time.monotonic() + 30
+                serial = None
+                while time.monotonic() < deadline and proc.poll() is None:
+                    candidate = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                    try:
+                        candidate.connect(str(serial_socket))
+                        serial = candidate
+                        break
+                    except OSError:
+                        candidate.close()
+                        time.sleep(0.2)
+                if serial is None:
+                    raise RuntimeError("QEMU serial socket did not become available")
+
+                with serial:
+                    # GRUB is configured to display its menu on this serial console.
+                    menu_data = receive_until(
+                        serial, serial_log,
+                        rb"Rattle Ronin emergency shell \(read-only\)",
+                        timeout=60,
+                    )
+                    result["checks"]["emergency_menu_visible"] = True
+                    # Select the second GRUB entry using its serial-console down key.
+                    serial.sendall(b"\x1b[B\r")
+                    shell_data = receive_until(
+                        serial, serial_log, rb"(?:^|\n)[^\r\n]{0,100}[#$] ?$",
+                        timeout=90,
+                    )
+                    result["checks"]["emergency_shell_reached"] = True
+                    command = (
+                        b"if grep -E '^[^ ]+ / ext4 ro([, ]|$)' /proc/mounts >/dev/null; "
+                        b"then echo RONIN_EMERGENCY_ROOT_RO_OK; "
+                        b"else echo RONIN_EMERGENCY_ROOT_RO_FAIL; fi\n"
+                    )
+                    serial.sendall(command)
+                    verification = receive_until(
+                        serial, serial_log,
+                        rb"RONIN_EMERGENCY_ROOT_RO_(?:OK|FAIL)",
+                        timeout=20,
+                    )
+                    result["checks"]["root_ext4_read_only"] = b"RONIN_EMERGENCY_ROOT_RO_OK" in verification
+                    result["checks"]["root_ext4_read_only_marker"] = (
+                        b"RONIN_EMERGENCY_ROOT_RO_OK" in verification
+                        and b"RONIN_EMERGENCY_ROOT_RO_FAIL" not in verification
+                    )
+                    result["serial_tail"] = (menu_data + shell_data + verification)[-2000:].decode(
+                        "utf-8", errors="replace"
+                    )
+                    if not result["checks"]["root_ext4_read_only"]:
+                        raise RuntimeError("emergency shell reached, but root ext4 was not read-only")
+            finally:
+                if proc.poll() is None:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        proc.wait(timeout=5)
+
+    result["qemu_exit_after_harness_cleanup"] = proc.returncode
+    result["checks"]["qemu_harness_cleanup"] = proc.returncode in (-15, 0)
+    evidence_path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(result, indent=2))
+    failed = sorted(name for name, value in result["checks"].items() if value is not True)
+    if failed:
+        raise SystemExit("emergency boot validation failed: " + ", ".join(failed))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
