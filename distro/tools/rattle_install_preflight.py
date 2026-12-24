@@ -50,6 +50,7 @@ def partition_layout_identity(partitions: list[dict[str, Any]]) -> list[dict[str
     """Return stable partition geometry or refuse an incomplete inventory."""
     result: list[dict[str, Any]] = []
     seen_paths: set[str] = set()
+    seen_numbers: set[int] = set()
     for part in partitions:
         path = part.get("path")
         major_minor = part.get("major_minor")
@@ -69,12 +70,14 @@ def partition_layout_identity(partitions: list[dict[str, Any]]) -> list[dict[str
             or not isinstance(partition_number, int)
             or isinstance(partition_number, bool)
             or partition_number <= 0
+            or partition_number in seen_numbers
             or not isinstance(start_sector, int)
             or isinstance(start_sector, bool)
             or start_sector < 0
         ):
             raise PreflightError("Target child partition identity or geometry is incomplete.")
         seen_paths.add(path)
+        seen_numbers.add(partition_number)
         result.append({
             "path": path,
             "major_minor": major_minor,
