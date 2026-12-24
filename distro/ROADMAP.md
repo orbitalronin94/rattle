@@ -354,3 +354,17 @@ Exact-head validation for `40d8a2a44256f7936a17cca3ce5ef63105f2fa34`: zero `pull
 C3-B also retains the fix for unreadable `/proc/swaps`: inventory marks backing resolution as unknown and uses an empty lookup set only to avoid a device-labeling exception; preflight continues to reject the plan. An existing regression covers this behavior, pending CI execution on the relevant head.
 
 **Next work:** obtain exact-head CI; fix any failures; boot the built image for four independent cycles; reconcile this branch with future C3-B changes; then implement physical installation and recovery as separate stages, with write barriers and destructive tests isolated to disposable loop devices.
+
+## C3 safety increment — cross-namespace mount detection / Incremento C3 — detección entre namespaces (2026-12-24)
+
+### Español
+
+El inventario ya no depende únicamente de /proc/self/mountinfo en la ejecución normal: recorre namespaces mnt de los procesos visibles en /proc, deduplica por inode y agrega montajes. Si un namespace visible no se puede leer o su tabla no valida, mount_namespace_inventory_complete=false; el preflight falla cerrado. Se añaden tests para un disco montado desde un segundo namespace y para una tabla malformada. El workflow de imagen ejecuta estas suites y también se dispara en push a main cuando cambian los ficheros de inventario/preflight.
+
+Límite: la enumeración es una instantánea del procfs visible; no descubre procesos ocultos por hidepid, PID namespaces fuera del entorno ni cambios concurrentes posteriores. Aún no se permite apply ni escritura física. La CI exact-head debe demostrar el comportamiento antes de avanzar.
+
+### English
+
+Normal inventory execution no longer relies solely on /proc/self/mountinfo: it scans mnt namespaces for processes visible in /proc, deduplicates by inode, and aggregates mounts. If a visible namespace cannot be read or its table fails validation, mount_namespace_inventory_complete=false; preflight fails closed. Tests cover a disk mounted from a second namespace and a malformed table. The image workflow runs these suites and also triggers on pushes to main when inventory/preflight files change.
+
+Limit: enumeration is a snapshot of visible procfs; it cannot discover processes hidden by hidepid, PID namespaces outside the environment, or concurrent later changes. Apply and physical writes remain disabled. Exact-head CI must demonstrate this behavior before proceeding.
