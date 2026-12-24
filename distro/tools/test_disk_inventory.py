@@ -157,6 +157,7 @@ class DiskInventoryTests(unittest.TestCase):
 
     def test_inventory_maps_root_and_boot_to_physical_disk(self):
         result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
+        self.assertFalse(result["mount_namespace_inventory_complete"])
         by_name = {item["name"]: item for item in result["devices"]}
 
         self.assertTrue(result["read_only"])
