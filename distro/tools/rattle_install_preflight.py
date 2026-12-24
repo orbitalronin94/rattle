@@ -57,6 +57,8 @@ def build_install_plan(
         raise PreflightError("Inventory was not produced in read-only mode.")
     if inventory.get("destructive_operations_performed") is not False:
         raise PreflightError("Inventory reports unexpected destructive activity.")
+    if inventory.get("mount_namespace_inventory_complete") is not True:
+        raise PreflightError("Cannot prove all visible mount namespaces were inspected.")
     for key in ("root_backing_resolved", "boot_backing_resolved", "swap_backing_resolved"):
         if inventory.get(key) is not True:
             raise PreflightError(f"Cannot safely resolve current {key.removesuffix('_resolved')} backing.")
