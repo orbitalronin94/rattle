@@ -156,6 +156,12 @@ menuentry "Rattle Ronin installed system" {
     linux /vmlinuz-virt root=UUID=$ROOT_UUID rootfstype=ext4 rw rootwait ip=dhcp console=tty0 console=ttyS0,115200n8
     initrd /initramfs-virt
 }
+# Local-console emergency shell: no OpenRC, DHCP, or automatic service startup.
+# The root filesystem is requested read-only; this is not independent recovery media.
+menuentry "Rattle Ronin emergency shell (read-only)" {
+    linux /vmlinuz-virt root=UUID=$ROOT_UUID rootfstype=ext4 ro rootwait init=/bin/sh console=tty0 console=ttyS0,115200n8
+    initrd /initramfs-virt
+}
 EOF
 
 grub-mkstandalone --format=x86_64-efi --output="$EFI_BIN" \
@@ -204,6 +210,7 @@ printf '%s\n' \
   "rootfs_sha256=$ROOTFS_SHA256" \
   "rootfs=verified Alpine 3.25 + OpenRC + musl + RONIN Core" \
   "firstboot=interactive local user; root locked; doas authenticated" \
+  "recovery=local-console init=/bin/sh emergency entry; root requested read-only; not independent media" \
   "writes=regular image file only; no block device opened" \
   > "$MANIFEST_TMP"
 
