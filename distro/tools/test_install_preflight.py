@@ -131,6 +131,25 @@ class InstallPreflightTests(unittest.TestCase):
         with self.assertRaises(PreflightError):
             revalidate_install_plan(original, fresh)
 
+    def test_partition_identity_rejects_duplicate_partition_numbers(self):
+        inventory = sample_inventory()
+        inventory["devices"][1]["partitions"] = [
+            {
+                "path": "/dev/vdb1", "major_minor": "8:17", "size_bytes": 1024 * MIB,
+                "partition_number": 1, "start_sector": 2048,
+                "mountpoints": [], "active_swap": False,
+                "holders_resolved": True, "holders": [],
+            },
+            {
+                "path": "/dev/vdb2", "major_minor": "8:18", "size_bytes": 1024 * MIB,
+                "partition_number": 1, "start_sector": 4096,
+                "mountpoints": [], "active_swap": False,
+                "holders_resolved": True, "holders": [],
+            },
+        ]
+        with self.assertRaises(PreflightError):
+            build_install_plan(inventory, "/dev/vdb")
+
     def test_revalidation_rejects_changed_device_node_or_removable_state(self):
         original = build_install_plan(sample_inventory(), "/dev/vdb")
         for field, value in (("major_minor", "8:32"), ("removable", True)):
