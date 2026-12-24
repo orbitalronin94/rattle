@@ -259,7 +259,10 @@ def build_inventory(
     # None means /proc/swaps could not be trusted. Keep producing a
     # fail-closed inventory instead of raising TypeError while iterating it.
     swap_resolved = swaps is not None
-    for swap_path in swaps or set():
+    # Use an empty lookup set when the source is unreadable, while keeping
+    # swap_resolved=False so preflight refuses to authorize an install.
+    swap_paths = swaps if swaps is not None else set()
+    for swap_path in swap_paths:
         if swap_path.startswith("/dev/"):
             swap_name = Path(swap_path).resolve().name
             if swap_name.startswith("zram"):
