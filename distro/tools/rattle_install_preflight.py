@@ -46,6 +46,45 @@ def positive_finite_gib(value: str) -> float:
     return parsed
 
 
+def partition_layout_identity(partitions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return stable partition geometry or refuse an incomplete inventory."""
+    result: list[dict[str, Any]] = []
+    seen_paths: set[str] = set()
+    for part in partitions:
+        path = part.get("path")
+        major_minor = part.get("major_minor")
+        size_bytes = part.get("size_bytes")
+        partition_number = part.get("partition_number")
+        start_sector = part.get("start_sector")
+        if (
+            not isinstance(path, str)
+            or not path.startswith("/dev/")
+            or path in seen_paths
+            or not isinstance(major_minor, str)
+            or major_minor.count(":") != 1
+            or not all(value.isdigit() for value in major_minor.split(":"))
+            or not isinstance(size_bytes, int)
+            or isinstance(size_bytes, bool)
+            or size_bytes <= 0
+            or not isinstance(partition_number, int)
+            or isinstance(partition_number, bool)
+            or partition_number <= 0
+            or not isinstance(start_sector, int)
+            or isinstance(start_sector, bool)
+            or start_sector < 0
+        ):
+            raise PreflightError("Target child partition identity or geometry is incomplete.")
+        seen_paths.add(path)
+        result.append({
+            "path": path,
+            "major_minor": major_minor,
+            "size_bytes": size_bytes,
+            "partition_number": partition_number,
+            "start_sector": start_sector,
+        })
+    return sorted(result, key=lambda item: (item["partition_number"], item["path"]))
+
+
 def build_install_plan(
     inventory: dict[str, Any],
     target_path: str,
@@ -125,13 +164,24 @@ def build_install_plan(
     if not isinstance(stable_id, str) or not stable_id.strip():
         raise PreflightError("Target has no WWID or serial; stable identity cannot be confirmed.")
 
+    major_minor = target.get("major_minor")
+    if (
+        not isinstance(major_minor, str)
+        or major_minor.count(":") != 1
+        or not all(value.isdigit() for value in major_minor.split(":"))
+    ):
+        raise PreflightError("Target major:minor identity is missing or malformed.")
+    partition_layout = partition_layout_identity(partitions)
     identity = {
         "path": target_path,
+        "major_minor": major_minor,
         "stable_id_type": "wwid" if target.get("wwid") else "serial",
         "stable_id": stable_id.strip(),
         "model": target.get("model"),
         "size_bytes": size_bytes,
         "transport": target.get("transport"),
+        "removable": target.get("removable"),
+        "existing_partitions": partition_layout,
     }
     token_payload = json.dumps(identity, sort_keys=True, separators=(",", ":")).encode("utf-8")
     confirmation_token = hashlib.sha256(token_payload).hexdigest()[:12].upper()
