@@ -416,3 +416,10 @@ C3-B preflight rejects unknown disk states, and an unreadable `/proc/swaps` sour
 
 
 **ES:** El preflight incorpora revalidación read-only del plan contra un inventario fresco. La huella de confirmación ahora liga ruta, major:minor, WWID/serie, modelo, tamaño, transporte, condición extraíble y geometría de particiones; cambios de identidad/layout o uso montado/swap invalidan la revalidación. No autoriza escrituras. **EN:** Preflight now supports read-only revalidation against a fresh inventory. The confirmation fingerprint binds path, major:minor, WWID/serial, model, size, transport, removable state, and partition geometry; identity/layout changes or mounted/swap use invalidate revalidation. It does not authorize writes.
+
+
+### C3 — emergency boot entry / entrada de emergencia (2026-12-24)
+
+**ES:** La rama `distro/c3-c-recovery-entry-ro-shell`, basada en el HEAD de integración C3-C, añade a la imagen instalable una entrada GRUB de emergencia con `init=/bin/sh` y root ext4 solicitado en solo lectura. Evita OpenRC, DHCP y servicios automáticos para diagnóstico local. No es un medio de recuperación independiente: depende del mismo disco/kernel/initramfs/rootfs, no ofrece backup/restore y no ha pasado todavía un smoke QEMU específico. No autoriza escrituras físicas. **Estado: implementado en rama, pendiente de pruebas exact-head.**
+
+**EN:** Branch `distro/c3-c-recovery-entry-ro-shell`, based on the C3-C integration head, adds an emergency GRUB entry to the install image using `init=/bin/sh` and requesting the ext4 root read-only. It bypasses OpenRC, DHCP, and automatic services for local diagnosis. It is not independent recovery media: it depends on the same disk/kernel/initramfs/rootfs, provides no backup/restore, and has not yet passed a dedicated QEMU smoke test. It does not authorize physical writes. **Status: implemented on branch, exact-head testing pending.**
