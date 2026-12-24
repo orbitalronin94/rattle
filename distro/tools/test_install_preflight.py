@@ -9,6 +9,7 @@ from rattle_install_preflight import (
     PreflightError,
     build_install_plan,
     positive_finite_gib,
+    revalidate_install_plan,
 )
 
 
@@ -87,6 +88,49 @@ class InstallPreflightTests(unittest.TestCase):
             inventory["mount_namespace_count"] = value
             with self.subTest(count=value), self.assertRaises(PreflightError):
                 build_install_plan(inventory, "/dev/vdb")
+
+    def test_revalidation_accepts_unchanged_target_as_plan_only(self):
+        original = build_install_plan(sample_inventory(), "/dev/vdb")
+        result = revalidate_install_plan(original, sample_inventory())
+        self.assertTrue(result["read_only"])
+        self.assertFalse(result["writes_authorized"])
+        self.assertFalse(result["destructive_operations_performed"])
+        self.assertTrue(result["identity_unchanged"])
+        self.assertEqual(result["target_confirmation_token"], original["target_confirmation_token"])
+
+    def test_revalidation_rejects_changed_device_identity(self):
+        original = build_install_plan(sample_inventory(), "/dev/vdb")
+        fresh = sample_inventory()
+        fresh["devices"][1]["serial"] = "REPLACED-DEVICE"
+        with self.assertRaises(PreflightError):
+            revalidate_install_plan(original, fresh)
+
+    def test_revalidation_rejects_target_mounted_after_plan(self):
+        original = build_install_plan(sample_inventory(), "/dev/vdb")
+        fresh = sample_inventory()
+        fresh["devices"][1]["mounted"] = True
+        fresh["devices"][1]["mountpoints"] = ["/mnt/new-use"]
+        with self.assertRaises(PreflightError):
+            revalidate_install_plan(original, fresh)
+
+    def test_revalidation_rejects_tampered_plan_or_confirmation_token(self):
+        original = build_install_plan(sample_inventory(), "/dev/vdb")
+        tampered = dict(original)
+        tampered["target_confirmation_token"] = "000000000000"
+        with self.assertRaises(PreflightError):
+            revalidate_install_plan(tampered, sample_inventory())
+
+        tampered = dict(original)
+        tampered["writes_authorized"] = True
+        with self.assertRaises(PreflightError):
+            revalidate_install_plan(tampered, sample_inventory())
+
+    def test_revalidation_rejects_incomplete_fresh_namespace_inventory(self):
+        original = build_install_plan(sample_inventory(), "/dev/vdb")
+        fresh = sample_inventory()
+        fresh["mount_namespace_inventory_complete"] = False
+        with self.assertRaises(PreflightError):
+            revalidate_install_plan(original, fresh)
 
     def test_valid_target_returns_plan_only_and_exact_layout(self):
         plan = build_install_plan(sample_inventory(), "/dev/vdb")
