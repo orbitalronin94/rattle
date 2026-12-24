@@ -4,6 +4,22 @@
 set -eu
 [ "${TRACE:-0}" = "1" ] && set -x
 
+# Keep archive/package staging separate and remove it on every exit path.
+# Do not rely on the last command in a POSIX pipeline to report earlier errors.
+ROOTFS_TAR_TMP=""
+ROOTFS_GZIP_TMP=""
+PACKAGES_RAW_TMP=""
+PACKAGES_SORTED_TMP=""
+cleanup_rootfs_temps() {
+  for path in "$ROOTFS_TAR_TMP" "$ROOTFS_GZIP_TMP" "$PACKAGES_RAW_TMP" "$PACKAGES_SORTED_TMP"; do
+    [ -z "$path" ] || rm -f "$path"
+  done
+}
+trap cleanup_rootfs_temps EXIT
+trap 'cleanup_rootfs_temps; exit 129' HUP
+trap 'cleanup_rootfs_temps; exit 130' INT
+trap 'cleanup_rootfs_temps; exit 143' TERM
+
 ALPINE_BRANCH="${ALPINE_BRANCH:-v3.25}"
 ROOTFS_DIR="${ROOTFS_DIR:-$PWD/out/rootfs}"
 OUT_DIR="${OUT_DIR:-$PWD/out}"
@@ -24,16 +40,42 @@ case "$(cat /etc/alpine-release)" in
   *) echo "Expected Alpine 3.25, got $(cat /etc/alpine-release)" >&2; exit 2 ;;
 esac
 [ -f "$REPOSITORIES_FILE" ] || { echo "Missing repositories file: $REPOSITORIES_FILE" >&2; exit 2; }
-for tool in abuild abuild-keygen cargo rustc; do
+for tool in abuild abuild-keygen cargo rustc tar gzip sort mktemp mv sha256sum; do
   command -v "$tool" >/dev/null 2>&1 || { echo "Missing required build tool: $tool" >&2; exit 2; }
 done
 [ -f "$REPO_ROOT/ronin-core/rust/Cargo.toml" ] || { echo "Missing in-tree RONIN Core Rust crate" >&2; exit 2; }
 [ -f "$REPO_ROOT/distro/packages/ronin-core/APKBUILD" ] || { echo "Missing RONIN Core APKBUILD" >&2; exit 2; }
 
+# Canonicalize output paths before any recursive deletion. ROOTFS_DIR must
+# be a child of OUT_DIR; reject dot components, symlink targets and paths
+# that escape the artifact directory.
+mkdir -p "$OUT_DIR"
+OUT_DIR="$(cd "$OUT_DIR" && pwd -P)"
+[ "$OUT_DIR" != "/" ] || { echo "Refusing filesystem root as OUT_DIR" >&2; exit 2; }
+case "$ROOTFS_DIR" in
+  /*) ;;
+  *) ROOTFS_DIR="$PWD/$ROOTFS_DIR" ;;
+esac
+while [ "$ROOTFS_DIR" != "/" ] && [ "${ROOTFS_DIR%/}" != "$ROOTFS_DIR" ]; do
+  ROOTFS_DIR="${ROOTFS_DIR%/}"
+done
+ROOTFS_BASE="$(basename "$ROOTFS_DIR")"
+case "$ROOTFS_BASE" in
+  ""|"."|"..") echo "Refusing unsafe ROOTFS_DIR basename: $ROOTFS_BASE" >&2; exit 2 ;;
+esac
+ROOTFS_PARENT="$(dirname "$ROOTFS_DIR")"
+[ -d "$ROOTFS_PARENT" ] || { echo "ROOTFS_DIR parent must already exist: $ROOTFS_PARENT" >&2; exit 2; }
+ROOTFS_PARENT="$(cd "$ROOTFS_PARENT" && pwd -P)"
+ROOTFS_DIR="$ROOTFS_PARENT/$ROOTFS_BASE"
+case "$ROOTFS_DIR" in
+  "$OUT_DIR"/*) ;;
+  *) echo "Refusing ROOTFS_DIR outside OUT_DIR: $ROOTFS_DIR" >&2; exit 2 ;;
+esac
+[ "$ROOTFS_DIR" != "$OUT_DIR" ] || { echo "Refusing OUT_DIR as ROOTFS_DIR" >&2; exit 2; }
+[ ! -L "$ROOTFS_DIR" ] || { echo "Refusing symlink ROOTFS_DIR: $ROOTFS_DIR" >&2; exit 2; }
 rm -rf "$ROOTFS_DIR"
-mkdir -p "$ROOTFS_DIR" "$OUT_DIR"
-ROOTFS_DIR="$(cd "$ROOTFS_DIR" && pwd)"
-OUT_DIR="$(cd "$OUT_DIR" && pwd)"
+mkdir -p "$ROOTFS_DIR"
+ROOTFS_DIR="$(cd "$ROOTFS_DIR" && pwd -P)"
 
 # Pin the repository branch; package revisions are captured in the manifest.
 printf '%s\n' \
@@ -223,7 +265,14 @@ grep -q '/sbin/poweroff' "$ROOTFS_DIR/etc/acpi/PWRF/00000080"
 
 
 # Capture package versions and the exact base repository configuration.
-apk --root "$ROOTFS_DIR" info -v | LC_ALL=C sort > "$OUT_DIR/packages.txt"
+PACKAGES_RAW_TMP="$(mktemp "$OUT_DIR/.packages-raw.XXXXXX")"
+PACKAGES_SORTED_TMP="$(mktemp "$OUT_DIR/.packages-sorted.XXXXXX")"
+apk --root "$ROOTFS_DIR" info -v > "$PACKAGES_RAW_TMP"
+LC_ALL=C sort "$PACKAGES_RAW_TMP" > "$PACKAGES_SORTED_TMP"
+mv -f "$PACKAGES_SORTED_TMP" "$OUT_DIR/packages.txt"
+PACKAGES_SORTED_TMP=""
+rm -f "$PACKAGES_RAW_TMP"
+PACKAGES_RAW_TMP=""
 cp "$OUT_DIR/repositories" "$ROOTFS_DIR/etc/apk/repositories"
 printf '%s\n' "schema=rattle-ronin-rootfs-manifest-v2" \
   "alpine_branch=$ALPINE_BRANCH" "architecture=$ARCH" \
@@ -237,8 +286,15 @@ printf '%s\n' "schema=rattle-ronin-rootfs-manifest-v2" \
   > "$OUT_DIR/rootfs-manifest.txt"
 
 # Stable archive metadata. Package payload bytes remain those signed by Alpine.
+ROOTFS_TAR_TMP="$(mktemp "$OUT_DIR/.rootfs-tar.XXXXXX")"
+ROOTFS_GZIP_TMP="$(mktemp "$OUT_DIR/.rootfs-gzip.XXXXXX")"
 tar --sort=name --format=posix --numeric-owner --owner=0 --group=0 \
-  --mtime='UTC 2026-01-01' -C "$ROOTFS_DIR" -cf - . | gzip -n > "$OUT_DIR/rattle-ronin-rootfs.tar.gz"
+  --mtime='UTC 2026-01-01' -C "$ROOTFS_DIR" -cf "$ROOTFS_TAR_TMP" .
+gzip -n -c "$ROOTFS_TAR_TMP" > "$ROOTFS_GZIP_TMP"
+mv -f "$ROOTFS_GZIP_TMP" "$OUT_DIR/rattle-ronin-rootfs.tar.gz"
+ROOTFS_GZIP_TMP=""
+rm -f "$ROOTFS_TAR_TMP"
+ROOTFS_TAR_TMP=""
 ( cd "$OUT_DIR" && sha256sum rattle-ronin-rootfs.tar.gz packages.txt rootfs-manifest.txt ronin-core-version.txt > SHA256SUMS )
 
 echo "Rootfs created: $OUT_DIR/rattle-ronin-rootfs.tar.gz"
