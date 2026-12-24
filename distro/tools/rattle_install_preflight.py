@@ -63,7 +63,7 @@ def partition_layout_identity(partitions: list[dict[str, Any]]) -> list[dict[str
             or path in seen_paths
             or not isinstance(major_minor, str)
             or major_minor.count(":") != 1
-            or not all(value.isdigit() for value in major_minor.split(":"))
+            or not all(value.isascii() and value.isdecimal() for value in major_minor.split(":"))
             or not isinstance(size_bytes, int)
             or isinstance(size_bytes, bool)
             or size_bytes <= 0
@@ -73,7 +73,7 @@ def partition_layout_identity(partitions: list[dict[str, Any]]) -> list[dict[str
             or partition_number in seen_numbers
             or not isinstance(start_sector, int)
             or isinstance(start_sector, bool)
-            or start_sector < 0
+            or start_sector <= 0
         ):
             raise PreflightError("Target child partition identity or geometry is incomplete.")
         seen_paths.add(path)
