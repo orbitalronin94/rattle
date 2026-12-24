@@ -378,8 +378,14 @@ def render_text(inventory: dict[str, Any]) -> str:
             flags.append("MOUNTED")
         if disk["has_active_swap"]:
             flags.append("SWAP")
-        if disk["read_only"]:
+        if disk["read_only"] is True:
             flags.append("READ-ONLY")
+        elif disk["read_only"] is None:
+            flags.append("READ-ONLY-UNKNOWN")
+        if disk["removable"] is True:
+            flags.append("REMOVABLE")
+        elif disk["removable"] is None:
+            flags.append("REMOVABLE-UNKNOWN")
         lines.append(
             f"- {disk['path']} {size_gib:.2f} GiB "
             f"model={disk['model'] or '-'} serial={disk['serial'] or '-'} "
