@@ -59,6 +59,9 @@ def build_install_plan(
         raise PreflightError("Inventory reports unexpected destructive activity.")
     if inventory.get("mount_namespace_inventory_complete") is not True:
         raise PreflightError("Cannot prove all visible mount namespaces were inspected.")
+    namespace_count = inventory.get("mount_namespace_count")
+    if not isinstance(namespace_count, int) or isinstance(namespace_count, bool) or namespace_count <= 0:
+        raise PreflightError("Mount namespace inventory count is missing or invalid.")
     for key in ("root_backing_resolved", "boot_backing_resolved", "swap_backing_resolved"):
         if inventory.get(key) is not True:
             raise PreflightError(f"Cannot safely resolve current {key.removesuffix('_resolved')} backing.")
