@@ -8,6 +8,7 @@ on:
       - "distro/tools/test_firstboot_user.sh"
       - "distro/tools/build_uefi_disk.sh"
       - "distro/tools/build_installable_image.sh"
+      - "distro/tools/test_emergency_boot.py"
       - "distro/tools/test_installable_image_output_paths.sh"
       - "distro/tools/test_rootfs_output_paths.sh"
       - "distro/tools/rattle_uefi_smoke.py"
@@ -157,6 +158,7 @@ jobs:
           sh -n distro/tools/test_firstboot_user.sh
           sh distro/tools/test_firstboot_user.sh
           sh -n distro/tools/build_installable_image.sh
+          python3 -m py_compile distro/tools/test_emergency_boot.py
           sh -n distro/tools/test_installable_image_output_paths.sh
           python3 -m py_compile distro/tools/rattle_uefi_smoke.py distro/tools/rattle_disk_inventory.py distro/tools/test_disk_inventory.py distro/tools/rattle_install_preflight.py distro/tools/test_install_preflight.py
           python3 -m unittest -v distro/tools/test_disk_inventory.py distro/tools/test_install_preflight.py
@@ -206,6 +208,47 @@ jobs:
             out/install-image-manifest.txt
             out/install-image-SHA256SUMS
           if-no-files-found: error
+          retention-days: 30
+
+
+  boot-emergency-image:
+    name: Boot read-only emergency shell under OVMF/QEMU
+    runs-on: ubuntu-24.04
+    needs: build-install-image
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Download install image
+        uses: actions/download-artifact@v4
+        with:
+          name: rattle-ronin-installable-uefi-image
+          path: image
+      - name: Verify install image checksum
+        run: |
+          cd image
+          sha256sum -c install-image-SHA256SUMS
+      - name: Install QEMU and OVMF
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf
+      - name: Boot emergency menu entry and verify read-only root
+        env:
+          RONIN_DISK_IMAGE: image/rattle-ronin-installable-uefi.img
+          RONIN_EMERGENCY_EVIDENCE: artifacts/emergency-boot.json
+          RONIN_EMERGENCY_SERIAL_LOG: artifacts/emergency-serial.log
+          RONIN_EMERGENCY_QEMU_LOG: artifacts/emergency-qemu.log
+        run: python3 distro/tools/test_emergency_boot.py
+      - name: Upload emergency boot evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rattle-ronin-emergency-boot-evidence
+          path: |
+            artifacts/emergency-boot.json
+            artifacts/emergency-serial.log
+            artifacts/emergency-qemu.log
+          if-no-files-found: warn
           retention-days: 30
 
   boot-install-image:
