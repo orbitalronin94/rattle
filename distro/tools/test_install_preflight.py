@@ -178,6 +178,13 @@ class InstallPreflightTests(unittest.TestCase):
         with self.assertRaises(PreflightError):
             build_install_plan(inventory, "/dev/vdb")
 
+    def test_unknown_read_only_or_removable_state_is_refused(self):
+        for flag in ("read_only", "removable"):
+            inventory = sample_inventory()
+            inventory["devices"][1][flag] = None
+            with self.subTest(flag=flag), self.assertRaises(PreflightError):
+                build_install_plan(inventory, "/dev/vdb")
+
     def test_read_only_disk_is_refused(self):
         inventory = sample_inventory()
         inventory["devices"][1]["read_only"] = True
