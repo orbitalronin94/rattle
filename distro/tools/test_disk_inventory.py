@@ -100,6 +100,24 @@ class DiskInventoryTests(unittest.TestCase):
                 result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
                 self.assertFalse(result["swap_backing_resolved"])
 
+    def test_missing_or_malformed_sysfs_safety_flags_remain_unknown(self):
+        target = self.sys_block / "sdb"
+        (target / "ro").unlink()
+        self._write(target / "removable", "2")
+        result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
+        by_name = {item["name"]: item for item in result["devices"]}
+        self.assertIsNone(by_name["sdb"]["read_only"])
+        self.assertIsNone(by_name["sdb"]["removable"])
+
+    def test_sysfs_safety_flags_accept_only_exact_zero_or_one(self):
+        target = self.sys_block / "sdb"
+        self._write(target / "ro", "1")
+        self._write(target / "removable", "0")
+        result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
+        by_name = {item["name"]: item for item in result["devices"]}
+        self.assertIs(by_name["sdb"]["read_only"], True)
+        self.assertIs(by_name["sdb"]["removable"], False)
+
     def test_inventory_maps_root_and_boot_to_physical_disk(self):
         result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
         by_name = {item["name"]: item for item in result["devices"]}
