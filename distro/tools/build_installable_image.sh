@@ -149,9 +149,13 @@ EOF
 mkdir -p "$STAGE/boot/efi"
 
 cat > "$GRUB_CFG" <<EOF
-set timeout=3
+set timeout=5
 set default=0
 search --no-floppy --fs-uuid --set=root $ESP_UUID
+# Expose the boot menu on the serial console so recovery selection is testable.
+serial --unit=0 --speed=115200
+terminal_input serial
+terminal_output serial
 menuentry "Rattle Ronin installed system" {
     linux /vmlinuz-virt root=UUID=$ROOT_UUID rootfstype=ext4 rw rootwait ip=dhcp console=tty0 console=ttyS0,115200n8
     initrd /initramfs-virt
@@ -169,7 +173,7 @@ grep -Fq 'rootfstype=ext4 ro rootwait init=/bin/sh' "$GRUB_CFG"
 grep -Fq 'console=tty0 console=ttyS0,115200n8' "$GRUB_CFG"
 
 grub-mkstandalone --format=x86_64-efi --output="$EFI_BIN" \
-  --modules="part_gpt fat normal linux search search_fs_uuid" \
+  --modules="part_gpt fat normal linux search search_fs_uuid serial" \
   "boot/grub/grub.cfg=$GRUB_CFG"
 mmd -i "$ESP_IMG" ::/EFI
 mmd -i "$ESP_IMG" ::/EFI/BOOT
