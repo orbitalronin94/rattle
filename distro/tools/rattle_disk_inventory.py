@@ -251,8 +251,12 @@ def build_inventory(
     if proc_root is None:
         mounts, mountinfo_resolved = parse_mountinfo_status(mountinfo_path)
         mount_namespace_count = 1 if mountinfo_resolved else 0
+        # A caller-supplied single mountinfo file is useful for isolated tests,
+        # but cannot prove that other visible namespaces were inspected.
+        mount_namespace_inventory_complete = False
     else:
         mounts, mountinfo_resolved, mount_namespace_count = collect_mountinfo_namespaces(proc_root)
+        mount_namespace_inventory_complete = mountinfo_resolved
     swaps = parse_swaps(swaps_path)
     mountpoints_by_dev: dict[str, list[str]] = {}
     root_devs: set[str] = set()
