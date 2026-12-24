@@ -370,3 +370,8 @@ Normal inventory execution no longer relies solely on /proc/self/mountinfo: it s
 Limit: enumeration is a snapshot of visible procfs; it cannot discover processes hidden by hidepid, PID namespaces outside the environment, or concurrent later changes. Apply and physical writes remain disabled. Exact-head CI must demonstrate this behavior before proceeding.
 
 **ES:** El preflight valida tanto el booleano de cobertura como el contador positivo de namespaces; los valores ausentes, cero, negativos o mal tipados se rechazan. El modo de prueba de mountinfo único marca cobertura incompleta. **EN:** Preflight validates both the completeness boolean and a positive namespace count; missing, zero, negative, or wrong-typed values are rejected. Single-mountinfo test mode marks coverage incomplete.
+
+
+### Revalidación previa / Pre-write revalidation prototype
+
+**ES:** Se añade una función y CLI read-only para reconstruir el plan con inventario fresco y comparar identidad, token y layout. La huella incluye major:minor, WWID/serie, modelo, tamaño, transporte, removibilidad y geometría de todas las particiones existentes. Cambios, particiones nuevas, flags de uso, identidad alterada o inventario de namespaces incompleto implican rechazo. La salida sigue con writes_authorized=false; no existe apply. **EN:** A read-only function and CLI now rebuild the plan from fresh inventory and compare identity, token, and layout. The fingerprint includes major:minor, WWID/serial, model, size, transport, removable state, and all existing partition geometry. Changes, new partitions, use flags, altered identity, or incomplete namespace inventory are refused. Output remains writes_authorized=false; no apply exists.
