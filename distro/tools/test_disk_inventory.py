@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from rattle_disk_inventory import build_inventory, parse_mountinfo, render_text
+from rattle_disk_inventory import build_inventory, collect_mountinfo_namespaces, parse_mountinfo, render_text
 
 
 class DiskInventoryTests(unittest.TestCase):
@@ -81,6 +81,40 @@ class DiskInventoryTests(unittest.TestCase):
         self._write(node / "start", start)
         (node / "holders").mkdir()
         return node
+
+    def test_mount_inventory_includes_mounts_from_other_namespaces(self):
+        proc_root = self.root / "all-proc"
+        first = proc_root / "101"
+        second = proc_root / "102"
+        for process in (first, second):
+            (process / "ns").mkdir(parents=True)
+            (process / "ns" / "mnt").write_text("namespace", encoding="utf-8")
+        first_mounts = self.mountinfo.read_text(encoding="utf-8")
+        (first / "mountinfo").write_text(first_mounts, encoding="utf-8")
+        (second / "mountinfo").write_text(
+            "36 25 253:0 / / rw,relatime - ext4 /dev/dm-0 rw\\n"
+            "39 25 8:17 / /srv/foreign rw,relatime - ext4 /dev/sdb1 rw\\n",
+            encoding="utf-8",
+        )
+
+        result = build_inventory(self.sys_block, self.mountinfo, self.swaps, proc_root)
+        by_name = {item["name"]: item for item in result["devices"]}
+        self.assertTrue(result["mount_namespace_inventory_complete"])
+        self.assertEqual(result["mount_namespace_count"], 2)
+        self.assertTrue(by_name["sdb"]["mounted"])
+        self.assertIn("/srv/foreign", by_name["sdb"]["partitions"][0]["mountpoints"])
+
+    def test_incomplete_mount_namespace_scan_fails_closed(self):
+        proc_root = self.root / "incomplete-proc"
+        process = proc_root / "103"
+        (process / "ns").mkdir(parents=True)
+        (process / "ns" / "mnt").write_text("namespace", encoding="utf-8")
+        (process / "mountinfo").write_text("malformed mountinfo\\n", encoding="utf-8")
+
+        result = build_inventory(self.sys_block, self.mountinfo, self.swaps, proc_root)
+        self.assertFalse(result["mount_namespace_inventory_complete"])
+        self.assertFalse(result["root_backing_resolved"])
+        self.assertFalse(result["boot_backing_resolved"])
 
     def test_unreadable_swap_table_fails_closed(self):
         self.swaps.unlink()
