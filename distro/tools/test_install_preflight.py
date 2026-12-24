@@ -131,6 +131,18 @@ class InstallPreflightTests(unittest.TestCase):
         with self.assertRaises(PreflightError):
             revalidate_install_plan(original, fresh)
 
+    def test_partition_identity_rejects_zero_or_missing_start_sector(self):
+        for start in (0, None):
+            inventory = sample_inventory()
+            inventory["devices"][1]["partitions"] = [{
+                "path": "/dev/vdb1", "major_minor": "8:17", "size_bytes": 1024 * MIB,
+                "partition_number": 1, "start_sector": start,
+                "mountpoints": [], "active_swap": False,
+                "holders_resolved": True, "holders": [],
+            }]
+            with self.subTest(start=start), self.assertRaises(PreflightError):
+                build_install_plan(inventory, "/dev/vdb")
+
     def test_partition_identity_rejects_duplicate_partition_numbers(self):
         inventory = sample_inventory()
         inventory["devices"][1]["partitions"] = [
