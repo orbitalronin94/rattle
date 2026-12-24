@@ -171,7 +171,7 @@ def build_install_plan(
     if (
         not isinstance(major_minor, str)
         or major_minor.count(":") != 1
-        or not all(value.isdigit() for value in major_minor.split(":"))
+        or not all(value.isascii() and value.isdecimal() for value in major_minor.split(":"))
     ):
         raise PreflightError("Target major:minor identity is missing or malformed.")
     partition_layout = partition_layout_identity(partitions)
