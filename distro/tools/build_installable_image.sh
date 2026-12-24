@@ -154,8 +154,8 @@ set default=0
 search --no-floppy --fs-uuid --set=root $ESP_UUID
 # Expose the boot menu on the serial console so recovery selection is testable.
 serial --unit=0 --speed=115200
-terminal_input serial
-terminal_output serial
+terminal_input console serial
+terminal_output console serial
 menuentry "Rattle Ronin installed system" {
     linux /vmlinuz-virt root=UUID=$ROOT_UUID rootfstype=ext4 rw rootwait ip=dhcp console=tty0 console=ttyS0,115200n8
     initrd /initramfs-virt
