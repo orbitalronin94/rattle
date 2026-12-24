@@ -17,6 +17,7 @@ def sample_inventory():
         "schema": "rattle-ronin-readonly-disk-inventory-v1",
         "read_only": True,
         "destructive_operations_performed": False,
+        "mount_namespace_inventory_complete": True,
         "root_backing_resolved": True,
         "boot_backing_resolved": True,
         "swap_backing_resolved": True,
@@ -68,6 +69,18 @@ def sample_inventory():
 
 
 class InstallPreflightTests(unittest.TestCase):
+    def test_incomplete_or_missing_mount_namespace_inventory_is_refused(self):
+        for value in (False, None):
+            inventory = sample_inventory()
+            inventory["mount_namespace_inventory_complete"] = value
+            with self.subTest(value=value), self.assertRaises(PreflightError):
+                build_install_plan(inventory, "/dev/vdb")
+
+        inventory = sample_inventory()
+        del inventory["mount_namespace_inventory_complete"]
+        with self.assertRaises(PreflightError):
+            build_install_plan(inventory, "/dev/vdb")
+
     def test_valid_target_returns_plan_only_and_exact_layout(self):
         plan = build_install_plan(sample_inventory(), "/dev/vdb")
         self.assertEqual(plan["status"], "PLAN_ONLY_REQUIRES_OPERATOR_CONFIRMATION")
