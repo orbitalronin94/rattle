@@ -27,6 +27,16 @@ def read_int(path: Path, default: int = 0) -> int:
         return default
 
 
+def read_bool_flag(path: Path) -> bool | None:
+    """Read a sysfs 0/1 safety flag; missing or malformed state stays unknown."""
+    value = read_text(path, "")
+    if value == "0":
+        return False
+    if value == "1":
+        return True
+    return None
+
+
 def unescape_mount_field(value: str) -> str:
     return (
         value.replace(r"\040", " ")
@@ -111,8 +121,8 @@ def _device_record(node: Path, parent_name: str | None = None) -> dict[str, Any]
         "major_minor": dev or None,
         "parent": parent_name,
         "size_bytes": sectors * 512,
-        "read_only": bool(read_int(node / "ro")),
-        "removable": bool(read_int(node / "removable")),
+        "read_only": read_bool_flag(node / "ro"),
+        "removable": read_bool_flag(node / "removable"),
         "model": read_text(device_dir / "model") or None,
         "vendor": read_text(device_dir / "vendor") or None,
         "serial": read_text(device_dir / "serial") or None,
