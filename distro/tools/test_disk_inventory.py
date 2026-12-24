@@ -108,6 +108,9 @@ class DiskInventoryTests(unittest.TestCase):
         by_name = {item["name"]: item for item in result["devices"]}
         self.assertIsNone(by_name["sdb"]["read_only"])
         self.assertIsNone(by_name["sdb"]["removable"])
+        rendered = render_text(result)
+        self.assertIn("READ-ONLY-UNKNOWN", rendered)
+        self.assertIn("REMOVABLE-UNKNOWN", rendered)
 
     def test_sysfs_safety_flags_accept_only_exact_zero_or_one(self):
         target = self.sys_block / "sdb"
