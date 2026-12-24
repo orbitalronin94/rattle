@@ -50,6 +50,14 @@ python distro/tools/rattle_install_preflight.py --inventory /tmp/disks.json --ta
 
 The output declares `writes_authorized=false` and `destructive_operations_performed=false`. The token is not accepted yet, there is no apply mode, and no partitioning or formatting tool is invoked. The 4 GiB minimum is provisional, not a final hardware recommendation.
 
+## Emergency boot entry / Entrada de emergencia
+
+**ES:** La imagen instalable incorpora una segunda entrada GRUB: **Rattle Ronin emergency shell (read-only)**. Arranca el mismo kernel e initramfs, solicita montar el root ext4 en solo lectura y usa `init=/bin/sh`; evita OpenRC, DHCP y el arranque automático de servicios. Está pensada para diagnóstico local cuando el sistema normal no llega a iniciar. No es un entorno de recuperación independiente: depende del kernel, initramfs y rootfs del propio disco, no incluye todavía herramientas de backup/restore y no repara automáticamente el sistema. El acceso físico a la consola permite obtener una shell privilegiada; proteger el equipo y controlar el acceso al firmware/GRUB es responsabilidad del operador. No habilita escrituras sobre discos ni cambia el preflight.
+
+**EN:** The install image now includes a second GRUB entry: **Rattle Ronin emergency shell (read-only)**. It boots the same kernel and initramfs, requests the ext4 root to be mounted read-only, and uses `init=/bin/sh`; it bypasses OpenRC, DHCP, and automatic service startup. It is intended for local diagnosis when the normal system cannot reach userspace. It is not independent recovery media: it depends on the kernel, initramfs, and rootfs on the same disk, and does not yet include backup/restore tools or automatic repair. Physical console access provides a privileged shell; the operator remains responsible for protecting the machine and controlling firmware/GRUB access. It does not enable disk writes or change preflight.
+
+**Límite de validación / Validation limit:** esta entrada queda integrada en la configuración generada, pero todavía no se ha ejecutado un arranque QEMU específico que demuestre el modo de emergencia y el estado read-only. No se cuenta como recuperación validada ni como C3 completado.
+
 ## Non-goals / Fuera de alcance
 
 - No convertir el disco de laboratorio de 1 GiB en una recomendación de dimensionamiento de producción.
