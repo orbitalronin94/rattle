@@ -112,7 +112,7 @@ menuentry "Rattle Ronin recovery initramfs shell (no root mount)" {
 EOF
 
 ISO_TMP="$WORK_DIR/recovery.iso"
-grub-mkrescue --modules="normal linux iso9660 search serial" -o "$ISO_TMP" "$ISO_ROOT"
+grub-mkrescue --modules="normal linux iso9660 search search_fs_file serial" -o "$ISO_TMP" "$ISO_ROOT"
 [ -s "$ISO_TMP" ] || { echo "grub-mkrescue produced an empty ISO" >&2; exit 2; }
 ln -T "$ISO_TMP" "$RECOVERY_ISO" || {
   echo "Recovery ISO output appeared during build; refusing overwrite" >&2
