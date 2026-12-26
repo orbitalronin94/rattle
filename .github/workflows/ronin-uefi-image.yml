@@ -9,6 +9,7 @@ on:
       - "distro/tools/build_uefi_disk.sh"
       - "distro/tools/build_installable_image.sh"
       - "distro/tools/rattle-recovery-init.sh"
+      - "distro/tools/test_recovery_init_safety.sh"
       - "distro/tools/test_emergency_boot.py"
       - "distro/tools/test_installable_image_output_paths.sh"
       - "distro/tools/test_rootfs_output_paths.sh"
@@ -29,6 +30,7 @@ on:
       - "distro/tools/build_uefi_disk.sh"
       - "distro/tools/build_installable_image.sh"
       - "distro/tools/rattle-recovery-init.sh"
+      - "distro/tools/test_recovery_init_safety.sh"
       - "distro/tools/test_emergency_boot.py"
       - "distro/tools/test_installable_image_output_paths.sh"
       - "distro/tools/test_rootfs_output_paths.sh"
@@ -162,6 +164,8 @@ jobs:
           sh distro/tools/test_firstboot_user.sh
           sh -n distro/tools/build_installable_image.sh
           sh -n distro/tools/rattle-recovery-init.sh
+          sh -n distro/tools/test_recovery_init_safety.sh
+          sh distro/tools/test_recovery_init_safety.sh
           python3 -m py_compile distro/tools/test_emergency_boot.py
           sh -n distro/tools/test_installable_image_output_paths.sh
           python3 -m py_compile distro/tools/rattle_uefi_smoke.py distro/tools/rattle_disk_inventory.py distro/tools/test_disk_inventory.py distro/tools/rattle_install_preflight.py distro/tools/test_install_preflight.py
