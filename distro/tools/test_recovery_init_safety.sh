@@ -39,6 +39,9 @@ if grep -Eq '^[[:space:]]*mdev([[:space:]]|$)' "$INIT"; then
   exit 1
 fi
 grep -Fq 'for module in virtio_pci virtio_blk ahci sd_mod nvme usb_storage uas; do' "$INIT"
+grep -Fq 'Storage module availability:' "$INIT"
+grep -Fq 'unavailable or built-in' "$INIT"
+grep -Fq 'for attribute in wwid serial vendor model transport; do' "$INIT"
 if grep -Eq '^[[:space:]]*modprobe[[:space:]].*(virtio_net|e1000|igb|ixgbe|r8169|rtl[0-9]+)' "$INIT"; then
   echo "Recovery init must not load network drivers" >&2
   exit 1
