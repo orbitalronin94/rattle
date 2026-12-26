@@ -99,7 +99,7 @@ network=not configured; no network drivers included
 EOF
 
 cat > "$ISO_ROOT/boot/grub/grub.cfg" <<'EOF'
-set timeout=3
+set timeout=5
 set default=0
 search --no-floppy --file --set=root /boot/vmlinuz-virt
 serial --unit=0 --speed=115200
