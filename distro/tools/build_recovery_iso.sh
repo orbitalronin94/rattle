@@ -5,7 +5,7 @@ set -eu
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 ROOTFS_TREE="${ROOTFS_TREE:-}"
 OUT_DIR="${OUT_DIR:-$PWD/out}"
-RECOVERY_ISO="${RECOVERY_ISO:-$OUT_DIR/rattle-ronin-recovery.iso}"
+RECOVERY_ISO="${RECOVERY_ISO:-}"
 
 [ "$(id -u)" -eq 0 ] || { echo "Run as root to build the recovery initramfs" >&2; exit 2; }
 [ -n "$ROOTFS_TREE" ] || { echo "Set ROOTFS_TREE to the built Alpine rootfs directory" >&2; exit 2; }
@@ -33,6 +33,7 @@ GRUB_MODULES_DIR="${GRUB_MODULES_DIR:-/usr/lib/grub}"
 mkdir -p "$OUT_DIR"
 OUT_DIR="$(cd "$OUT_DIR" && pwd -P)"
 [ "$OUT_DIR" != "/" ] || { echo "Refusing filesystem root as OUT_DIR" >&2; exit 2; }
+[ -n "$RECOVERY_ISO" ] || RECOVERY_ISO="$OUT_DIR/rattle-ronin-recovery.iso"
 case "$RECOVERY_ISO" in
   /*) ;;
   */*) echo "Relative RECOVERY_ISO must be a filename directly inside OUT_DIR" >&2; exit 2 ;;
