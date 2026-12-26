@@ -27,6 +27,7 @@ if grep -Eq '^[[:space:]]*mount .* (ext[234]|vfat|xfs|btrfs)([[:space:]]|$)|root
   exit 1
 fi
 
+grep -Fq '/bin/busybox --install -s' "$INIT"
 grep -Fq 'mknod -m 600 /dev/console c 5 1' "$INIT"
 grep -Fq 'mknod -m 666 /dev/null c 1 3' "$INIT"
 grep -Fq 'RONIN_RECOVERY_INIT_READY' "$INIT"
