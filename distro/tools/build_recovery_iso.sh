@@ -25,7 +25,8 @@ OUT_DIR="$(cd "$OUT_DIR" && pwd -P)"
 [ "$OUT_DIR" != "/" ] || { echo "Refusing filesystem root as OUT_DIR" >&2; exit 2; }
 case "$RECOVERY_ISO" in
   /*) ;;
-  *) RECOVERY_ISO="$OUT_DIR/$(basename "$RECOVERY_ISO")" ;;
+  */*) echo "Relative RECOVERY_ISO must be a filename directly inside OUT_DIR" >&2; exit 2 ;;
+  *) RECOVERY_ISO="$OUT_DIR/$RECOVERY_ISO" ;;
 esac
 ISO_BASE="$(basename "$RECOVERY_ISO")"
 [ "$ISO_BASE" != "." ] && [ "$ISO_BASE" != ".." ] && [ -n "$ISO_BASE" ] || {
