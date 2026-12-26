@@ -26,7 +26,7 @@ def receive_until(sock: socket.socket, log, pattern: bytes, timeout: int) -> byt
         if not chunk:
             if proc.poll() is not None:
                 raise RuntimeError("QEMU exited before expected serial marker")
-            continue
+            raise RuntimeError("QEMU serial connection closed before expected marker")
         log.write(chunk)
         log.flush()
         data.extend(chunk)
