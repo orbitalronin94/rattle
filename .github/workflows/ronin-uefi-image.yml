@@ -292,6 +292,48 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+  boot-recovery-iso-bios:
+    name: Boot standalone recovery ISO under SeaBIOS without installed disk
+    runs-on: ubuntu-24.04
+    needs: build-install-image
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Download standalone recovery ISO
+        uses: actions/download-artifact@v4
+        with:
+          name: rattle-ronin-standalone-recovery-iso
+          path: image
+      - name: Verify recovery ISO checksum
+        run: |
+          cd image
+          sha256sum -c recovery-iso-SHA256SUMS
+      - name: Install QEMU and SeaBIOS
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 seabios
+      - name: Boot standalone ISO without any installed disk
+        env:
+          RONIN_DISK_IMAGE: image/rattle-ronin-recovery.iso
+          RONIN_RECOVERY_MEDIA: iso
+          RONIN_FIRMWARE: bios
+          RONIN_EMERGENCY_EVIDENCE: artifacts/recovery-iso-bios-boot.json
+          RONIN_EMERGENCY_SERIAL_LOG: artifacts/recovery-iso-bios-serial.log
+          RONIN_EMERGENCY_QEMU_LOG: artifacts/recovery-iso-bios-qemu.log
+        run: python3 distro/tools/test_emergency_boot.py
+      - name: Upload standalone BIOS recovery boot evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rattle-ronin-standalone-recovery-bios-boot-evidence
+          path: |
+            artifacts/recovery-iso-bios-boot.json
+            artifacts/recovery-iso-bios-serial.log
+            artifacts/recovery-iso-bios-qemu.log
+          if-no-files-found: warn
+          retention-days: 30
+
   boot-emergency-image:
     name: Boot initramfs rescue shell; verify installed root stays unmounted
     runs-on: ubuntu-24.04
