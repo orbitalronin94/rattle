@@ -139,6 +139,7 @@ KERNEL_VERSION="${1##*/}"
   exit 2
 }
 chroot "$STAGE" /sbin/mkinitfs \
+  -F "ata base ext4 scsi usb virtio" \
   -i /usr/local/sbin/rattle-recovery-init \
   -o /boot/initramfs-recovery-virt "$KERNEL_VERSION"
 [ -s "$STAGE/boot/initramfs-recovery-virt" ] || {
