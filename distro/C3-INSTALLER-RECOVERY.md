@@ -71,7 +71,7 @@ The recovery init mounts `proc`, `sysfs`, and `devtmpfs`; loads storage modules 
 
 ## Recovery initramfs QEMU gate / Gate QEMU del initramfs de rescate
 
-**ES:** El job QEMU usa OVMF, snapshot y `-nic none`. El test espera `RONIN_RECOVERY_INIT_READY`, alcanza la shell y comprueba que `/proc`, `/sys` y `/dev` son proc/sysfs/devtmpfs, que no hay ningún montaje ext4 y que `/proc/swaps` no contiene entradas activas. JSON y logs se conservan incluso ante fallo. El test está implementado, pero no se ha ejecutado con éxito en el HEAD actual.
+**ES:** El job QEMU usa OVMF, snapshot y `-nic none`. El test espera `RONIN_RECOVERY_INIT_READY`, alcanza la shell y comprueba que `/proc`, `/sys` y `/dev` son proc/sysfs/devtmpfs, que no hay ningún montaje ext4 y que `/proc/swaps` no contiene entradas activas. JSON y logs se conservan incluso ante fallo. El test UEFI y el test BIOS del ISO están implementados; ninguno se ha ejecutado con éxito en el HEAD actual.
 
 **EN:** The QEMU job uses OVMF, snapshot mode, and `-nic none`. The test waits for `RONIN_RECOVERY_INIT_READY`, reaches the shell, and checks that `/proc`, `/sys`, and `/dev` are proc/sysfs/devtmpfs, that no ext4 filesystem is mounted, and that `/proc/swaps` has no active entries and QEMU's virtio disk appears as `/dev/vda`. JSON and logs are retained on failure. The test is implemented but has not passed on the current HEAD.
 
