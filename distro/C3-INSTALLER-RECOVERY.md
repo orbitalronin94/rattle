@@ -112,3 +112,7 @@ The recovery init mounts `proc`, `sysfs`, and `devtmpfs`; loads storage modules 
 **ES:** El job de construcción ya no se limita a listar el TOC del ISO: extrae kernel, initramfs, manifiesto y GRUB config desde el ISO recién generado, verifica los SHA-256 del kernel/initramfs contra el manifiesto y compara el hash del script de init con el checkout. También comprueba que GRUB contiene `rdinit=/init` y no contiene `root=`. La prueba estática exige que este gate de contenido/hash esté conectado al workflow.
 
 **EN:** The build job no longer stops at listing the ISO table of contents: it extracts the kernel, initramfs, manifest, and GRUB config from the generated ISO, verifies kernel/initramfs SHA-256 values against the embedded manifest, and checks the init-script hash against the checkout. It also asserts that GRUB contains `rdinit=/init` and no `root=`. The static test requires this content/hash gate to be wired into the workflow.
+
+**ES:** El artefacto de CI publica también el manifiesto extraído del ISO y su `grub.cfg`, además de la imagen y su checksum, para que la evidencia de construcción pueda auditarse sin volver a generar el medio.
+
+**EN:** CI now also publishes the manifest extracted from the ISO and its `grub.cfg`, alongside the image and checksum, so build evidence can be audited without rebuilding the medium.
