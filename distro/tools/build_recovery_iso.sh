@@ -87,7 +87,7 @@ set default=0
 serial --unit=0 --speed=115200
 terminal_input console serial
 terminal_output console serial
-menuentry "Rattle Ronin standalone recovery (initramfs only)" {
+menuentry "Rattle Ronin recovery initramfs shell (no root mount)" {
     linux /boot/vmlinuz-virt rdinit=/init console=tty0 console=ttyS0,115200n8
     initrd /boot/initramfs-recovery-virt
 }
