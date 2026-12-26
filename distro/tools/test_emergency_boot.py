@@ -49,12 +49,20 @@ def main() -> int:
     qemu = shutil.which("qemu-system-x86_64")
     if not qemu:
         raise SystemExit("qemu-system-x86_64 is not installed")
-    code_candidates = [Path("/usr/share/OVMF/OVMF_CODE_4M.fd"), Path("/usr/share/OVMF/OVMF_CODE.fd")]
-    vars_candidates = [Path("/usr/share/OVMF/OVMF_VARS_4M.fd"), Path("/usr/share/OVMF/OVMF_VARS.fd")]
-    code = next((p for p in code_candidates if p.is_file()), None)
-    vars_template = next((p for p in vars_candidates if p.is_file()), None)
-    if code is None or vars_template is None:
-        raise SystemExit("OVMF firmware files not found")
+    firmware_type = os.environ.get("RONIN_FIRMWARE", "uefi")
+    if firmware_type not in ("uefi", "bios"):
+        raise SystemExit("RONIN_FIRMWARE must be uefi or bios")
+    code = None
+    vars_template = None
+    if firmware_type == "uefi":
+        code_candidates = [Path("/usr/share/OVMF/OVMF_CODE_4M.fd"), Path("/usr/share/OVMF/OVMF_CODE.fd")]
+        vars_candidates = [Path("/usr/share/OVMF/OVMF_VARS_4M.fd"), Path("/usr/share/OVMF/OVMF_VARS.fd")]
+        code = next((p for p in code_candidates if p.is_file()), None)
+        vars_template = next((p for p in vars_candidates if p.is_file()), None)
+        if code is None or vars_template is None:
+            raise SystemExit("OVMF firmware files not found")
+    else:
+        firmware_desc = "SeaBIOS (QEMU default)"
 
     evidence_path = Path(os.environ.get("RONIN_EMERGENCY_EVIDENCE", "emergency-boot.json"))
     serial_path_out = Path(os.environ.get("RONIN_EMERGENCY_SERIAL_LOG", "emergency-serial.log"))
@@ -73,7 +81,7 @@ def main() -> int:
         "boot_media": media_type,
         "image": image.name,
         "image_sha256": digest.hexdigest(),
-        "firmware": str(code),
+        "firmware": str(code) if firmware_type == "uefi" else firmware_desc,
         "machine": "pc + OVMF + TCG",
         "snapshot_mode": True,
         "checks": {},
@@ -82,17 +90,22 @@ def main() -> int:
     try:
         with tempfile.TemporaryDirectory(prefix="ronin-emergency-") as tmp:
             work = Path(tmp)
-            vars_copy = work / "OVMF_VARS.fd"
-            shutil.copyfile(vars_template, vars_copy)
             serial_socket = work / "serial.sock"
             cmd = [
                 qemu, "-machine", "pc,accel=tcg", "-m", "1024", "-smp", "2",
-                "-drive", f"if=pflash,format=raw,readonly=on,file={code}",
-                "-drive", f"if=pflash,format=raw,file={vars_copy}",
+            ]
+            if firmware_type == "uefi":
+                vars_copy = work / "OVMF_VARS.fd"
+                shutil.copyfile(vars_template, vars_copy)
+                cmd.extend([
+                    "-drive", f"if=pflash,format=raw,readonly=on,file={code}",
+                    "-drive", f"if=pflash,format=raw,file={vars_copy}",
+                ])
+            cmd.extend([
                 "-display", "none", "-monitor", "none",
                 "-serial", f"unix:{serial_socket},server=on,wait=off",
                 "-no-reboot", "-snapshot", "-nic", "none",
-            ]
+            ])
             if media_type == "disk":
                 cmd.extend([
                     "-drive", f"if=none,id=disk,format=raw,file={image}",
