@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Boot the GRUB emergency entry in disposable QEMU snapshot mode."""
+"""Boot the initramfs-first recovery entry in disposable QEMU snapshot mode."""
 from __future__ import annotations
 
 import hashlib
@@ -115,21 +115,22 @@ def main() -> int:
                             rb"Rattle Ronin recovery initramfs shell \(no root mount\)",
                             timeout=60,
                         )
-                        result["checks"]["emergency_menu_visible"] = True
+                        result["checks"]["recovery_menu_visible"] = True
                         # Select the second GRUB entry using its serial-console down key.
                         serial.sendall(b"\x1b[B\r")
                         shell_data = receive_until(
                             serial, serial_log, rb"(?:^|\n)[^\r\n]{0,100}[#$] ?$",
                             timeout=90,
                         )
-                        result["checks"]["emergency_shell_reached"] = True
+                        result["checks"]["recovery_shell_reached"] = True
                         # rdinit must run from initramfs before the installed ext4 root is mounted.
-                        # Mount proc explicitly, then reject ext4 at / or /sysroot.
+                        # Mount proc explicitly, then reject ext4 mounts and active swap.
                         command = (
                             b"mount -t proc proc /proc 2>/dev/null || true; "
                             b"if grep -E '^[^ ]+ [^ ]+ ext4([, ]|$)' /proc/mounts >/dev/null; "
                             b"then echo RONIN_RECOVERY_ROOT_MOUNTED_FAIL; "
-                            b"elif grep -E -q '^[^ ]+ /proc proc([, ]|$)' /proc/mounts; "
+                            b"elif grep -E -q '^[^ ]+ /proc proc([, ]|$)' /proc/mounts && "
+                            b"[ \"$(wc -l < /proc/swaps)\" -eq 1 ]; "
                             b"then echo RONIN_RECOVERY_INITRAMFS_OK; "
                             b"else echo RONIN_RECOVERY_PROC_MOUNT_FAIL; fi\n"
                         )
