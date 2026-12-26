@@ -455,3 +455,7 @@ C3-B preflight rejects unknown disk states, and an unreadable `/proc/swaps` sour
 **ES:** Como el init personalizado sustituye a `initramfs-init` de Alpine, ejecuta primero `/bin/busybox --install -s` para reconstruir los enlaces de applets que el init estándar crea antes de usar `mkdir`, `mount`, `mdev`, etc. La prueba estática exige este paso.
 
 **EN:** Because the custom init replaces Alpine's `initramfs-init`, it first runs `/bin/busybox --install -s` to recreate the applet symlinks that Alpine's standard init normally installs before invoking commands such as `mkdir`, `mount`, and `mdev`. The static safety test requires this step.
+
+**ES:** La shell de rescate añade inventario de particiones estrictamente de solo lectura mediante `/sys/block/*/*/partition` y `/proc/partitions`, mostrando número, sectores, major:minor y flag read-only. Se ha eliminado `mdev -s`: devtmpfs publica los nodos al registrar los controladores y no necesitamos ejecutar reglas ni helpers de hotplug para enumerar dispositivos.
+
+**EN:** The rescue shell now reports a strictly read-only partition inventory through `/sys/block/*/*/partition` and `/proc/partitions`, including partition number, sectors, major:minor, and read-only flag. `mdev -s` was removed: devtmpfs publishes device nodes as drivers register, and the recovery path does not need to execute hotplug rules or helpers to enumerate storage.
