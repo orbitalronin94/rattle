@@ -37,6 +37,10 @@ cat > "$ROOTFS_TREE/etc/mkinitfs/features.d/ronin-recovery-virtio.modules" <<'EO
 kernel/drivers/block/virtio*
 kernel/drivers/virtio
 EOF
+# Avoid Alpine's broad scsi feature, which also bundles iSCSI-over-network modules.
+cat > "$ROOTFS_TREE/etc/mkinitfs/features.d/ronin-recovery-scsi.modules" <<'EOF'
+kernel/drivers/scsi/sd_mod.ko*
+EOF
 
 FEATURES_TMP="$(mktemp)"
 trap 'rm -f "$FEATURES_TMP"' EXIT
@@ -44,7 +48,7 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 chroot "$ROOTFS_TREE" /sbin/mkinitfs -L > "$FEATURES_TMP"
-for feature in ata base ext4 nvme ronin-recovery-virtio scsi usb; do
+for feature in ata base ext4 nvme ronin-recovery-scsi ronin-recovery-virtio usb; do
   grep -Fxq "$feature" "$FEATURES_TMP" || {
     echo "Required recovery initramfs feature is unavailable: $feature" >&2
     exit 2
@@ -52,7 +56,7 @@ for feature in ata base ext4 nvme ronin-recovery-virtio scsi usb; do
 done
 
 chroot "$ROOTFS_TREE" /sbin/mkinitfs \
-  -F "ata base ext4 nvme ronin-recovery-virtio scsi usb" \
+  -F "ata base ext4 nvme ronin-recovery-scsi ronin-recovery-virtio usb" \
   -i /usr/local/sbin/rattle-recovery-init \
   -o /boot/initramfs-recovery-virt "$KERNEL_VERSION"
 [ -s "$ROOTFS_TREE/boot/initramfs-recovery-virt" ] || {
