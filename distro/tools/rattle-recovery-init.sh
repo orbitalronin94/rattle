@@ -7,14 +7,18 @@ PATH=/sbin:/bin:/usr/sbin:/usr/bin
 export PATH
 
 fail() {
-  echo "RONIN_RECOVERY_INIT_FAILED: $1"
-  exec /bin/sh -i
+  printf 'RONIN_RECOVERY_INIT_FAILED: %s\\n' "$1" >/dev/console 2>&1 || true
+  exec /bin/sh -i </dev/console >/dev/console 2>&1
 }
 
 mkdir -p /proc /sys /dev
-[ -c /dev/null ] || mknod -m 666 /dev/null c 1 3 || fail "create /dev/null"
+# Provide a console before mounting devtmpfs so early failures remain visible.
+[ -c /dev/console ] || mknod -m 600 /dev/console c 5 1 || exit 1
+[ -c /dev/null ] || mknod -m 666 /dev/null c 1 3 || exit 1
 mount -t sysfs -o noexec,nosuid,nodev sysfs /sys || fail "sysfs mount"
 mount -t devtmpfs -o exec,nosuid,mode=0755,size=2M devtmpfs /dev || fail "devtmpfs mount"
+[ -c /dev/console ] || mknod -m 600 /dev/console c 5 1 || fail "restore console device"
+[ -c /dev/null ] || mknod -m 666 /dev/null c 1 3 || fail "restore null device"
 mount -t proc -o noexec,nosuid,nodev proc /proc || fail "proc mount"
 
 # Load common storage controllers only; no network modules or network setup.
