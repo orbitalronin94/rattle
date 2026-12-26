@@ -39,7 +39,7 @@ grep -Fq 'add alpine-base openrc linux-virt mkinitfs evtest doas' "$ROOTFS_BUILD
 grep -Fq 'ronin-recovery-virtio.modules' "$BUILDER"
 grep -Fq 'kernel/drivers/block/virtio*' "$BUILDER"
 grep -Fq -- '-F "ata base ext4 nvme ronin-recovery-virtio scsi usb"' "$BUILDER"
-if grep -Eq -- '-F "[^"]*[[:space:]]virtio([[:space:]]|")' "$BUILDER"; then
+if grep -Eq -- '-F "[^"]*([[:space:]]|^)virtio([[:space:]]|")' "$BUILDER"; then
   echo "Recovery must not enable Alpine's broad virtio feature" >&2
   exit 1
 fi
