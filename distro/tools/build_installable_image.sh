@@ -172,11 +172,11 @@ grep -Fq 'menuentry "Rattle Ronin recovery initramfs shell (no root mount)"' "$G
 grep -Fq 'rdinit=/bin/sh console=tty0 console=ttyS0,115200n8' "$GRUB_CFG"
 RECOVERY_ENTRY="$(sed -n '/menuentry "Rattle Ronin recovery initramfs shell (no root mount)"/,/^}/p' "$GRUB_CFG")"
 [ -n "$RECOVERY_ENTRY" ] || { echo "Recovery GRUB entry is missing" >&2; exit 2; }
-printf '%s\\n' "$RECOVERY_ENTRY" | grep -Fq 'rdinit=/bin/sh' || {
+printf '%s\n' "$RECOVERY_ENTRY" | grep -Fq 'rdinit=/bin/sh' || {
   echo "Recovery entry must execute its shell from initramfs" >&2
   exit 2
 }
-if printf '%s\\n' "$RECOVERY_ENTRY" | grep -Eq '(^|[[:space:]])root='; then
+if printf '%s\n' "$RECOVERY_ENTRY" | grep -Eq '(^|[[:space:]])root='; then
   echo "Recovery entry must not locate or mount any installed root filesystem" >&2
   exit 2
 fi
