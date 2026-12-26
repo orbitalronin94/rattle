@@ -9,6 +9,7 @@ from rattle_install_preflight import (
     PreflightError,
     build_install_plan,
     positive_finite_gib,
+    revalidate_install_plan,
 )
 
 
@@ -17,6 +18,8 @@ def sample_inventory():
         "schema": "rattle-ronin-readonly-disk-inventory-v1",
         "read_only": True,
         "destructive_operations_performed": False,
+        "mount_namespace_inventory_complete": True,
+        "mount_namespace_count": 1,
         "root_backing_resolved": True,
         "boot_backing_resolved": True,
         "swap_backing_resolved": True,
@@ -45,6 +48,7 @@ def sample_inventory():
             {
                 "name": "vdb",
                 "path": "/dev/vdb",
+                "major_minor": "8:16",
                 "size_bytes": 16 * 1024 ** 3,
                 "read_only": False,
                 "removable": False,
@@ -68,6 +72,123 @@ def sample_inventory():
 
 
 class InstallPreflightTests(unittest.TestCase):
+    def test_incomplete_or_missing_mount_namespace_inventory_is_refused(self):
+        for value in (False, None):
+            inventory = sample_inventory()
+            inventory["mount_namespace_inventory_complete"] = value
+            with self.subTest(value=value), self.assertRaises(PreflightError):
+                build_install_plan(inventory, "/dev/vdb")
+
+        inventory = sample_inventory()
+        del inventory["mount_namespace_inventory_complete"]
+        with self.assertRaises(PreflightError):
+            build_install_plan(inventory, "/dev/vdb")
+
+        for value in (0, -1, True, None, "1"):
+            inventory = sample_inventory()
+            inventory["mount_namespace_count"] = value
+            with self.subTest(count=value), self.assertRaises(PreflightError):
+                build_install_plan(inventory, "/dev/vdb")
+
+    def test_revalidation_accepts_unchanged_target_as_plan_only(self):
+        original = build_install_plan(sample_inventory(), "/dev/vdb")
+        result = revalidate_install_plan(original, sample_inventory())
+        self.assertTrue(result["read_only"])
+        self.assertFalse(result["writes_authorized"])
+        self.assertFalse(result["destructive_operations_performed"])
+        self.assertTrue(result["identity_unchanged"])
+        self.assertEqual(result["target_confirmation_token"], original["target_confirmation_token"])
+
+    def test_revalidation_rejects_changed_device_identity(self):
+        original = build_install_plan(sample_inventory(), "/dev/vdb")
+        fresh = sample_inventory()
+        fresh["devices"][1]["serial"] = "REPLACED-DEVICE"
+        with self.assertRaises(PreflightError):
+            revalidate_install_plan(original, fresh)
+
+    def test_revalidation_rejects_target_mounted_after_plan(self):
+        original = build_install_plan(sample_inventory(), "/dev/vdb")
+        fresh = sample_inventory()
+        fresh["devices"][1]["mounted"] = True
+        fresh["devices"][1]["mountpoints"] = ["/mnt/new-use"]
+        with self.assertRaises(PreflightError):
+            revalidate_install_plan(original, fresh)
+
+    def test_revalidation_rejects_new_partition_after_plan(self):
+        original = build_install_plan(sample_inventory(), "/dev/vdb")
+        fresh = sample_inventory()
+        fresh["devices"][1]["partitions"] = [{
+            "path": "/dev/vdb1",
+            "major_minor": "8:17",
+            "size_bytes": 8 * 1024 ** 3,
+            "partition_number": 1,
+            "start_sector": 2048,
+            "mountpoints": [],
+            "active_swap": False,
+            "holders_resolved": True,
+            "holders": [],
+        }]
+        with self.assertRaises(PreflightError):
+            revalidate_install_plan(original, fresh)
+
+    def test_partition_identity_rejects_zero_or_missing_start_sector(self):
+        for start in (0, None):
+            inventory = sample_inventory()
+            inventory["devices"][1]["partitions"] = [{
+                "path": "/dev/vdb1", "major_minor": "8:17", "size_bytes": 1024 * MIB,
+                "partition_number": 1, "start_sector": start,
+                "mountpoints": [], "active_swap": False,
+                "holders_resolved": True, "holders": [],
+            }]
+            with self.subTest(start=start), self.assertRaises(PreflightError):
+                build_install_plan(inventory, "/dev/vdb")
+
+    def test_partition_identity_rejects_duplicate_partition_numbers(self):
+        inventory = sample_inventory()
+        inventory["devices"][1]["partitions"] = [
+            {
+                "path": "/dev/vdb1", "major_minor": "8:17", "size_bytes": 1024 * MIB,
+                "partition_number": 1, "start_sector": 2048,
+                "mountpoints": [], "active_swap": False,
+                "holders_resolved": True, "holders": [],
+            },
+            {
+                "path": "/dev/vdb2", "major_minor": "8:18", "size_bytes": 1024 * MIB,
+                "partition_number": 1, "start_sector": 4096,
+                "mountpoints": [], "active_swap": False,
+                "holders_resolved": True, "holders": [],
+            },
+        ]
+        with self.assertRaises(PreflightError):
+            build_install_plan(inventory, "/dev/vdb")
+
+    def test_revalidation_rejects_changed_device_node_or_removable_state(self):
+        original = build_install_plan(sample_inventory(), "/dev/vdb")
+        for field, value in (("major_minor", "8:32"), ("removable", True)):
+            fresh = sample_inventory()
+            fresh["devices"][1][field] = value
+            with self.subTest(field=field), self.assertRaises(PreflightError):
+                revalidate_install_plan(original, fresh)
+
+    def test_revalidation_rejects_tampered_plan_or_confirmation_token(self):
+        original = build_install_plan(sample_inventory(), "/dev/vdb")
+        tampered = dict(original)
+        tampered["target_confirmation_token"] = "000000000000"
+        with self.assertRaises(PreflightError):
+            revalidate_install_plan(tampered, sample_inventory())
+
+        tampered = dict(original)
+        tampered["writes_authorized"] = True
+        with self.assertRaises(PreflightError):
+            revalidate_install_plan(tampered, sample_inventory())
+
+    def test_revalidation_rejects_incomplete_fresh_namespace_inventory(self):
+        original = build_install_plan(sample_inventory(), "/dev/vdb")
+        fresh = sample_inventory()
+        fresh["mount_namespace_inventory_complete"] = False
+        with self.assertRaises(PreflightError):
+            revalidate_install_plan(original, fresh)
+
     def test_valid_target_returns_plan_only_and_exact_layout(self):
         plan = build_install_plan(sample_inventory(), "/dev/vdb")
         self.assertEqual(plan["status"], "PLAN_ONLY_REQUIRES_OPERATOR_CONFIRMATION")

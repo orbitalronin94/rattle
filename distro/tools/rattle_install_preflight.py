@@ -46,6 +46,48 @@ def positive_finite_gib(value: str) -> float:
     return parsed
 
 
+def partition_layout_identity(partitions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return stable partition geometry or refuse an incomplete inventory."""
+    result: list[dict[str, Any]] = []
+    seen_paths: set[str] = set()
+    seen_numbers: set[int] = set()
+    for part in partitions:
+        path = part.get("path")
+        major_minor = part.get("major_minor")
+        size_bytes = part.get("size_bytes")
+        partition_number = part.get("partition_number")
+        start_sector = part.get("start_sector")
+        if (
+            not isinstance(path, str)
+            or not path.startswith("/dev/")
+            or path in seen_paths
+            or not isinstance(major_minor, str)
+            or major_minor.count(":") != 1
+            or not all(value.isascii() and value.isdecimal() for value in major_minor.split(":"))
+            or not isinstance(size_bytes, int)
+            or isinstance(size_bytes, bool)
+            or size_bytes <= 0
+            or not isinstance(partition_number, int)
+            or isinstance(partition_number, bool)
+            or partition_number <= 0
+            or partition_number in seen_numbers
+            or not isinstance(start_sector, int)
+            or isinstance(start_sector, bool)
+            or start_sector <= 0
+        ):
+            raise PreflightError("Target child partition identity or geometry is incomplete.")
+        seen_paths.add(path)
+        seen_numbers.add(partition_number)
+        result.append({
+            "path": path,
+            "major_minor": major_minor,
+            "size_bytes": size_bytes,
+            "partition_number": partition_number,
+            "start_sector": start_sector,
+        })
+    return sorted(result, key=lambda item: (item["partition_number"], item["path"]))
+
+
 def build_install_plan(
     inventory: dict[str, Any],
     target_path: str,
@@ -57,6 +99,11 @@ def build_install_plan(
         raise PreflightError("Inventory was not produced in read-only mode.")
     if inventory.get("destructive_operations_performed") is not False:
         raise PreflightError("Inventory reports unexpected destructive activity.")
+    if inventory.get("mount_namespace_inventory_complete") is not True:
+        raise PreflightError("Cannot prove all visible mount namespaces were inspected.")
+    namespace_count = inventory.get("mount_namespace_count")
+    if not isinstance(namespace_count, int) or isinstance(namespace_count, bool) or namespace_count <= 0:
+        raise PreflightError("Mount namespace inventory count is missing or invalid.")
     for key in ("root_backing_resolved", "boot_backing_resolved", "swap_backing_resolved"):
         if inventory.get(key) is not True:
             raise PreflightError(f"Cannot safely resolve current {key.removesuffix('_resolved')} backing.")
@@ -120,13 +167,24 @@ def build_install_plan(
     if not isinstance(stable_id, str) or not stable_id.strip():
         raise PreflightError("Target has no WWID or serial; stable identity cannot be confirmed.")
 
+    major_minor = target.get("major_minor")
+    if (
+        not isinstance(major_minor, str)
+        or major_minor.count(":") != 1
+        or not all(value.isascii() and value.isdecimal() for value in major_minor.split(":"))
+    ):
+        raise PreflightError("Target major:minor identity is missing or malformed.")
+    partition_layout = partition_layout_identity(partitions)
     identity = {
         "path": target_path,
+        "major_minor": major_minor,
         "stable_id_type": "wwid" if target.get("wwid") else "serial",
         "stable_id": stable_id.strip(),
         "model": target.get("model"),
         "size_bytes": size_bytes,
         "transport": target.get("transport"),
+        "removable": target.get("removable"),
+        "existing_partitions": partition_layout,
     }
     token_payload = json.dumps(identity, sort_keys=True, separators=(",", ":")).encode("utf-8")
     confirmation_token = hashlib.sha256(token_payload).hexdigest()[:12].upper()
@@ -180,12 +238,84 @@ def build_install_plan(
     }
 
 
+def revalidate_install_plan(
+    original_plan: dict[str, Any],
+    fresh_inventory: dict[str, Any],
+) -> dict[str, Any]:
+    """Rebuild a dry-run plan from a fresh inventory and compare its identity.
+
+    This is a read-only race-detection checkpoint, not a write authorization.
+    A future apply implementation must still own the write boundary and repeat
+    the checks immediately before opening the target for modification.
+    """
+    if not isinstance(original_plan, dict):
+        raise PreflightError("Original install plan is missing or malformed.")
+    if original_plan.get("schema") != "rattle-ronin-install-preflight-v1":
+        raise PreflightError("Unsupported original install plan schema.")
+    if (
+        original_plan.get("read_only") is not True
+        or original_plan.get("writes_authorized") is not False
+        or original_plan.get("destructive_operations_performed") is not False
+    ):
+        raise PreflightError("Original plan does not preserve dry-run safety invariants.")
+
+    original_target = original_plan.get("target")
+    if not isinstance(original_target, dict):
+        raise PreflightError("Original plan target identity is missing or malformed.")
+    target_path = original_target.get("path")
+    token = original_plan.get("target_confirmation_token")
+    if not isinstance(target_path, str) or not isinstance(token, str) or not token:
+        raise PreflightError("Original target path or confirmation token is missing.")
+    minimum_size_bytes = original_plan.get("minimum_size_bytes")
+    if (
+        not isinstance(minimum_size_bytes, int)
+        or isinstance(minimum_size_bytes, bool)
+        or minimum_size_bytes <= 0
+    ):
+        raise PreflightError("Original plan minimum target size is missing or invalid.")
+
+    current_plan = build_install_plan(
+        fresh_inventory,
+        target_path,
+        minimum_size_bytes,
+    )
+    if (
+        original_target != current_plan["target"]
+        or token != current_plan["target_confirmation_token"]
+        or original_plan.get("proposed_partitions") != current_plan["proposed_partitions"]
+    ):
+        raise PreflightError(
+            "Target identity or proposed layout changed since the original plan; refusing revalidation."
+        )
+
+    return {
+        "schema": "rattle-ronin-install-revalidation-v1",
+        "status": "REVALIDATED_PLAN_ONLY_REQUIRES_OPERATOR_CONFIRMATION",
+        "read_only": True,
+        "writes_authorized": False,
+        "destructive_operations_performed": False,
+        "identity_unchanged": True,
+        "target": current_plan["target"],
+        "target_confirmation_token": current_plan["target_confirmation_token"],
+        "mount_namespace_count": fresh_inventory["mount_namespace_count"],
+        "operator_warning": (
+            "Revalidation is a read-only snapshot, not write authorization. "
+            "No device has been opened, partitioned, formatted, mounted, or modified."
+        ),
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Generate a dry-run install plan for one explicitly selected disk."
     )
     parser.add_argument("--inventory", required=True, type=Path, help="JSON from rattle_disk_inventory.py --json")
-    parser.add_argument("--target", required=True, help="Exact whole-disk path, e.g. /dev/vdb")
+    parser.add_argument("--target", help="Exact whole-disk path, e.g. /dev/vdb")
+    parser.add_argument(
+        "--revalidate-plan",
+        type=Path,
+        help="rebuild a read-only plan from fresh inventory and compare its target identity",
+    )
     parser.add_argument(
         "--minimum-size-gib",
         type=positive_finite_gib,
@@ -195,11 +325,17 @@ def main() -> int:
     args = parser.parse_args()
     try:
         inventory = json.loads(args.inventory.read_text(encoding="utf-8"))
-        plan = build_install_plan(
-            inventory,
-            args.target,
-            int(args.minimum_size_gib * GIB),
-        )
+        if args.revalidate_plan:
+            original_plan = json.loads(args.revalidate_plan.read_text(encoding="utf-8"))
+            plan = revalidate_install_plan(original_plan, inventory)
+        else:
+            if not args.target:
+                parser.error("--target is required unless --revalidate-plan is supplied")
+            plan = build_install_plan(
+                inventory,
+                args.target,
+                int(args.minimum_size_gib * GIB),
+            )
     except (OSError, json.JSONDecodeError, PreflightError) as exc:
         parser.exit(2, f"PRECHECK_REFUSED: {exc}\n")
 

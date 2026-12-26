@@ -85,6 +85,59 @@ def parse_mountinfo(path: Path) -> list[dict[str, str]]:
     return parse_mountinfo_status(path)[0]
 
 
+def collect_mountinfo_namespaces(proc_root: Path) -> tuple[list[dict[str, str]], bool, int]:
+    """Collect mount tables from every visible process mount namespace.
+
+    Processes that disappear during enumeration are ignored. Any namespace
+    that remains visible but cannot be inspected makes the result incomplete;
+    callers must fail closed rather than treating an unseen mount as absent.
+    """
+    mounts: list[dict[str, str]] = []
+    seen_namespaces: set[tuple[int, int]] = set()
+    complete = True
+    try:
+        process_dirs = sorted(
+            (entry for entry in proc_root.iterdir() if entry.name.isdigit()),
+            key=lambda entry: int(entry.name),
+        )
+    except OSError:
+        return mounts, False, 0
+
+    for process_dir in process_dirs:
+        namespace_path = process_dir / "ns" / "mnt"
+        mountinfo_path = process_dir / "mountinfo"
+        try:
+            namespace_stat = namespace_path.stat()
+        except FileNotFoundError:
+            # The process may have exited between /proc enumeration and stat.
+            if not process_dir.exists():
+                continue
+            complete = False
+            continue
+        except OSError:
+            complete = False
+            continue
+
+        namespace_key = (namespace_stat.st_dev, namespace_stat.st_ino)
+        if namespace_key in seen_namespaces:
+            continue
+        seen_namespaces.add(namespace_key)
+
+        namespace_mounts, resolved = parse_mountinfo_status(mountinfo_path)
+        if not resolved:
+            # A process can exit between stat() and reading mountinfo.
+            if not process_dir.exists():
+                seen_namespaces.discard(namespace_key)
+                continue
+            complete = False
+            continue
+        mounts.extend(namespace_mounts)
+
+    if not seen_namespaces:
+        complete = False
+    return mounts, complete, len(seen_namespaces)
+
+
 def parse_swaps(path: Path) -> set[str] | None:
     try:
         lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
@@ -193,8 +246,17 @@ def build_inventory(
     sys_block: Path,
     mountinfo_path: Path,
     swaps_path: Path,
+    proc_root: Path | None = None,
 ) -> dict[str, Any]:
-    mounts, mountinfo_resolved = parse_mountinfo_status(mountinfo_path)
+    if proc_root is None:
+        mounts, mountinfo_resolved = parse_mountinfo_status(mountinfo_path)
+        mount_namespace_count = 1 if mountinfo_resolved else 0
+        # A caller-supplied single mountinfo file is useful for isolated tests,
+        # but cannot prove that other visible namespaces were inspected.
+        mount_namespace_inventory_complete = False
+    else:
+        mounts, mountinfo_resolved, mount_namespace_count = collect_mountinfo_namespaces(proc_root)
+        mount_namespace_inventory_complete = mountinfo_resolved
     swaps = parse_swaps(swaps_path)
     mountpoints_by_dev: dict[str, list[str]] = {}
     root_devs: set[str] = set()
@@ -409,12 +471,15 @@ def main() -> int:
         description="Read-only block-device inventory; this command never changes disks."
     )
     parser.add_argument("--sys-block", type=Path, default=Path("/sys/block"))
-    parser.add_argument("--mountinfo", type=Path, default=Path("/proc/self/mountinfo"))
+    parser.add_argument("--mountinfo", type=Path, default=Path("/proc/self/mountinfo"),
+                        help="single mountinfo file for isolated tests; production uses --proc-root")
+    parser.add_argument("--proc-root", type=Path, default=Path("/proc"),
+                        help="procfs root; inspect every visible process mount namespace")
     parser.add_argument("--swaps", type=Path, default=Path("/proc/swaps"))
     parser.add_argument("--json", action="store_true", help="emit machine-readable JSON")
     args = parser.parse_args()
 
-    inventory = build_inventory(args.sys_block, args.mountinfo, args.swaps)
+    inventory = build_inventory(args.sys_block, args.mountinfo, args.swaps, args.proc_root)
     if args.json:
         print(json.dumps(inventory, indent=2, sort_keys=True))
     else:

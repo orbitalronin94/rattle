@@ -386,3 +386,33 @@ All new or modified active documentation must be maintained fully in Spanish and
 **Un sistema no es mejor porque lo digamos. Es mejor cuando cualquiera puede reproducir la prueba.**
 
 **A system is not better because we say so. It is better when anyone can reproduce the test.**
+
+
+## Estado de integración C3 — 2026-12-24 / C3 integration status — 2026-12-24
+
+### Español
+
+La PR #62 integra en una rama apilada sobre el HEAD C3-B actualizado un pipeline de imagen instalable **basada en archivo**, no un instalador de discos físicos. Incluye construcción del rootfs Alpine 3.25, imagen GPT/UEFI con ESP FAT32 y root ext4, manifiesto y checksums, aprovisionamiento interactivo del primer usuario, root bloqueado, validación de doas y smoke QEMU/OVMF con DHCP, persistencia y apagado limpio.
+
+El preflight C3-B rechaza estados de disco desconocidos y el caso de `/proc/swaps` ilegible conserva el rechazo seguro sin provocar una excepción. La PR #62 añade compilación y ejecución de las suites de inventario y preflight al workflow de imagen.
+
+**Estado:** integración en revisión como draft; el HEAD exacto todavía no tiene ejecuciones de Actions ni checks. No se afirma que la imagen se haya construido ni arrancado en este HEAD. No hay escritura a discos físicos, instalador destructivo, recovery media, actualizaciones ni rollback implementados. No declarar C3 completo.
+
+### English
+
+PR #62 integrates a **file-backed** install-image pipeline on a stacked branch based on the updated C3-B head; it is not a physical-disk installer. It includes an Alpine 3.25 rootfs build, a GPT/UEFI image with a FAT32 ESP and ext4 root, manifest and checksums, interactive first-user provisioning, locked root, authenticated doas validation, and QEMU/OVMF smoke coverage for DHCP, persistence, and clean shutdown.
+
+C3-B preflight rejects unknown disk states, and an unreadable `/proc/swaps` source remains fail-closed without raising an exception. PR #62 adds the inventory and preflight suites to the image workflow.
+
+**Status:** integration under review as a draft; the exact head has no Actions runs or checks yet. The image has not been claimed as built or booted on this head. Physical-disk writes, a destructive installer, recovery media, updates, and rollback are not implemented. C3 is not complete.
+
+## C3 safety update — mount namespaces / Actualización de seguridad C3 — namespaces (2026-12-24)
+
+**ES:** El inventario de discos ahora agrega los montajes de todos los namespaces de los procesos visibles en /proc, deduplicados por inode de namespace. Si no puede leer un namespace visible o su tabla está malformada, el inventario queda incompleto y el preflight rechaza el destino. Se incorporan regresiones para montajes desde otro namespace y fallos de enumeración. Esta instantánea no ve procesos ocultos por hidepid, PID namespaces externos ni cambios posteriores; todavía no autoriza escrituras físicas.
+
+**EN:** Disk inventory now aggregates mounts from all process namespaces visible in /proc, deduplicated by namespace inode. If a visible namespace cannot be read or its table is malformed, inventory is incomplete and preflight refuses the target. Regressions cover mounts from another namespace and enumeration failures. This snapshot cannot see processes hidden by hidepid, external PID namespaces, or later changes; it does not authorize physical writes.
+
+**ES:** El preflight también exige un contador positivo de namespaces inspeccionados; el modo de prueba con un único mountinfo nunca se considera cobertura completa. **EN:** Preflight also requires a positive inspected-namespace count; the single-mountinfo test mode is never considered complete coverage.
+
+
+**ES:** El preflight incorpora revalidación read-only del plan contra un inventario fresco. La huella de confirmación ahora liga ruta, major:minor, WWID/serie, modelo, tamaño, transporte, condición extraíble y geometría de particiones; cambios de identidad/layout o uso montado/swap invalidan la revalidación. No autoriza escrituras. **EN:** Preflight now supports read-only revalidation against a fresh inventory. The confirmation fingerprint binds path, major:minor, WWID/serial, model, size, transport, removable state, and partition geometry; identity/layout changes or mounted/swap use invalidate revalidation. It does not authorize writes.

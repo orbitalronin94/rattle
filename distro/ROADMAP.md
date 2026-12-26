@@ -323,3 +323,55 @@ C5 continúa como trabajo transversal: no se pospone hasta el final. C6 y C7 pue
 | C0/C8 benchmarks | Run 50486091982: Alpine 423.379 ms, Rattle 541.905 ms; paired speedup 0.9075, wins 4–6. Docker lifecycle only; images not equivalent, no winner / Run 50486091982: Alpine 423.379 ms, Rattle 541.905 ms; paired speedup 0.9075, wins 4–6. Solo ciclo Docker; imágenes no equivalentes, sin ganador |
 
 **Siguiente acción ejecutable / Next executable action:** revisar y fusionar PR #30; revisar los diseños C3/C5 de PR #31; después implementar C3 en incrementos con pruebas de disco destino y recuperación, y convertir el threat model C5 en controles verificables. / Review and merge PR #30; review the C3/C5 designs in PR #31; then implement C3 in increments with target-disk and recovery tests, and turn the C5 threat model into verifiable controls.
+
+
+## 5. Integración C3-B + C3-C / C3-B + C3-C integration (2026-12-24)
+
+### Español
+
+La PR draft #62 (`integration/c3-b-c3-c-installable-image`) está apilada sobre el HEAD C3-B `79f59d0c899b233fd644e61aff7394b2913ebb30`. Recupera la implementación limpia de imagen C3-C y añade al workflow de imagen las pruebas unitarias de inventario y preflight.
+
+Alcance incorporado: rootfs Alpine 3.25 reproducible, imagen GPT/UEFI file-backed, ESP FAT32, root ext4, manifiesto/checksums, validación de rutas de salida, primer usuario interactivo, root bloqueado, doas autenticado y pruebas QEMU/OVMF de DHCP, marcador persistente y apagado limpio.
+
+**No equivale a un instalador de disco físico.** No escribe dispositivos de bloque y no implementa todavía selección destructiva de destino, revalidación anti-hotplug justo antes de escribir, recuperación independiente, backup/restore, actualización transaccional ni rollback.
+
+Validación exact-head `40d8a2a44256f7936a17cca3ce5ef63105f2fa34`: cero workflow runs de tipo `pull_request` y `push`; estado combinado sin checks. El workflow contiene los pasos de compilación y pruebas, pero aún no se han ejecutado. La PR #62 permanece draft y no se ha fusionado.
+
+C3-B conserva además la corrección del caso `/proc/swaps` ilegible: el inventario marca el backing como no resuelto y utiliza un conjunto vacío solo para evitar una excepción al etiquetar dispositivos; el preflight continúa rechazando el plan. Este comportamiento está cubierto por una regresión existente, pendiente de ejecución CI en el HEAD correspondiente.
+
+**Siguiente trabajo:** obtener CI exact-head; corregir cualquier fallo; probar la imagen construida en cuatro ciclos independientes; reconciliar la rama con futuros cambios de C3-B; después implementar el instalador físico y recovery como etapas separadas, con barreras de escritura y pruebas destructivas aisladas sobre dispositivos loop desechables.
+
+### English
+
+Draft PR #62 (`integration/c3-b-c3-c-installable-image`) is stacked on C3-B head `79f59d0c899b233fd644e61aff7394b2913ebb30`. It brings the clean C3-C image implementation forward and adds inventory and preflight unit tests to the image workflow.
+
+Included scope: reproducible Alpine 3.25 rootfs, file-backed GPT/UEFI image, FAT32 ESP, ext4 root, manifest/checksums, output-path validation, interactive first user, locked root, authenticated doas, and QEMU/OVMF checks for DHCP, persistent marker, and clean shutdown.
+
+**This is not a physical-disk installer.** It does not write block devices and does not yet implement destructive target selection, pre-write anti-hotplug revalidation, independent recovery, backup/restore, transactional updates, or rollback.
+
+Exact-head validation for `40d8a2a44256f7936a17cca3ce5ef63105f2fa34`: zero `pull_request` and `push` workflow runs; combined status has no checks. The workflow contains build and test steps, but they have not run yet. PR #62 remains draft and has not been merged.
+
+C3-B also retains the fix for unreadable `/proc/swaps`: inventory marks backing resolution as unknown and uses an empty lookup set only to avoid a device-labeling exception; preflight continues to reject the plan. An existing regression covers this behavior, pending CI execution on the relevant head.
+
+**Next work:** obtain exact-head CI; fix any failures; boot the built image for four independent cycles; reconcile this branch with future C3-B changes; then implement physical installation and recovery as separate stages, with write barriers and destructive tests isolated to disposable loop devices.
+
+## C3 safety increment — cross-namespace mount detection / Incremento C3 — detección entre namespaces (2026-12-24)
+
+### Español
+
+El inventario ya no depende únicamente de /proc/self/mountinfo en la ejecución normal: recorre namespaces mnt de los procesos visibles en /proc, deduplica por inode y agrega montajes. Si un namespace visible no se puede leer o su tabla no valida, mount_namespace_inventory_complete=false; el preflight falla cerrado. Se añaden tests para un disco montado desde un segundo namespace y para una tabla malformada. El workflow de imagen ejecuta estas suites y también se dispara en push a main cuando cambian los ficheros de inventario/preflight.
+
+Límite: la enumeración es una instantánea del procfs visible; no descubre procesos ocultos por hidepid, PID namespaces fuera del entorno ni cambios concurrentes posteriores. Aún no se permite apply ni escritura física. La CI exact-head debe demostrar el comportamiento antes de avanzar.
+
+### English
+
+Normal inventory execution no longer relies solely on /proc/self/mountinfo: it scans mnt namespaces for processes visible in /proc, deduplicates by inode, and aggregates mounts. If a visible namespace cannot be read or its table fails validation, mount_namespace_inventory_complete=false; preflight fails closed. Tests cover a disk mounted from a second namespace and a malformed table. The image workflow runs these suites and also triggers on pushes to main when inventory/preflight files change.
+
+Limit: enumeration is a snapshot of visible procfs; it cannot discover processes hidden by hidepid, PID namespaces outside the environment, or concurrent later changes. Apply and physical writes remain disabled. Exact-head CI must demonstrate this behavior before proceeding.
+
+**ES:** El preflight valida tanto el booleano de cobertura como el contador positivo de namespaces; los valores ausentes, cero, negativos o mal tipados se rechazan. El modo de prueba de mountinfo único marca cobertura incompleta. **EN:** Preflight validates both the completeness boolean and a positive namespace count; missing, zero, negative, or wrong-typed values are rejected. Single-mountinfo test mode marks coverage incomplete.
+
+
+### Revalidación previa / Pre-write revalidation prototype
+
+**ES:** Se añade una función y CLI read-only para reconstruir el plan con inventario fresco y comparar identidad, token y layout. La huella incluye major:minor, WWID/serie, modelo, tamaño, transporte, removibilidad y geometría de todas las particiones existentes. Cambios, particiones nuevas, flags de uso, identidad alterada o inventario de namespaces incompleto implican rechazo. La salida sigue con writes_authorized=false; no existe apply. **EN:** A read-only function and CLI now rebuild the plan from fresh inventory and compare identity, token, and layout. The fingerprint includes major:minor, WWID/serial, model, size, transport, removable state, and all existing partition geometry. Changes, new partitions, use flags, altered identity, or incomplete namespace inventory are refused. Output remains writes_authorized=false; no apply exists.
