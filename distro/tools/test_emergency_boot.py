@@ -43,6 +43,9 @@ def main() -> int:
     image = Path(os.environ.get("RONIN_DISK_IMAGE", "rattle-ronin-installable-uefi.img")).resolve()
     if not image.is_file():
         raise SystemExit(f"install image not found: {image}")
+    media_type = os.environ.get("RONIN_RECOVERY_MEDIA", "disk")
+    if media_type not in ("disk", "iso"):
+        raise SystemExit("RONIN_RECOVERY_MEDIA must be disk or iso")
     qemu = shutil.which("qemu-system-x86_64")
     if not qemu:
         raise SystemExit("qemu-system-x86_64 is not installed")
@@ -66,7 +69,8 @@ def main() -> int:
 
     result = {
         "schema": "rattle-ronin-recovery-initramfs-boot-v1",
-        "scope": "disposable-qemu-snapshot-initramfs-shell-before-installed-root-mount",
+        "scope": "standalone-iso-initramfs-shell" if media_type == "iso" else "install-disk-initramfs-shell-before-installed-root-mount",
+        "boot_media": media_type,
         "image": image.name,
         "image_sha256": digest.hexdigest(),
         "firmware": str(code),
@@ -85,12 +89,17 @@ def main() -> int:
                 qemu, "-machine", "pc,accel=tcg", "-m", "1024", "-smp", "2",
                 "-drive", f"if=pflash,format=raw,readonly=on,file={code}",
                 "-drive", f"if=pflash,format=raw,file={vars_copy}",
-                "-drive", f"if=none,id=disk,format=raw,file={image}",
-                "-device", "virtio-blk-pci,drive=disk",
                 "-display", "none", "-monitor", "none",
                 "-serial", f"unix:{serial_socket},server=on,wait=off",
                 "-no-reboot", "-snapshot", "-nic", "none",
             ]
+            if media_type == "disk":
+                cmd.extend([
+                    "-drive", f"if=none,id=disk,format=raw,file={image}",
+                    "-device", "virtio-blk-pci,drive=disk",
+                ])
+            else:
+                cmd.extend(["-cdrom", str(image), "-boot", "order=d"])
             with qemu_path_out.open("wb") as qemu_log, serial_path_out.open("wb") as serial_log:
                 proc = subprocess.Popen(cmd, stdout=qemu_log, stderr=subprocess.STDOUT)
                 try:
@@ -137,8 +146,12 @@ def main() -> int:
                             b"elif grep -E -q '^[^ ]+ /proc proc([, ]|$)' /proc/mounts && "
                             b"grep -E -q '^[^ ]+ /sys sysfs([, ]|$)' /proc/mounts && "
                             b"grep -E -q '^[^ ]+ /dev devtmpfs([, ]|$)' /proc/mounts && "
-                            b"[ -b /dev/vda ] && [ -e /sys/block/vda/size ] && "
-                            b"[ \"$(wc -l < /proc/swaps)\" -eq 1 ]; "
+                            + (
+                                b"[ -b /dev/vda ] && [ -e /sys/block/vda/size ] && "
+                                if media_type == "disk"
+                                else b"[ ! -b /dev/vda ] && [ ! -e /sys/block/vda ] && "
+                            )
+                            + b"[ \"$(wc -l < /proc/swaps)\" -eq 1 ]; "
                             b"then echo RONIN_RECOVERY_INITRAMFS_OK; "
                             b"else echo RONIN_RECOVERY_ENVIRONMENT_FAIL; fi\n"
                         )
