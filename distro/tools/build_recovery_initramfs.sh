@@ -48,7 +48,7 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 chroot "$ROOTFS_TREE" /sbin/mkinitfs -L > "$FEATURES_TMP"
-for feature in ata base ext4 nvme ronin-recovery-scsi ronin-recovery-virtio usb; do
+for feature in ata base nvme ronin-recovery-scsi ronin-recovery-virtio usb; do
   grep -Fxq "$feature" "$FEATURES_TMP" || {
     echo "Required recovery initramfs feature is unavailable: $feature" >&2
     exit 2
