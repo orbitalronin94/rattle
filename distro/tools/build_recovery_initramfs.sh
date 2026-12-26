@@ -64,7 +64,7 @@ for feature in ata nvme ronin-recovery-base ronin-recovery-scsi ronin-recovery-v
 done
 
 chroot "$ROOTFS_TREE" /sbin/mkinitfs \
-  -F "ata base ext4 nvme ronin-recovery-scsi ronin-recovery-virtio usb" \
+  -F "ata nvme ronin-recovery-base ronin-recovery-scsi ronin-recovery-virtio usb" \
   -i /usr/local/sbin/rattle-recovery-init \
   -o /boot/initramfs-recovery-virt "$KERNEL_VERSION"
 [ -s "$ROOTFS_TREE/boot/initramfs-recovery-virt" ] || {
