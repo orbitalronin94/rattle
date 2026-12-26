@@ -97,5 +97,7 @@ grep -Fq 'initramfs-recovery-virt' "$BUILDER"
 grep -Fq 'STANDALONE_RECOVERY_ISO_CONTENT_AND_HASHES_OK' "$WORKFLOW"
 grep -Fq 'RATTLE-RECOVERY-MANIFEST.txt' "$WORKFLOW"
 grep -Fq 'xorriso -osirrox on -indev out/rattle-ronin-recovery.iso' "$WORKFLOW"
+grep -Fq 'out/recovery-iso-inspection/manifest.txt' "$WORKFLOW"
+grep -Fq 'out/recovery-iso-inspection/grub.cfg' "$WORKFLOW"
 
 echo "RATTLE_RECOVERY_INIT_SAFETY_TESTS_OK"
