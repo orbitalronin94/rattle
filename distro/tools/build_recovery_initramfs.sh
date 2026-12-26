@@ -37,6 +37,14 @@ cat > "$ROOTFS_TREE/etc/mkinitfs/features.d/ronin-recovery-virtio.modules" <<'EO
 kernel/drivers/block/virtio*
 kernel/drivers/virtio
 EOF
+# Avoid Alpine's broad base feature (loop, simpledrm, overlayfs) and include
+# only the command/runtime files required by this serial-only recovery init.
+cat > "$ROOTFS_TREE/etc/mkinitfs/features.d/ronin-recovery-base.files" <<'EOF'
+/bin/busybox
+/bin/sh
+/sbin/modprobe
+/etc/modprobe.d/*.conf
+EOF
 # Avoid Alpine's broad scsi feature, which also bundles iSCSI-over-network modules.
 cat > "$ROOTFS_TREE/etc/mkinitfs/features.d/ronin-recovery-scsi.modules" <<'EOF'
 kernel/drivers/scsi/sd_mod.ko*
@@ -48,7 +56,7 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 chroot "$ROOTFS_TREE" /sbin/mkinitfs -L > "$FEATURES_TMP"
-for feature in ata base nvme ronin-recovery-scsi ronin-recovery-virtio usb; do
+for feature in ata nvme ronin-recovery-base ronin-recovery-scsi ronin-recovery-virtio usb; do
   grep -Fxq "$feature" "$FEATURES_TMP" || {
     echo "Required recovery initramfs feature is unavailable: $feature" >&2
     exit 2
