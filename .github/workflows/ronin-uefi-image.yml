@@ -36,7 +36,6 @@ on:
       - "distro/tools/build_recovery_initramfs.sh"
       - "distro/tools/build_recovery_iso.sh"
       - "distro/tools/test_recovery_iso_output_paths.sh"
-      - "distro/tools/test_recovery_iso_output_paths.sh"
       - "distro/tools/rattle-recovery-init.sh"
       - "distro/tools/test_recovery_init_safety.sh"
       - "distro/tools/test_emergency_boot.py"
