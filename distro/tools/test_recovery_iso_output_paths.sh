@@ -43,7 +43,7 @@ expect_refused outside "$TMP/outside.iso"
 
 # The default output must still resolve correctly when OUT_DIR is relative.
 mkdir -p "$TMP/relative-out"
-printf '%s\\n' 'keep-default-iso' > "$TMP/relative-out/rattle-ronin-recovery.iso"
+printf '%s\n' 'keep-default-iso' > "$TMP/relative-out/rattle-ronin-recovery.iso"
 if (cd "$TMP" && ROOTFS_TREE="$ROOTFS" OUT_DIR="relative-out" sh "$BUILDER") >"$TMP/default.log" 2>&1; then
   echo "expected default recovery ISO path to refuse existing output" >&2
   exit 1
