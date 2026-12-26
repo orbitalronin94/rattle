@@ -1,6 +1,7 @@
 name: Rattle Ronin — build and boot UEFI disk
 
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - "distro/tools/build_alpine_rootfs.sh"
@@ -8,6 +9,14 @@ on:
       - "distro/tools/test_firstboot_user.sh"
       - "distro/tools/build_uefi_disk.sh"
       - "distro/tools/build_installable_image.sh"
+      - "distro/tools/build_recovery_initramfs.sh"
+      - "distro/tools/build_recovery_iso.sh"
+      - "distro/tools/test_recovery_iso_output_paths.sh"
+      - "distro/tools/rattle-recovery-init.sh"
+      - "distro/tools/test_recovery_init_safety.sh"
+      - "distro/tools/backup_restore_image.py"
+      - "distro/tools/test_backup_restore_image.py"
+      - "distro/tools/test_emergency_boot.py"
       - "distro/tools/test_installable_image_output_paths.sh"
       - "distro/tools/test_rootfs_output_paths.sh"
       - "distro/tools/rattle_uefi_smoke.py"
@@ -26,6 +35,14 @@ on:
       - "distro/tools/test_firstboot_user.sh"
       - "distro/tools/build_uefi_disk.sh"
       - "distro/tools/build_installable_image.sh"
+      - "distro/tools/build_recovery_initramfs.sh"
+      - "distro/tools/build_recovery_iso.sh"
+      - "distro/tools/test_recovery_iso_output_paths.sh"
+      - "distro/tools/rattle-recovery-init.sh"
+      - "distro/tools/test_recovery_init_safety.sh"
+      - "distro/tools/backup_restore_image.py"
+      - "distro/tools/test_backup_restore_image.py"
+      - "distro/tools/test_emergency_boot.py"
       - "distro/tools/test_installable_image_output_paths.sh"
       - "distro/tools/test_rootfs_output_paths.sh"
       - "distro/tools/rattle_uefi_smoke.py"
@@ -138,14 +155,14 @@ jobs:
           retention-days: 30
 
   build-install-image:
-    name: Build file-backed GPT/UEFI install image
+    name: Build file-backed GPT/UEFI install image and standalone recovery ISO
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     container:
       image: alpine:3.25
     steps:
       - name: Install build, filesystem and EFI tools
-        run: apk add --no-cache alpine-sdk cargo rust bash coreutils tar gzip python3 git grub-efi mtools dosfstools e2fsprogs util-linux
+        run: apk add --no-cache alpine-sdk cargo rust bash coreutils tar gzip python3 git grub-efi mtools dosfstools e2fsprogs util-linux xorriso grub-bios
       - name: Checkout
         uses: actions/checkout@v4
       - name: Static validation and C3 safety regressions
@@ -157,6 +174,16 @@ jobs:
           sh -n distro/tools/test_firstboot_user.sh
           sh distro/tools/test_firstboot_user.sh
           sh -n distro/tools/build_installable_image.sh
+          sh -n distro/tools/build_recovery_initramfs.sh
+          sh -n distro/tools/build_recovery_iso.sh
+          sh -n distro/tools/test_recovery_iso_output_paths.sh
+          sh distro/tools/test_recovery_iso_output_paths.sh
+          sh -n distro/tools/rattle-recovery-init.sh
+          sh -n distro/tools/test_recovery_init_safety.sh
+          sh distro/tools/test_recovery_init_safety.sh
+          python3 -m py_compile distro/tools/backup_restore_image.py distro/tools/test_backup_restore_image.py
+          python3 -m unittest -v distro/tools/test_backup_restore_image.py
+          python3 -m py_compile distro/tools/test_emergency_boot.py
           sh -n distro/tools/test_installable_image_output_paths.sh
           python3 -m py_compile distro/tools/rattle_uefi_smoke.py distro/tools/rattle_disk_inventory.py distro/tools/test_disk_inventory.py distro/tools/rattle_install_preflight.py distro/tools/test_install_preflight.py
           python3 -m unittest -v distro/tools/test_disk_inventory.py distro/tools/test_install_preflight.py
@@ -194,8 +221,59 @@ jobs:
           assert re.search(r"size=\s*1048576\b", table), f"Expected 512 MiB ESP partition in sfdisk dump:\\n{table}"
           assert "root=ext4" in manifest, f"Missing ext4 root manifest entry:\\n{manifest}"
           assert "writes=regular image file only" in manifest, f"Unsafe write scope not recorded:\\n{manifest}"
+          assert "recovery_initramfs=initramfs-recovery-virt" in manifest, "Missing dedicated recovery initramfs"
+          assert re.search(r"^recovery_initramfs_sha256=[0-9a-f]{64}$", manifest, re.M), "Missing recovery initramfs SHA-256"
+          assert re.search(r"^recovery_init_script_sha256=[0-9a-f]{64}$", manifest, re.M), "Missing recovery init script SHA-256"
           print("INSTALL_IMAGE_LAYOUT_ASSERTIONS_OK")
           PY
+      - name: Build standalone recovery ISO from rootfs tree
+        env:
+          ROOTFS_TREE: ${{ github.workspace }}/out/rootfs
+          OUT_DIR: ${{ github.workspace }}/out
+          RECOVERY_ISO: ${{ github.workspace }}/out/rattle-ronin-recovery.iso
+        run: |
+          sh distro/tools/build_recovery_iso.sh
+          xorriso -indev out/rattle-ronin-recovery.iso -toc
+          mkdir -p out/recovery-iso-inspection
+          xorriso -osirrox on -indev out/rattle-ronin-recovery.iso -extract /boot/vmlinuz-virt out/recovery-iso-inspection/vmlinuz-virt
+          xorriso -osirrox on -indev out/rattle-ronin-recovery.iso -extract /boot/initramfs-recovery-virt out/recovery-iso-inspection/initramfs-recovery-virt
+          xorriso -osirrox on -indev out/rattle-ronin-recovery.iso -extract /RATTLE-RECOVERY-MANIFEST.txt out/recovery-iso-inspection/manifest.txt
+          xorriso -osirrox on -indev out/rattle-ronin-recovery.iso -extract /boot/grub/grub.cfg out/recovery-iso-inspection/grub.cfg
+          python3 - <<'PY'
+          from hashlib import sha256
+          from pathlib import Path
+          inspection = Path("out/recovery-iso-inspection")
+          manifest = dict(
+              line.split("=", 1)
+              for line in (inspection / "manifest.txt").read_text().splitlines()
+              if "=" in line
+          )
+          digest = lambda path: sha256(Path(path).read_bytes()).hexdigest()
+          assert manifest.get("schema") == "rattle-ronin-standalone-recovery-iso-v1"
+          assert manifest.get("boot") == "UEFI+BIOS via GRUB rescue ISO"
+          assert manifest.get("init") == "rdinit:/init"
+          assert "no root=" in manifest.get("installed_root", "")
+          assert manifest.get("disk_writes", "").startswith("none;")
+          assert manifest.get("network", "").startswith("not configured;")
+          assert digest(inspection / "vmlinuz-virt") == manifest.get("kernel_sha256")
+          assert digest(inspection / "initramfs-recovery-virt") == manifest.get("initramfs_sha256")
+          assert digest("distro/tools/rattle-recovery-init.sh") == manifest.get("init_script_sha256")
+          grub = (inspection / "grub.cfg").read_text()
+          assert "rdinit=/init" in grub and "root=" not in grub
+          print("STANDALONE_RECOVERY_ISO_CONTENT_AND_HASHES_OK")
+          PY
+          (cd out && sha256sum rattle-ronin-recovery.iso > recovery-iso-SHA256SUMS)
+      - name: Upload standalone recovery ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: rattle-ronin-standalone-recovery-iso
+          path: |
+            out/rattle-ronin-recovery.iso
+            out/recovery-iso-SHA256SUMS
+            out/recovery-iso-inspection/manifest.txt
+            out/recovery-iso-inspection/grub.cfg
+          if-no-files-found: error
+          retention-days: 30
       - name: Upload install image
         uses: actions/upload-artifact@v4
         with:
@@ -206,6 +284,130 @@ jobs:
             out/install-image-manifest.txt
             out/install-image-SHA256SUMS
           if-no-files-found: error
+          retention-days: 30
+
+
+  boot-recovery-iso:
+    name: Boot standalone recovery ISO without installed disk
+    runs-on: ubuntu-24.04
+    needs: build-install-image
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Download standalone recovery ISO
+        uses: actions/download-artifact@v4
+        with:
+          name: rattle-ronin-standalone-recovery-iso
+          path: image
+      - name: Verify recovery ISO checksum
+        run: |
+          cd image
+          sha256sum -c recovery-iso-SHA256SUMS
+      - name: Install QEMU and OVMF
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf
+      - name: Boot standalone ISO without any installed disk
+        env:
+          RONIN_DISK_IMAGE: image/rattle-ronin-recovery.iso
+          RONIN_RECOVERY_MEDIA: iso
+          RONIN_EMERGENCY_EVIDENCE: artifacts/recovery-iso-boot.json
+          RONIN_EMERGENCY_SERIAL_LOG: artifacts/recovery-iso-serial.log
+          RONIN_EMERGENCY_QEMU_LOG: artifacts/recovery-iso-qemu.log
+        run: python3 distro/tools/test_emergency_boot.py
+      - name: Upload standalone recovery boot evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rattle-ronin-standalone-recovery-boot-evidence
+          path: |
+            artifacts/recovery-iso-boot.json
+            artifacts/recovery-iso-serial.log
+            artifacts/recovery-iso-qemu.log
+          if-no-files-found: warn
+          retention-days: 30
+
+  boot-recovery-iso-bios:
+    name: Boot standalone recovery ISO under SeaBIOS without installed disk
+    runs-on: ubuntu-24.04
+    needs: build-install-image
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Download standalone recovery ISO
+        uses: actions/download-artifact@v4
+        with:
+          name: rattle-ronin-standalone-recovery-iso
+          path: image
+      - name: Verify recovery ISO checksum
+        run: |
+          cd image
+          sha256sum -c recovery-iso-SHA256SUMS
+      - name: Install QEMU and SeaBIOS
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 seabios
+      - name: Boot standalone ISO without any installed disk
+        env:
+          RONIN_DISK_IMAGE: image/rattle-ronin-recovery.iso
+          RONIN_RECOVERY_MEDIA: iso
+          RONIN_FIRMWARE: bios
+          RONIN_EMERGENCY_EVIDENCE: artifacts/recovery-iso-bios-boot.json
+          RONIN_EMERGENCY_SERIAL_LOG: artifacts/recovery-iso-bios-serial.log
+          RONIN_EMERGENCY_QEMU_LOG: artifacts/recovery-iso-bios-qemu.log
+        run: python3 distro/tools/test_emergency_boot.py
+      - name: Upload standalone BIOS recovery boot evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rattle-ronin-standalone-recovery-bios-boot-evidence
+          path: |
+            artifacts/recovery-iso-bios-boot.json
+            artifacts/recovery-iso-bios-serial.log
+            artifacts/recovery-iso-bios-qemu.log
+          if-no-files-found: warn
+          retention-days: 30
+
+  boot-emergency-image:
+    name: Boot initramfs rescue shell; verify installed root stays unmounted
+    runs-on: ubuntu-24.04
+    needs: build-install-image
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Download install image
+        uses: actions/download-artifact@v4
+        with:
+          name: rattle-ronin-installable-uefi-image
+          path: image
+      - name: Verify install image checksum
+        run: |
+          cd image
+          sha256sum -c install-image-SHA256SUMS
+      - name: Install QEMU and OVMF
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf
+      - name: Boot recovery menu entry and verify no installed-root mount
+        env:
+          RONIN_DISK_IMAGE: image/rattle-ronin-installable-uefi.img
+          RONIN_EMERGENCY_EVIDENCE: artifacts/emergency-boot.json
+          RONIN_EMERGENCY_SERIAL_LOG: artifacts/emergency-serial.log
+          RONIN_EMERGENCY_QEMU_LOG: artifacts/emergency-qemu.log
+        run: python3 distro/tools/test_emergency_boot.py
+      - name: Upload emergency boot evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rattle-ronin-emergency-boot-evidence
+          path: |
+            artifacts/emergency-boot.json
+            artifacts/emergency-serial.log
+            artifacts/emergency-qemu.log
+          if-no-files-found: warn
           retention-days: 30
 
   boot-install-image:

@@ -50,223 +50,76 @@ python distro/tools/rattle_install_preflight.py --inventory /tmp/disks.json --ta
 
 The output declares `writes_authorized=false` and `destructive_operations_performed=false`. The token is not accepted yet, there is no apply mode, and no partitioning or formatting tool is invoked. The 4 GiB minimum is provisional, not a final hardware recommendation.
 
-## Non-goals / Fuera de alcance
+## Dedicated recovery initramfs / Initramfs de rescate dedicado (2026-12-26)
 
-- No convertir el disco de laboratorio de 1 GiB en una recomendación de dimensionamiento de producción.
-- No añadir dual boot, cifrado completo, Secure Boot, TPM, RAID, LVM, Btrfs, ZFS ni particionado avanzado en la primera versión.
-- No instalar ni modificar Android; Android ARM64 permanece como línea separada.
-- No prometer compatibilidad con hardware físico antes de probarlo.
-- No implementar actualizaciones transaccionales ni rollback del sistema: eso pertenece a C4.
+**ES:** El builder genera `/boot/initramfs-recovery-virt` mediante Alpine `mkinitfs -i /usr/local/sbin/rattle-recovery-init`. Es un segundo initramfs distinto del normal y contiene el script versionado `distro/tools/rattle-recovery-init.sh` como `/init`. La stanza GRUB usa `rdinit=/init`, carga `/initramfs-recovery-virt` y no contiene ningún argumento `root=`; el builder extrae la stanza y falla si detecta uno.
 
-- No convertir el disco de laboratorio de 1 GiB en una recomendación de tamaño para producción.
-- No añadir dual boot, cifrado completo, Secure Boot, TPM, RAID, LVM, Btrfs, ZFS ni particionado avanzado en la primera versión.
-- No instalar ni modificar Android; Android ARM64 sigue siendo una línea separada.
-- No prometer compatibilidad con hardware físico antes de probarlo.
-- No implementar actualizaciones transaccionales ni rollback del sistema: eso pertenece a C4.
+El init de rescate:
+- monta `proc`, `sysfs` y `devtmpfs`;
+- carga módulos de almacenamiento con features acotadas: virtio solo para bloque y SCSI solo `sd_mod`, evitando `virtio_net` e iSCSI sobre red;
+- ejecuta `mdev -s` y enumera dispositivos de `/sys/block`;
+- abre una shell local privilegiada;
+- no localiza ni monta el root instalado, no activa swap, no configura red, no ejecuta fsck, no formatea ni escribe discos.
 
-## Proposed installation flow / Flujo de instalación propuesto
+**Límites:** es independiente del rootfs instalado, pero comparte ESP/disco y kernel. No arranca si la partición EFI, el kernel o el initramfs de rescate están dañados. El ISO externo se genera mediante `build_recovery_iso.sh` (sección posterior), pero aún no se ha validado con QEMU; no hay escritor USB, backup/restore ni reparación. Las escrituras siguen deshabilitadas.
 
-### 1. Preflight and target selection / Preflight y selección
+**EN:** The builder creates `/boot/initramfs-recovery-virt` with Alpine `mkinitfs -i /usr/local/sbin/rattle-recovery-init`. It is a second initramfs, separate from the normal one, and contains the versioned `distro/tools/rattle-recovery-init.sh` as `/init`. The GRUB stanza uses `rdinit=/init`, loads `/initramfs-recovery-virt`, and contains no `root=` argument; the builder extracts the stanza and fails if it finds one.
 
-1. Require an explicit block-device path; never infer a target from the current root disk or choose the first disk automatically.
-2. Enumerate disks and partitions using stable metadata: path, model, serial, size, transport, read-only state, mountpoints, swap use, and current system/boot backing devices.
-3. Refuse by default if the target or any child partition is mounted, used as swap, backs the running system, or is read-only. Require a separate recovery workflow for exceptional cases.
-4. Display the complete target identity and every partition that will be erased or created.
-5. Require the operator to type a confirmation token derived from the exact device path plus serial/size. A generic `y` is insufficient.
-6. Re-check the target identity immediately before the first write to prevent device renumbering or hot-plug races.
-7. Acquire an exclusive installer lock and log the plan without secrets.
+The recovery init mounts `proc`, `sysfs`, and `devtmpfs`; loads storage modules using restricted features: virtio block only and SCSI `sd_mod` only, excluding `virtio_net` and network iSCSI; runs `mdev -s` and lists devices from `/sys/block`; then opens a privileged local shell. It does not locate or mount the installed root, activate swap, configure networking, run fsck, format, or write disks.
 
-1. Exigir una ruta explícita de dispositivo de bloques; nunca inferir el destino a partir del disco raíz ni elegir automáticamente el primer disco.
-2. Enumerar discos y particiones con metadatos estables: ruta, modelo, serie, tamaño, transporte, estado read-only, puntos de montaje, uso como swap y dispositivos que respaldan el sistema/arranque actual.
-3. Rechazar por defecto si el destino o una partición hija está montada, se usa como swap, respalda el sistema en ejecución o es read-only. Los casos excepcionales requieren un flujo de recuperación separado.
-4. Mostrar la identidad completa del destino y cada partición que se borrará o creará.
-5. Exigir que el operador escriba un token de confirmación derivado de la ruta exacta del dispositivo y de su serie/tamaño. Un `y` genérico no basta.
-6. Volver a comprobar la identidad del destino justo antes de la primera escritura para evitar carreras por renumeración o hot-plug.
-7. Adquirir un bloqueo exclusivo del instalador y registrar el plan sin secretos.
+**Limits:** it is independent of the installed rootfs but shares the ESP/disk and kernel. It cannot boot if the EFI partition, kernel, or recovery initramfs is damaged. A separate external ISO is generated by `build_recovery_iso.sh` (see below) but has not yet been validated in QEMU; there is no USB writer, backup/restore, or repair capability. Writes remain disabled.
 
-### 2. Partition and format / Particionado y formato
+## Recovery initramfs QEMU gate / Gate QEMU del initramfs de rescate
 
-**Initial proposal, subject to VM tests / Propuesta inicial, sujeta a pruebas VM:**
+**ES:** El job QEMU usa OVMF, snapshot y `-nic none`. El test espera `RONIN_RECOVERY_INIT_READY`, alcanza la shell y comprueba que `/proc`, `/sys` y `/dev` son proc/sysfs/devtmpfs, que no hay ningún montaje ext4 y que `/proc/swaps` no contiene entradas activas. JSON y logs se conservan incluso ante fallo. El test UEFI y el test BIOS del ISO están implementados; ninguno se ha ejecutado con éxito en el HEAD actual.
 
-| Partition | Proposed layout | Purpose |
-|---|---|---|
-| EFI System Partition | 512 MiB, FAT32, GPT ESP type | EFI bootloader, kernel, initramfs |
-| Root | Remaining space, ext4, GPT Linux filesystem type | Alpine rootfs and system state |
+**EN:** The QEMU job uses OVMF, snapshot mode, and `-nic none`. The test waits for `RONIN_RECOVERY_INIT_READY`, reaches the shell, and checks that `/proc`, `/sys`, and `/dev` are proc/sysfs/devtmpfs, that no ext4 filesystem is mounted, and that `/proc/swaps` has no active entries and QEMU's virtio disk appears as `/dev/vda`. JSON and logs are retained on failure. The UEFI test and standalone-ISO BIOS test are implemented; neither has passed on the current HEAD.
 
-- Use GPT and unique partition GUIDs.
-- Generate filesystem UUIDs at install time; do not reuse the laboratory UUID.
-- Keep a single root filesystem initially; revisit separate /home or /var only with measured operational need.
-- Create an fstab using UUIDs, not volatile /dev/sdX names.
-- Check minimum target size before any destructive operation; reject undersized targets before partitioning.
 
-| Partición | Diseño propuesto | Propósito |
-|---|---|---|
-| EFI System Partition | 512 MiB, FAT32, tipo GPT ESP | Bootloader EFI, kernel e initramfs |
-| Root | Espacio restante, ext4, tipo GPT Linux filesystem | Rootfs Alpine y estado del sistema |
+### Recovery initramfs build contract hardening / Endurecimiento del contrato de construcción del initramfs (2026-12-26)
 
-- Usar GPT y GUID únicos de partición.
-- Generar UUID de sistema de archivos en cada instalación; no reutilizar el UUID de laboratorio.
-- Mantener inicialmente un único filesystem raíz; reconsiderar /home o /var separados solo con necesidad operativa medida.
-- Crear fstab con UUID, no nombres volátiles /dev/sdX.
-- Comprobar el tamaño mínimo antes de cualquier operación destructiva; rechazar destinos insuficientes antes de particionar.
+**ES:** El rootfs builder declara ahora `mkinitfs` como dependencia explícita en lugar de depender de que llegue transitivamente con el paquete del kernel. El init de rescate crea `/dev/console` y `/dev/null` antes de montar devtmpfs y los restaura después, para que los fallos tempranos sigan siendo visibles por consola serie. Se añade `distro/tools/test_recovery_init_safety.sh`: comprueba sintaxis POSIX, limita los montajes a proc/sysfs/devtmpfs y rechaza comandos de descubrimiento de root, swap, red, reparación o particionado. También verifica las features acotadas de virtio y SCSI, y que no se incorporen `virtio_net` ni `iscsi_tcp`. El job de construcción ejecuta esta prueba estática. La prueba dinámica QEMU sigue pendiente.
 
-### 3. Install verified rootfs / Instalar rootfs verificado
+**EN:** The rootfs builder now declares `mkinitfs` as an explicit dependency instead of relying on it being pulled in transitively by the kernel package. The recovery init creates `/dev/console` and `/dev/null` before mounting devtmpfs and restores them afterwards so early failures remain visible on the serial console. A new `distro/tools/test_recovery_init_safety.sh` checks POSIX shell syntax, limits mounts to proc/sysfs/devtmpfs, and rejects root-discovery, swap, networking, repair, and partitioning commands. It also verifies the storage-only virtio and SCSI features and ensures neither `virtio_net` nor `iscsi_tcp` is included. The image-build job runs this static test. Dynamic QEMU execution is still pending.
 
-1. Accept a local rootfs artifact or a pinned release artifact; no unpinned `latest` downloads.
-2. Verify SHA-256 (and later release signature) before extraction.
-3. Verify the manifest, architecture, Alpine release, package list, RONIN Core version, and expected C2 policy.
-4. Extract with ownership, numeric IDs, permissions, symlinks, and hardlinks preserved.
-5. Generate target-specific fstab, kernel command line, initramfs configuration, and bootloader entries.
-6. Install the EFI fallback path and verify all referenced files exist.
-7. Re-read the target partition table and filesystem UUIDs; compare them with fstab and boot entries before reboot.
+**ES:** El workflow `.github/workflows/ronin-uefi-image.yml` incorpora también `workflow_dispatch` para poder lanzar manualmente toda la matriz de construcción, arranque y rescate sobre el HEAD elegido desde GitHub Actions. Esto no sustituye los eventos automáticos ni equivale a una ejecución: el resultado debe comprobarse en el SHA exacto.
 
-1. Aceptar un artefacto rootfs local o un artefacto de release fijado; nunca descargar `latest` sin fijar.
-2. Verificar SHA-256 (y más adelante firma de release) antes de extraer.
-3. Verificar manifiesto, arquitectura, versión Alpine, paquetes, versión RONIN Core y política C2 esperada.
-4. Extraer preservando propietarios, IDs numéricos, permisos, enlaces simbólicos y hardlinks.
-5. Generar fstab, cmdline del kernel, configuración initramfs y entradas del bootloader específicas del destino.
-6. Instalar la ruta EFI fallback y verificar que existen todos los ficheros referenciados.
-7. Volver a leer tabla de particiones y UUID; compararlos con fstab y entradas de arranque antes del reboot.
+**EN:** The `.github/workflows/ronin-uefi-image.yml` workflow also exposes `workflow_dispatch`, allowing a maintainer to manually run the complete build, boot, and recovery matrix against a selected HEAD from GitHub Actions. This does not replace automatic triggers or count as a run; results must be checked against the exact SHA.
 
-### 4. Post-install verification / Verificación posterior
 
-- Verify GPT, ESP type, FAT32, ext4, UUIDs, fstab, kernel command line, EFI loader, kernel, and initramfs.
-- Boot under OVMF/QEMU from the installed target, not from the build directory.
-- Verify DHCP, hostname, first-user wizard, non-root login, authenticated doas, RONIN Core, and clean shutdown.
-- Repeat installation from a blank target at least ten times across two independent runner environments before calling it reproducible.
-- Keep physical hardware support marked NOT TESTED until a real device passes the matrix.
+### Standalone recovery ISO / ISO de rescate autónoma (2026-12-26)
 
-- Verificar GPT, tipo ESP, FAT32, ext4, UUID, fstab, cmdline del kernel, loader EFI, kernel e initramfs.
-- Arrancar bajo OVMF/QEMU desde el destino instalado, no desde el directorio de build.
-- Verificar DHCP, hostname, asistente de primer usuario, login no-root, doas autenticado, RONIN Core y apagado limpio.
-- Repetir la instalación desde un destino vacío al menos diez veces en dos entornos de runner independientes antes de declararla reproducible.
-- Mantener soporte de hardware físico como NOT TESTED hasta que un dispositivo real supere la matriz.
+**ES:** Se ha extraído la generación del initramfs a `distro/tools/build_recovery_initramfs.sh`, compartida por la imagen instalable y el nuevo `distro/tools/build_recovery_iso.sh`. Este último empaqueta el kernel `linux-virt` y el initramfs de rescate en un ISO GRUB híbrido BIOS/UEFI, sin rootfs instalado ni disco interno conectado. El ISO incluye `RATTLE-RECOVERY-MANIFEST.txt` con hashes de kernel, initramfs y script de init. El workflow construye el ISO, verifica su estructura con xorriso y añade jobs QEMU/OVMF y SeaBIOS que lo arrancan sin adjuntar ningún disco; el test comprueba pseudo-filesystems, ausencia de ext4 y swap, y ausencia de `/dev/vda`. El ISO es un artefacto externo de arranque, no una recuperación validada todavía: construcción y arranque exact-head siguen pendientes de ejecución real.
 
-## Current inventory safety scope / Alcance actual de seguridad del inventario
+**EN:** Recovery initramfs generation is now shared by `distro/tools/build_recovery_initramfs.sh`, used by both the installable disk image and the new `distro/tools/build_recovery_iso.sh`. The latter packages the `linux-virt` kernel and recovery initramfs into a hybrid BIOS/UEFI GRUB ISO, requiring neither the installed rootfs nor an attached internal disk. The ISO includes `RATTLE-RECOVERY-MANIFEST.txt` with kernel, initramfs, and init-script hashes. The workflow builds the ISO, inspects it with xorriso, and adds QEMU/OVMF and SeaBIOS jobs that boot it without attaching any disk; the test checks pseudo-filesystems, absence of ext4 and swap, and absence of `/dev/vda`. This is an external boot artifact, not yet a validated recovery medium: exact-HEAD build and boot execution remain pending.
 
-**ES:** Los dispositivos virtuales dm/md/loop/ram/zram no aparecen como discos destino. El inventario sigue sus slaves para identificar los discos físicos que respaldan root/boot/swap y registra los holders de cada disco y partición. El preflight rechaza cualquier target con holders, estado de holders desconocido o partición con holders; así no se ofrece un PV de LVM ni un miembro RAID como disco vacío. El alcance de montaje sigue limitado al namespace actual y debe ampliarse antes de habilitar escrituras.
+**ES:** Como el init personalizado sustituye a `initramfs-init` de Alpine, ejecuta primero `/bin/busybox --install -s` para reconstruir los enlaces de applets que el init estándar crea antes de usar `mkdir`, `mount`, `mdev`, etc. La prueba estática exige este paso.
 
-**EN:** Virtual dm/md/loop/ram/zram devices are not exposed as target disks. The inventory follows their slaves to identify physical disks backing root/boot/swap and records holders on each disk and partition. Preflight rejects any target with holders, unknown holder state, or a partition with holders; this prevents an LVM PV or RAID member from being presented as an empty disk. Mount inspection remains limited to the current namespace and must be expanded before enabling writes.
+**EN:** Because the custom init replaces Alpine's `initramfs-init`, it first runs `/bin/busybox --install -s` to recreate the applet symlinks that Alpine's standard init normally installs before invoking commands such as `mkdir`, `mount`, and `mdev`. The static safety test requires this step.
 
-## Recovery design / Diseño de recuperación
+**ES:** La shell de rescate añade inventario de particiones estrictamente de solo lectura mediante `/sys/block/*/*/partition` y `/proc/partitions`, mostrando número, sectores, major:minor y flag read-only. También informa de disponibilidad de módulos de almacenamiento y de los atributos sysfs expuestos WWID, serie, fabricante, modelo y transporte. Se ha eliminado `mdev -s`: devtmpfs publica los nodos al registrar los controladores y no necesitamos ejecutar reglas ni helpers de hotplug para enumerar dispositivos.
 
-### Recovery environment / Entorno de rescate
+**EN:** The rescue shell now reports a strictly read-only partition inventory through `/sys/block/*/*/partition` and `/proc/partitions`, including partition number, sectors, major:minor, and read-only flag. It also reports storage-module availability and exposed sysfs WWID, serial, vendor, model, and transport attributes. `mdev -s` was removed: devtmpfs publishes device nodes as drivers register, and the recovery path does not need to execute hotplug rules or helpers to enumerate storage.
 
-- Recovery must boot independently of the installed root filesystem (separate rescue media or a separately verified boot entry).
-- The first recovery action mounts installed filesystems read-only; write access requires an explicit repair action.
-- Never run fsck on a mounted filesystem. Unmount and verify the target device before repair.
-- Provide read-only diagnostics for GPT, filesystems, UUIDs, fstab, boot entries, logs, package database, and C2 account policy.
-- Keep the installed root account locked. Recovery access policy must be designed separately; do not silently unlock root or create a shared rescue password.
+**ES:** Se ha retirado también la feature `ext4` del initramfs de rescate: la shell no monta ningún sistema de archivos instalado y no necesita cargar controladores de filesystem para enumerar discos/particiones. El conjunto de módulos queda limitado a ATA/base/NVMe/USB, virtio de bloque y SCSI `sd_mod`; el manifiesto de la imagen refleja exactamente ese conjunto.
 
-- La recuperación debe arrancar independientemente del filesystem raíz instalado (medio de rescate separado o entrada de arranque separada y verificada).
-- La primera acción monta los filesystems instalados en solo lectura; escribir requiere una acción de reparación explícita.
-- Nunca ejecutar fsck sobre un filesystem montado. Desmontar y verificar el dispositivo destino antes de reparar.
-- Proporcionar diagnósticos de solo lectura para GPT, filesystems, UUID, fstab, entradas de arranque, logs, base de paquetes y política de cuenta C2.
-- Mantener bloqueada la cuenta root instalada. La política de acceso al rescate debe diseñarse por separado; no desbloquear root ni crear una contraseña de rescate compartida silenciosamente.
+**EN:** The recovery initramfs no longer includes the `ext4` feature: the shell never mounts an installed filesystem and does not need filesystem drivers to enumerate disks and partitions. Its module set is limited to ATA/base/NVMe/USB, virtio block, and SCSI `sd_mod`; the install-image manifest records that exact set.
 
-### Backup and restore / Copia y restauración
+**ES:** Afinamos todavía más el initramfs: ya no activa la feature general `base`, que añade módulos loop, simpledrm y overlayfs. Se sustituye por `ronin-recovery-base.files`, que incorpora solo BusyBox, `/bin/sh`, `modprobe` y configuración de módulos. La feature `ext4` también queda fuera. El objetivo es que el rescate serial no cargue drivers de filesystem, loop ni gráficos que no necesita.
 
-- Backups must identify source device, destination, timestamp, filesystem type, and included paths.
-- Use checksums per archive/chunk and verify them before restore.
-- Refuse restore when source and target identity are ambiguous or overlap.
-- Preserve numeric ownership, ACLs/xattrs where supported, permissions, symlinks, and hardlinks.
-- Test restore onto a blank VM disk and compare file manifests and checksums.
-- Backups are not encrypted by default in this design; encryption and key handling require a separate decision before production use.
+**EN:** The initramfs is now narrower: it no longer enables Alpine's general `base` feature, which adds loop, simpledrm, and overlayfs modules. It uses `ronin-recovery-base.files` instead, containing only BusyBox, `/bin/sh`, `modprobe`, and module configuration. The `ext4` feature is also excluded. The serial recovery environment therefore avoids unnecessary filesystem, loop, and graphics drivers.
 
-- Las copias deben identificar dispositivo origen, destino, fecha, tipo de filesystem y rutas incluidas.
-- Usar checksums por archivo/chunk y verificarlos antes de restaurar.
-- Rechazar restauraciones si la identidad de origen y destino es ambigua o se solapan.
-- Preservar propietarios numéricos, ACL/xattrs cuando estén soportados, permisos, enlaces simbólicos y hardlinks.
-- Probar restauración sobre un disco VM vacío y comparar manifiestos de ficheros y checksums.
-- El diseño no cifra las copias por defecto; cifrado y gestión de claves requieren una decisión separada antes de producción.
+**ES:** El job de construcción ya no se limita a listar el TOC del ISO: extrae kernel, initramfs, manifiesto y GRUB config desde el ISO recién generado, verifica los SHA-256 del kernel/initramfs contra el manifiesto y compara el hash del script de init con el checkout. También comprueba que GRUB contiene `rdinit=/init` y no contiene `root=`. La prueba estática exige que este gate de contenido/hash esté conectado al workflow.
 
-## Failure-injection matrix / Matriz de fallos inducidos
+**EN:** The build job no longer stops at listing the ISO table of contents: it extracts the kernel, initramfs, manifest, and GRUB config from the generated ISO, verifies kernel/initramfs SHA-256 values against the embedded manifest, and checks the init-script hash against the checkout. It also asserts that GRUB contains `rdinit=/init` and no `root=`. The static test requires this content/hash gate to be wired into the workflow.
 
-| Scenario | Required behavior |
-|---|---|
-| No target supplied | Exit without writes |
-| Wrong confirmation token | Exit without writes |
-| Target is current system/boot disk | Refuse |
-| Target or child partition mounted / swap active | Refuse |
-| Device identity changes after preflight | Abort before writing |
-| Insufficient disk space | Refuse before partitioning |
-| Rootfs checksum/manifest mismatch | Refuse extraction |
-| Power loss during partition/format/copy/bootloader | Report incomplete state; never claim success |
-| Missing kernel/initramfs/EFI loader | Fail verification; do not reboot |
-| Corrupt root filesystem | Recovery starts read-only; fsck only when unmounted |
-| Backup checksum mismatch | Refuse restore |
+**ES:** El artefacto de CI publica también el manifiesto extraído del ISO y su `grub.cfg`, además de la imagen y su checksum, para que la evidencia de construcción pueda auditarse sin volver a generar el medio.
 
-| Escenario | Comportamiento requerido |
-|---|---|
-| No se indica destino | Salir sin escribir |
-| Token de confirmación incorrecto | Salir sin escribir |
-| El destino es el disco del sistema/arranque actual | Rechazar |
-| Destino o partición hija montada / swap activo | Rechazar |
-| Cambia identidad del dispositivo tras preflight | Abortar antes de escribir |
-| Espacio insuficiente | Rechazar antes de particionar |
-| Checksum/manifiesto rootfs incorrecto | Rechazar extracción |
-| Corte durante particionado/formato/copia/bootloader | Informar estado incompleto; nunca declarar éxito |
-| Falta kernel/initramfs/loader EFI | Fallar verificación; no reiniciar |
-| Filesystem raíz corrupto | Rescate comienza read-only; fsck solo desmontado |
-| Checksum de backup incorrecto | Rechazar restauración |
+**EN:** CI now also publishes the manifest extracted from the ISO and its `grub.cfg`, alongside the image and checksum, so build evidence can be audited without rebuilding the medium.
 
-## Acceptance gates / Gates de aceptación
 
-1. No writes occur before explicit target confirmation.
-2. A test disk is the only modified device when multiple disks are attached.
-3. Ten blank-disk VM installations pass all structural and boot checks.
-4. At least five interrupted-installation cases fail safely and are diagnosable.
-5. Recovery can inspect, back up, restore, and verify a filesystem on a separate VM disk.
-6. No password, private key, or secret appears in logs or artifacts.
-7. C2 invariants remain intact after install and restore.
-8. The documentation and operator prompts are complete in Spanish and English.
+### File-backed image backup and restore / Backup y restauración de imágenes (2026-12-26)
 
-1. No se escribe antes de confirmar explícitamente el destino.
-2. Con varios discos conectados, solo se modifica el disco de prueba.
-3. Diez instalaciones VM desde disco vacío superan las comprobaciones estructurales y de arranque.
-4. Al menos cinco interrupciones de instalación fallan de forma segura y son diagnosticables.
-5. El rescate puede inspeccionar, copiar, restaurar y verificar un filesystem en otro disco VM.
-6. Ninguna contraseña, clave privada o secreto aparece en logs o artefactos.
-7. Las invariantes C2 se conservan tras instalar y restaurar.
-8. Documentación y prompts del operador están completos en castellano e inglés.
+**ES:** `distro/tools/backup_restore_image.py` ofrece `backup`, `verify` y `restore` exclusivamente para imágenes que sean archivos regulares. El backup usa un directorio nuevo privado (0700), payload y manifiesto con tamaño/SHA-256; la copia se hace por bloques de 8 MiB, detecta cambios del origen y verifica el resultado. La restauración valida el backup antes de copiar a un temporal privado (0600), escribe mediante descriptor ya abierto sin ventana de unlink/recreación, vuelve a comprobar tamaño/hash y publica con enlace duro atómico que falla si el destino ya existe. Se rechazan symlinks, directorios, dispositivos y rutas `/dev`; nunca se escribe en discos físicos. Hay 14 métodos de prueba definidos para integridad, manipulación, symlinks, no-sobrescritura, origen no regular, imagen vacía y cruce del límite de bloque. El workflow contiene `py_compile` y `unittest`, pero esos métodos aún necesitan ejecutarse en Actions sobre el HEAD exacto.
 
-## Decisions still open / Decisiones pendientes
-
-- Whether to keep one root partition or add separate /home or /var.
-- Rescue boot medium and authentication policy.
-- Backup format, compression, encryption, and key custody.
-- Whether to support BIOS/legacy boot (not in initial target).
-- Minimum disk size and supported firmware matrix.
-- Physical hardware validation scope.
-
-- Mantener una única partición root o añadir /home o /var separados.
-- Medio de arranque de rescate y política de autenticación.
-- Formato de backup, compresión, cifrado y custodia de claves.
-- Soporte BIOS/legacy (fuera del objetivo inicial).
-- Tamaño mínimo de disco y matriz de firmware soportada.
-- Alcance de validación en hardware físico.
-
-## Scope warning / Advertencia de alcance
-
-C3 is design-only in this PR. No installer, rescue image, backup tool, or destructive disk writer is implemented. The current 1 GiB GPT/UEFI image remains a laboratory artifact.
-
-C3 es solo diseño en esta PR. No se implementa instalador, imagen de rescate, herramienta de backup ni escritor destructivo de discos. La imagen GPT/UEFI actual de 1 GiB sigue siendo un artefacto de laboratorio.
-
-## Mount namespace inventory hardening / Endurecimiento de namespaces de montaje (2026-12-24)
-
-**ES:** La implementación de inventario recorre /proc/[pid]/ns/mnt y /proc/[pid]/mountinfo, deduplica namespaces por (st_dev, st_ino) y agrega los montajes observados. Un proceso que desaparece durante el recorrido se omite; un namespace todavía visible pero inaccesible o con tabla inválida marca el inventario como incompleto. El JSON expone mount_namespace_inventory_complete y mount_namespace_count; el preflight exige explícitamente el primero en true. Se añaden regresiones para un disco montado desde otro namespace y para una inspección incompleta.
-
-**Límite importante:** “completo” significa todos los namespaces de procesos visibles desde ese procfs en el instante de la lectura. No detecta procesos ocultos por hidepid, otros PID namespaces fuera del contenedor ni montajes que aparezcan después de la instantánea. Antes de habilitar escrituras físicas hará falta revalidar identidad/uso justo antes del primer write, bloquear carreras y documentar el modelo de privilegios. No existe aún modo apply.
-
-**EN:** The inventory walks /proc/[pid]/ns/mnt and /proc/[pid]/mountinfo, deduplicates namespaces by (st_dev, st_ino), and aggregates observed mounts. A process that exits during enumeration is skipped; a still-visible namespace that is inaccessible or has an invalid table marks the inventory incomplete. JSON exposes mount_namespace_inventory_complete and mount_namespace_count; preflight explicitly requires the former to be true. Regressions cover a disk mounted from another namespace and an incomplete scan.
-
-**Important limit:** “complete” means all process namespaces visible through that procfs at snapshot time. It cannot detect processes hidden by hidepid, other PID namespaces outside a container, or mounts created after the snapshot. Before physical writes are enabled, target identity/use must be revalidated immediately before the first write, races must be controlled, and the privilege model documented. There is still no apply mode.
-**ES — endurecimiento adicional:** el modo de prueba que recibe un único fichero mountinfo no puede marcar la cobertura de namespaces como completa. El preflight exige además un contador entero positivo de namespaces inspeccionados; ausente, cero, negativo o de tipo incorrecto implica rechazo.
-
-**EN — additional hardening:** the test mode that receives one mountinfo file cannot mark namespace coverage complete. Preflight also requires a positive integer count of inspected namespaces; missing, zero, negative, or wrong-typed values are rejected.
-
-## Read-only revalidation checkpoint / Punto de revalidación read-only
-
-**ES:** `rattle_install_preflight.py --revalidate-plan PLAN.json --inventory FRESH.json` reconstruye el plan y compara la identidad y el layout contra el snapshot inicial. El token incluye major:minor, WWID/serie, modelo, tamaño, transporte, removibilidad y geometría de particiones existentes. Una partición nueva, cambio de dispositivo, cambio de removibilidad, uso montado/swap o inventario incompleto hace fallar la revalidación. La salida nunca autoriza escrituras. Este mecanismo reduce carreras entre planificación y revisión, pero no sustituye un último chequeo atómico en el límite de escritura ni resuelve procesos ocultos o namespaces fuera del procfs visible.
-
-**EN:** `rattle_install_preflight.py --revalidate-plan PLAN.json --inventory FRESH.json` rebuilds the plan and compares identity and layout with the original snapshot. The token binds major:minor, WWID/serial, model, size, transport, removable state, and existing partition geometry. A new partition, device change, removable-state change, mounted/swap use, or incomplete inventory fails revalidation. The result never authorizes writes. This reduces races between planning and review but does not replace a final atomic check at the write boundary or resolve hidden processes/namespaces outside visible procfs.
+**EN:** `distro/tools/backup_restore_image.py` provides `backup`, `verify`, and `restore` exclusively for regular-file images. Backups use a new private directory (0700), payload, and size/SHA-256 manifest; copying uses 8 MiB chunks, detects source changes, and verifies the result. Restore verifies the backup before copying into a private temporary file (0600), writes through the already-open descriptor to avoid an unlink/recreate race, rechecks size/hash, and atomically publishes with a hard link that fails if the destination exists. Symlinks, directories, devices, and `/dev` paths are rejected; physical disks are never written. Fourteen test methods are defined for integrity, tampering, symlinks, no-overwrite, non-regular sources, empty images, and chunk-boundary copying. The workflow includes `py_compile` and `unittest`, but these tests still require execution in Actions on the exact HEAD.
