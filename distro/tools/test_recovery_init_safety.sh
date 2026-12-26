@@ -63,7 +63,7 @@ grep -Fq 'ronin-recovery-virtio.modules' "$RECOVERY_BUILDER"
 grep -Fq 'kernel/drivers/block/virtio*' "$RECOVERY_BUILDER"
 grep -Fq 'ronin-recovery-scsi.modules' "$RECOVERY_BUILDER"
 grep -Fq 'kernel/drivers/scsi/sd_mod.ko*' "$RECOVERY_BUILDER"
-grep -Fq -- '-F "ata base ext4 nvme ronin-recovery-scsi ronin-recovery-virtio usb"' "$RECOVERY_BUILDER"
+grep -Fq -- '-F "ata base nvme ronin-recovery-scsi ronin-recovery-virtio usb"' "$RECOVERY_BUILDER"
 if grep -Eq -- '-F "[^"]*([[:space:]]|^)scsi([[:space:]]|")' "$RECOVERY_BUILDER"; then
   echo "Recovery must not enable Alpine's broad SCSI/iSCSI feature" >&2
   exit 1
