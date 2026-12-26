@@ -3,6 +3,7 @@
 # This writer only creates a NEW regular image file; it never opens block devices.
 set -eu
 
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 ROOTFS_DIR="${ROOTFS_DIR:-$PWD/out}"
 OUT_DIR="${OUT_DIR:-$PWD/out}"
 DISK_IMG="${DISK_IMG:-$OUT_DIR/rattle-ronin-installable-uefi.img}"
@@ -126,7 +127,7 @@ grep -q '^root:!:' "$STAGE/etc/shadow" || { echo "Staged root account is not loc
 # initramfs, this script never searches for or mounts the installed root.
 RECOVERY_INIT="$STAGE/usr/local/sbin/rattle-recovery-init"
 mkdir -p "$(dirname "$RECOVERY_INIT")"
-cp "$(dirname "$0")/rattle-recovery-init.sh" "$RECOVERY_INIT"
+cp "$SCRIPT_DIR/rattle-recovery-init.sh" "$RECOVERY_INIT"
 chmod 0755 "$RECOVERY_INIT"
 set -- "$STAGE"/lib/modules/*
 [ "$#" -eq 1 ] && [ -d "$1" ] || {
