@@ -140,14 +140,14 @@ KERNEL_VERSION="${1##*/}"
 }
 MKINITFS_FEATURES="$WORK_DIR/mkinitfs-features"
 chroot "$STAGE" /sbin/mkinitfs -L > "$MKINITFS_FEATURES"
-for feature in ata base ext4 scsi usb virtio; do
+for feature in ata base ext4 nvme scsi usb virtio; do
   grep -Fxq "$feature" "$MKINITFS_FEATURES" || {
     echo "Required recovery initramfs feature is unavailable: $feature" >&2
     exit 2
   }
 done
 chroot "$STAGE" /sbin/mkinitfs \
-  -F "ata base ext4 scsi usb virtio" \
+  -F "ata base ext4 nvme scsi usb virtio" \
   -i /usr/local/sbin/rattle-recovery-init \
   -o /boot/initramfs-recovery-virt "$KERNEL_VERSION"
 [ -s "$STAGE/boot/initramfs-recovery-virt" ] || {
