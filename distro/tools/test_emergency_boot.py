@@ -65,8 +65,8 @@ def main() -> int:
             digest.update(chunk)
 
     result = {
-        "schema": "rattle-ronin-emergency-boot-v1",
-        "scope": "disposable-qemu-snapshot-local-emergency-shell",
+        "schema": "rattle-ronin-recovery-initramfs-boot-v1",
+        "scope": "disposable-qemu-snapshot-initramfs-shell-before-installed-root-mount",
         "image": image.name,
         "image_sha256": digest.hexdigest(),
         "firmware": str(code),
@@ -123,26 +123,28 @@ def main() -> int:
                             timeout=90,
                         )
                         result["checks"]["emergency_shell_reached"] = True
+                        # rdinit must run from initramfs before the installed ext4 root is mounted.
+                        # Mount proc explicitly, then reject ext4 at / or /sysroot.
                         command = (
-                            b"if grep -E '^[^ ]+ / ext4 ro([, ]|$)' /proc/mounts >/dev/null; "
-                            b"then echo RONIN_EMERGENCY_ROOT_RO_OK; "
-                            b"else echo RONIN_EMERGENCY_ROOT_RO_FAIL; fi\n"
+                            b"if mount -t proc proc /proc 2>/dev/null && "
+                            b"grep -E '^[^ ]+ /(sysroot)? ext4([, ]|$)' /proc/mounts >/dev/null; "
+                            b"then echo RONIN_RECOVERY_ROOT_MOUNTED_FAIL; "
+                            b"else echo RONIN_RECOVERY_INITRAMFS_OK; fi\\n"
                         )
                         serial.sendall(command)
                         verification = receive_until(
                             serial, serial_log,
-                            rb"RONIN_EMERGENCY_ROOT_RO_(?:OK|FAIL)",
+                            rb"RONIN_RECOVERY_(?:INITRAMFS_OK|ROOT_MOUNTED_FAIL)",
                             timeout=20,
                         )
-                        result["checks"]["root_ext4_read_only"] = b"RONIN_EMERGENCY_ROOT_RO_OK" in verification
-                        result["checks"]["root_ext4_read_only_marker"] = (
-                            b"RONIN_EMERGENCY_ROOT_RO_OK" in verification
-                            and b"RONIN_EMERGENCY_ROOT_RO_FAIL" not in verification
+                        result["checks"]["installed_root_not_mounted"] = (
+                            b"RONIN_RECOVERY_INITRAMFS_OK" in verification
+                            and b"RONIN_RECOVERY_ROOT_MOUNTED_FAIL" not in verification
                         )
                         result["serial_tail"] = (menu_data + shell_data + verification)[-2000:].decode(
                             "utf-8", errors="replace"
                         )
-                        if not result["checks"]["root_ext4_read_only"]:
+                        if not result["checks"]["installed_root_not_mounted"]:
                             raise RuntimeError("emergency shell reached, but root ext4 was not read-only")
                 finally:
                     if proc.poll() is None:
