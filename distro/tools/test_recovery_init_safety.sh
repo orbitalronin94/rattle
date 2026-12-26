@@ -37,7 +37,19 @@ if grep -Eq '^[[:space:]]*modprobe[[:space:]].*(virtio_net|e1000|igb|ixgbe|r8169
 fi
 grep -Fq 'add alpine-base openrc linux-virt mkinitfs evtest doas' "$ROOTFS_BUILDER"
 RECOVERY_BUILDER="$ROOT/distro/tools/build_recovery_initramfs.sh"
+ISO_BUILDER="$ROOT/distro/tools/build_recovery_iso.sh"
 sh -n "$RECOVERY_BUILDER"
+sh -n "$ISO_BUILDER"
+grep -Fq 'grub-mkrescue' "$ISO_BUILDER"
+grep -Fq 'rdinit=/init console=tty0 console=ttyS0,115200n8' "$ISO_BUILDER"
+if grep -Eq '^[[:space:]]*linux .*root=' "$ISO_BUILDER"; then
+  echo "Standalone recovery ISO must not reference an installed root" >&2
+  exit 1
+fi
+if grep -E '^[[:space:]]*(dd|mkfs([.][[:alnum:]_-]+)?|sfdisk|fdisk|parted|wipefs|mount|umount)([[:space:]]|$)' "$ISO_BUILDER"; then
+  echo "Standalone ISO builder must not modify or mount block devices" >&2
+  exit 1
+fi
 grep -Fq 'ronin-recovery-virtio.modules' "$RECOVERY_BUILDER"
 grep -Fq 'kernel/drivers/block/virtio*' "$RECOVERY_BUILDER"
 grep -Fq -- '-F "ata base ext4 nvme ronin-recovery-virtio scsi usb"' "$RECOVERY_BUILDER"
