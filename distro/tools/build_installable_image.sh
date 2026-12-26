@@ -135,20 +135,27 @@ set -- "$STAGE"/lib/modules/*
   exit 2
 }
 KERNEL_VERSION="${1##*/}"
+# Keep the rescue initramfs storage-only: do not include Alpine's broad
+# virtio feature, which also bundles virtio network drivers.
+mkdir -p "$STAGE/etc/mkinitfs/features.d"
+cat > "$STAGE/etc/mkinitfs/features.d/ronin-recovery-virtio.modules" <<'EOF'
+kernel/drivers/block/virtio*
+kernel/drivers/virtio
+EOF
 [ -x "$STAGE/sbin/mkinitfs" ] || {
   echo "Alpine mkinitfs is missing from the target rootfs" >&2
   exit 2
 }
 MKINITFS_FEATURES="$WORK_DIR/mkinitfs-features"
 chroot "$STAGE" /sbin/mkinitfs -L > "$MKINITFS_FEATURES"
-for feature in ata base ext4 nvme scsi usb virtio; do
+for feature in ata base ext4 nvme ronin-recovery-virtio scsi usb; do
   grep -Fxq "$feature" "$MKINITFS_FEATURES" || {
     echo "Required recovery initramfs feature is unavailable: $feature" >&2
     exit 2
   }
 done
 chroot "$STAGE" /sbin/mkinitfs \
-  -F "ata base ext4 nvme scsi usb virtio" \
+  -F "ata base ext4 nvme ronin-recovery-virtio scsi usb" \
   -i /usr/local/sbin/rattle-recovery-init \
   -o /boot/initramfs-recovery-virt "$KERNEL_VERSION"
 [ -s "$STAGE/boot/initramfs-recovery-virt" ] || {
@@ -265,7 +272,7 @@ printf '%s\n' \
   "rootfs=verified Alpine 3.25 + OpenRC + musl + RONIN Core" \
   "firstboot=interactive local user; root locked; doas authenticated" \
   "recovery=dedicated custom initramfs; installed root is not mounted; shares kernel and ESP" \
-  "recovery_initramfs=initramfs-recovery-virt; init=rdinit:/init; features=ata,base,ext4,nvme,scsi,usb,virtio" \
+  "recovery_initramfs=initramfs-recovery-virt; init=rdinit:/init; features=ata,base,ext4,nvme,ronin-recovery-virtio,scsi,usb" \
   "recovery_initramfs_sha256=$RECOVERY_INITRAMFS_SHA256" \
   "recovery_init_script_sha256=$RECOVERY_INIT_SCRIPT_SHA256" \
   "writes=regular image file only; no block device opened" \
