@@ -70,11 +70,15 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-sh "$SCRIPT_DIR/build_recovery_initramfs.sh" "$ROOTFS_TREE"
+# Work on a private copy: the source rootfs tree remains unchanged on success or failure.
+ROOTFS_STAGE="$WORK_DIR/rootfs"
+mkdir -p "$ROOTFS_STAGE"
+cp -a "$ROOTFS_TREE/." "$ROOTFS_STAGE/"
+sh "$SCRIPT_DIR/build_recovery_initramfs.sh" "$ROOTFS_STAGE"
 ISO_ROOT="$WORK_DIR/iso"
 mkdir -p "$ISO_ROOT/boot/grub"
-cp "$ROOTFS_TREE/boot/vmlinuz-virt" "$ISO_ROOT/boot/vmlinuz-virt"
-cp "$ROOTFS_TREE/boot/initramfs-recovery-virt" "$ISO_ROOT/boot/initramfs-recovery-virt"
+cp "$ROOTFS_STAGE/boot/vmlinuz-virt" "$ISO_ROOT/boot/vmlinuz-virt"
+cp "$ROOTFS_STAGE/boot/initramfs-recovery-virt" "$ISO_ROOT/boot/initramfs-recovery-virt"
 
 KERNEL_SHA256="$(sha256sum "$ISO_ROOT/boot/vmlinuz-virt" | awk '{print $1}')"
 INITRAMFS_SHA256="$(sha256sum "$ISO_ROOT/boot/initramfs-recovery-virt" | awk '{print $1}')"
