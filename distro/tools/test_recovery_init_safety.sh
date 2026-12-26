@@ -66,7 +66,7 @@ grep -Fq '/bin/busybox' "$RECOVERY_BUILDER"
 grep -Fq '/sbin/modprobe' "$RECOVERY_BUILDER"
 grep -Fq 'ronin-recovery-scsi.modules' "$RECOVERY_BUILDER"
 grep -Fq 'kernel/drivers/scsi/sd_mod.ko*' "$RECOVERY_BUILDER"
-grep -Fq -- '-F "ata base nvme ronin-recovery-scsi ronin-recovery-virtio usb"' "$RECOVERY_BUILDER"
+grep -Fq -- '-F "ata nvme ronin-recovery-base ronin-recovery-scsi ronin-recovery-virtio usb"' "$RECOVERY_BUILDER"
 if grep -Eq -- '-F "[^"]*([[:space:]]|^)scsi([[:space:]]|")' "$RECOVERY_BUILDER"; then
   echo "Recovery must not enable Alpine's broad SCSI/iSCSI feature" >&2
   exit 1
