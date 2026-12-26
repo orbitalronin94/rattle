@@ -16,7 +16,7 @@ mkdir -p /proc /sys /dev
 [ -c /dev/console ] || mknod -m 600 /dev/console c 5 1 || exit 1
 [ -c /dev/null ] || mknod -m 666 /dev/null c 1 3 || exit 1
 mount -t sysfs -o noexec,nosuid,nodev sysfs /sys || fail "sysfs mount"
-mount -t devtmpfs -o exec,nosuid,mode=0755,size=2M devtmpfs /dev || fail "devtmpfs mount"
+mount -t devtmpfs -o exec,nosuid,mode=0755 devtmpfs /dev || fail "devtmpfs mount"
 [ -c /dev/console ] || mknod -m 600 /dev/console c 5 1 || fail "restore console device"
 [ -c /dev/null ] || mknod -m 666 /dev/null c 1 3 || fail "restore null device"
 mount -t proc -o noexec,nosuid,nodev proc /proc || fail "proc mount"
