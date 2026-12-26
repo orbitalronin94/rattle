@@ -167,12 +167,12 @@ menuentry "Rattle Ronin recovery initramfs shell (no root mount)" {
     initrd /initramfs-virt
 }
 EOF
-# Fail the image build if the emergency entry loses its read-only/no-service contract.
+# Fail the image build if the recovery entry can target the installed root.
 grep -Fq 'menuentry "Rattle Ronin recovery initramfs shell (no root mount)"' "$GRUB_CFG"
 grep -Fq 'rdinit=/bin/sh console=tty0 console=ttyS0,115200n8' "$GRUB_CFG"
 RECOVERY_ENTRY="$(sed -n '/menuentry "Rattle Ronin recovery initramfs shell (no root mount)"/,/^}/p' "$GRUB_CFG")"
 [ -n "$RECOVERY_ENTRY" ] || { echo "Recovery GRUB entry is missing" >&2; exit 2; }
-if printf '%s\\n' "$RECOVERY_ENTRY" | grep -Fq "root=UUID=$ROOT_UUID"; then
+if printf '%s\n' "$RECOVERY_ENTRY" | grep -Fq "root=UUID=$ROOT_UUID"; then
   echo "Recovery entry must not locate or mount the installed root filesystem" >&2
   exit 2
 fi
