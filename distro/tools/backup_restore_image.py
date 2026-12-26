@@ -8,7 +8,10 @@ import json
 import os
 import stat
 import tempfile
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 SCHEMA = "rattle-ronin-image-backup-v1"
 CHUNK = 8 * 1024 * 1024
@@ -167,6 +170,7 @@ def restore(directory: Path, destination: Path) -> dict:
     fd, temp_name = tempfile.mkstemp(prefix=".rattle-restore-", dir=parent)
     os.close(fd)
     temp = Path(temp_name)
+    temp.unlink()
     try:
         sha, size = copy_and_hash(directory / "disk.img", temp)
         if size != manifest["size_bytes"] or sha != manifest["sha256"]:
