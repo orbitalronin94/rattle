@@ -7,7 +7,7 @@ PATH=/sbin:/bin:/usr/sbin:/usr/bin
 export PATH
 
 fail() {
-  printf 'RONIN_RECOVERY_INIT_FAILED: %s\\n' "$1" >/dev/console 2>&1 || true
+  printf 'RONIN_RECOVERY_INIT_FAILED: %s\n' "$1" >/dev/console 2>&1 || true
   exec /bin/sh -i </dev/console >/dev/console 2>&1
 }
 
