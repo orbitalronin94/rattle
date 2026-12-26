@@ -27,6 +27,16 @@ def read_int(path: Path, default: int = 0) -> int:
         return default
 
 
+def read_bool_flag(path: Path) -> bool | None:
+    """Read a sysfs 0/1 safety flag; missing or malformed state stays unknown."""
+    value = read_text(path, "")
+    if value == "0":
+        return False
+    if value == "1":
+        return True
+    return None
+
+
 def unescape_mount_field(value: str) -> str:
     return (
         value.replace(r"\040", " ")
@@ -36,18 +46,29 @@ def unescape_mount_field(value: str) -> str:
     )
 
 
-def parse_mountinfo(path: Path) -> list[dict[str, str]]:
+def parse_mountinfo_status(path: Path) -> tuple[list[dict[str, str]], bool]:
+    """Return parsed mounts and whether the complete mount table was readable."""
     mounts: list[dict[str, str]] = []
     try:
         lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
-        return mounts
+        return mounts, False
+    if not lines:
+        return mounts, False
     for line in lines:
+        if not line.strip():
+            continue
         left, separator, right = line.partition(" - ")
         fields = left.split()
         right_fields = right.split()
-        if not separator or len(fields) < 6 or len(right_fields) < 2:
-            continue
+        if (
+            not separator
+            or len(fields) < 6
+            or len(right_fields) < 2
+            or not fields[2].count(":") == 1
+            or not all(part.isdigit() for part in fields[2].split(":"))
+        ):
+            return mounts, False
         mounts.append(
             {
                 "major_minor": fields[2],
@@ -56,7 +77,12 @@ def parse_mountinfo(path: Path) -> list[dict[str, str]]:
                 "source": unescape_mount_field(right_fields[1]),
             }
         )
-    return mounts
+    return mounts, bool(mounts)
+
+
+def parse_mountinfo(path: Path) -> list[dict[str, str]]:
+    """Compatibility helper returning parsed records; safety decisions use status."""
+    return parse_mountinfo_status(path)[0]
 
 
 def parse_swaps(path: Path) -> set[str] | None:
@@ -83,6 +109,7 @@ def parse_swaps(path: Path) -> set[str] | None:
         result.add(fields[0])
     return result
 
+
 def _device_record(node: Path, parent_name: str | None = None) -> dict[str, Any]:
     dev = read_text(node / "dev")
     device_dir = node / "device"
@@ -94,8 +121,8 @@ def _device_record(node: Path, parent_name: str | None = None) -> dict[str, Any]
         "major_minor": dev or None,
         "parent": parent_name,
         "size_bytes": sectors * 512,
-        "read_only": bool(read_int(node / "ro")),
-        "removable": bool(read_int(node / "removable")),
+        "read_only": read_bool_flag(node / "ro"),
+        "removable": read_bool_flag(node / "removable"),
         "model": read_text(device_dir / "model") or None,
         "vendor": read_text(device_dir / "vendor") or None,
         "serial": read_text(device_dir / "serial") or None,
@@ -167,7 +194,7 @@ def build_inventory(
     mountinfo_path: Path,
     swaps_path: Path,
 ) -> dict[str, Any]:
-    mounts = parse_mountinfo(mountinfo_path)
+    mounts, mountinfo_resolved = parse_mountinfo_status(mountinfo_path)
     swaps = parse_swaps(swaps_path)
     mountpoints_by_dev: dict[str, list[str]] = {}
     root_devs: set[str] = set()
@@ -229,8 +256,13 @@ def build_inventory(
         disks.append(disk)
 
     swap_devs: set[str] = set()
+    # None means /proc/swaps could not be trusted. Keep producing a
+    # fail-closed inventory instead of raising TypeError while iterating it.
     swap_resolved = swaps is not None
-    for swap_path in swaps or set():
+    # Use an empty lookup set when the source is unreadable, while keeping
+    # swap_resolved=False so preflight refuses to authorize an install.
+    swap_paths = swaps if swaps is not None else set()
+    for swap_path in swap_paths:
         if swap_path.startswith("/dev/"):
             swap_name = Path(swap_path).resolve().name
             if swap_name.startswith("zram"):
@@ -259,13 +291,13 @@ def build_inventory(
         for part in disk["partitions"]:
             part["active_swap"] = (
                 part["major_minor"] in swap_devs
-                or part["path"] in swaps
-                or Path(part["path"]).resolve().name in swaps
+                or part["path"] in swap_paths
+                or Path(part["path"]).resolve().name in swap_paths
             )
         disk["active_swap"] = (
             disk["major_minor"] in swap_devs
-            or disk["path"] in swaps
-            or disk["name"] in swaps
+            or disk["path"] in swap_paths
+            or disk["name"] in swap_paths
         )
 
     swap_backing_disks: set[str] = set()
@@ -284,10 +316,10 @@ def build_inventory(
     # Filesystems such as Btrfs, ZFS, Bcachefs and overlay may span backing
     # devices not represented by mountinfo's single major:minor source.
     # Refuse preflight rather than risk missing one of those devices.
-    root_resolved = bool(root_devs) and all(
+    root_resolved = mountinfo_resolved and bool(root_devs) and all(
         m["filesystem"] in SUPPORTED_SINGLE_DEVICE_FILESYSTEMS for m in root_mount_records
     )
-    boot_resolved = all(
+    boot_resolved = mountinfo_resolved and all(
         m["filesystem"] in SUPPORTED_SINGLE_DEVICE_FILESYSTEMS for m in boot_mount_records
     )
     for dev in root_devs:
@@ -349,8 +381,14 @@ def render_text(inventory: dict[str, Any]) -> str:
             flags.append("MOUNTED")
         if disk["has_active_swap"]:
             flags.append("SWAP")
-        if disk["read_only"]:
+        if disk["read_only"] is True:
             flags.append("READ-ONLY")
+        elif disk["read_only"] is None:
+            flags.append("READ-ONLY-UNKNOWN")
+        if disk["removable"] is True:
+            flags.append("REMOVABLE")
+        elif disk["removable"] is None:
+            flags.append("REMOVABLE-UNKNOWN")
         lines.append(
             f"- {disk['path']} {size_gib:.2f} GiB "
             f"model={disk['model'] or '-'} serial={disk['serial'] or '-'} "

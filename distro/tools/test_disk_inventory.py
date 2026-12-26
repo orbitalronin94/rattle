@@ -100,6 +100,27 @@ class DiskInventoryTests(unittest.TestCase):
                 result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
                 self.assertFalse(result["swap_backing_resolved"])
 
+    def test_missing_or_malformed_sysfs_safety_flags_remain_unknown(self):
+        target = self.sys_block / "sdb"
+        (target / "ro").unlink()
+        self._write(target / "removable", "2")
+        result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
+        by_name = {item["name"]: item for item in result["devices"]}
+        self.assertIsNone(by_name["sdb"]["read_only"])
+        self.assertIsNone(by_name["sdb"]["removable"])
+        rendered = render_text(result)
+        self.assertIn("READ-ONLY-UNKNOWN", rendered)
+        self.assertIn("REMOVABLE-UNKNOWN", rendered)
+
+    def test_sysfs_safety_flags_accept_only_exact_zero_or_one(self):
+        target = self.sys_block / "sdb"
+        self._write(target / "ro", "1")
+        self._write(target / "removable", "0")
+        result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
+        by_name = {item["name"]: item for item in result["devices"]}
+        self.assertIs(by_name["sdb"]["read_only"], True)
+        self.assertIs(by_name["sdb"]["removable"], False)
+
     def test_inventory_maps_root_and_boot_to_physical_disk(self):
         result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
         by_name = {item["name"]: item for item in result["devices"]}
@@ -244,6 +265,33 @@ class DiskInventoryTests(unittest.TestCase):
         )
         result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
         self.assertFalse(result["root_backing_resolved"])
+
+    def test_unreadable_swaps_fails_closed_without_crashing(self):
+        self.swaps.unlink()
+        result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
+        self.assertFalse(result["swap_backing_resolved"])
+        self.assertTrue(result["read_only"])
+
+    def test_unreadable_mountinfo_fails_closed_for_root_and_boot(self):
+        self.mountinfo.unlink()
+        result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
+        self.assertFalse(result["root_backing_resolved"])
+        self.assertFalse(result["boot_backing_resolved"])
+
+    def test_empty_mountinfo_fails_closed_for_root_and_boot(self):
+        self.mountinfo.write_text("", encoding="utf-8")
+        result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
+        self.assertFalse(result["root_backing_resolved"])
+        self.assertFalse(result["boot_backing_resolved"])
+
+    def test_malformed_mountinfo_fails_closed_for_root_and_boot(self):
+        self.mountinfo.write_text(
+            "36 25 malformed-device-id / / rw,relatime - ext4 /dev/sda2 rw\\n",
+            encoding="utf-8",
+        )
+        result = build_inventory(self.sys_block, self.mountinfo, self.swaps)
+        self.assertFalse(result["root_backing_resolved"])
+        self.assertFalse(result["boot_backing_resolved"])
 
     def test_mountinfo_unescapes_spaces_and_text_output_is_explicitly_read_only(self):
         self.mountinfo.write_text(

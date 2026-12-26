@@ -2,9 +2,9 @@
 
 ## Status / Estado
 
-**ES:** Documento de diseño, no instalador implementado. Se apoya en el rootfs Alpine 3.25, el disco GPT/UEFI de laboratorio y el flujo C2 de primer usuario (20/20 QEMU). PR #31 prepara el diseño; PR #32 añade un inventario read-only de discos con 15 pruebas de regresión definidas. El CI histórico cubrió una revisión anterior de siete pruebas; el CI del HEAD actual está pendiente. El parser de `/proc/swaps` rechaza también tablas inaccesibles, vacías o malformadas, para no confundir estado desconocido con ausencia de swap. No se autoriza ninguna escritura destructiva ni se declara que exista un instalador.
+**ES:** Diseño y prototipos read-only/dry-run, no instalador implementado. PR #32 define 15 tests de inventario y falla cerrado ante `/proc/swaps` ilegible, vacío o malformado. La PR #55 reconstruye el preflight sobre el HEAD actual de #32 y define 20 tests de preflight; añade tres regresiones de mountinfo ilegible, vacío y malformado, para 18 tests de inventario en esa rama. El parser ahora marca root y boot como no resueltos si la tabla completa no puede validarse. Excluye dm/md/loop/ram/zram, sigue backing, registra holders y rechaza discos/particiones con holders (LVM/RAID/device-mapper). Los HEADs actuales no tienen CI; el run 50488644728 solo valida revisiones anteriores (7 tests de inventario y 13 de preflight). La rama anterior #33 se dejó de referencia por divergencia; la versión limpia se reconstruye sobre el HEAD actual de #32. El inventario cubre únicamente /proc/self/mountinfo del namespace actual. No se acepta confirmación ni se escribe ningún disco.
 
-**EN:** Design document, not an implemented installer. It builds on the Alpine 3.25 rootfs, the laboratory GPT/UEFI disk, and the C2 first-user flow (20/20 QEMU). PR #31 prepares the design; PR #32 adds a read-only disk inventory with 15 defined regression tests. Historical CI covered an earlier seven-test revision; current-HEAD CI is pending. The `/proc/swaps` parser also rejects inaccessible, empty, or malformed tables so unknown state cannot be mistaken for no active swap. No destructive write is authorised and no installer is claimed to exist.
+**EN:** Read-only/dry-run prototypes, not an implemented installer. PR #32 defines 15 inventory tests and fails closed on unreadable, empty, or malformed `/proc/swaps`. PR #55 rebuilds preflight on the current #32 HEAD and defines 20 preflight tests; it adds three regressions for unreadable, empty, and malformed mountinfo, bringing the inventory suite on this branch to 18 tests. The parser now marks root and boot backing unresolved unless the complete table validates. It excludes dm/md/loop/ram/zram, follows backing, records holders, and rejects disks/partitions with holders (LVM/RAID/device-mapper). Current heads have no CI; run 50488644728 validates earlier revisions only (7 inventory tests and 13 preflight tests). The previous #33 branch is retained for reference due to stack divergence; the clean version is rebuilt on the current #32 HEAD. Inventory covers only /proc/self/mountinfo in the current namespace. No confirmation is accepted and no disk is written.
 
 ## Goals / Objetivos
 
@@ -21,6 +21,34 @@
 - Proporcionar una vía de recuperación independiente para diagnóstico, copia, restauración y reparación.
 - Preservar las invariantes C2: root bloqueado, primer usuario interactivo, doas autenticado, sin credenciales predeterminadas y sin registrar secretos.
 - No modificar nunca discos distintos del destino confirmado explícitamente por el operador.
+
+## Implemented preflight prototype / Prototipo de preflight implementado
+
+**ES — PR #33:** `distro/tools/rattle_install_preflight.py` consume el JSON del inventario read-only y exige una ruta exacta de disco completo. Rechaza destinos inexistentes o ambiguos, el disco que respalda root/boot, discos o particiones montados, swap activo, dispositivos read-only, backing sin resolver, ausencia de WWID/serie y tamaño inferior al mínimo provisional de 4 GiB. Prefiere WWID a serie.
+
+Genera una propuesta GPT sin escribir: ESP FAT32 de 512 MiB y raíz ext4 con offsets alineados a 1 MiB; reserva espacio para las estructuras GPT de respaldo. El token de confirmación es determinista y queda ligado a ruta, identificador estable, modelo, tamaño y transporte.
+
+Ejemplo de uso exclusivamente de lectura:
+
+```sh
+python distro/tools/rattle_disk_inventory.py --json > /tmp/disks.json
+python distro/tools/rattle_install_preflight.py --inventory /tmp/disks.json --target /dev/vdb
+```
+
+El resultado declara `writes_authorized=false` y `destructive_operations_performed=false`. El token todavía no se acepta, no existe modo apply y no se invoca ninguna herramienta de particionado o formato. El mínimo de 4 GiB es provisional, no una recomendación de hardware final.
+
+**EN — PR #33:** `distro/tools/rattle_install_preflight.py` consumes the read-only inventory JSON and requires an exact whole-disk path. It refuses missing or ambiguous targets, the disk backing root/boot, mounted disks or partitions, active swap, read-only devices, unresolved backing, missing WWID/serial, and targets below the provisional 4 GiB minimum. WWID is preferred over serial.
+
+It generates a GPT proposal without writing: a 512 MiB FAT32 ESP and an ext4 root partition with 1 MiB-aligned offsets; space is reserved for backup GPT metadata. The confirmation token is deterministic and bound to the path, stable identifier, model, size, and transport.
+
+Read-only usage example:
+
+```sh
+python distro/tools/rattle_disk_inventory.py --json > /tmp/disks.json
+python distro/tools/rattle_install_preflight.py --inventory /tmp/disks.json --target /dev/vdb
+```
+
+The output declares `writes_authorized=false` and `destructive_operations_performed=false`. The token is not accepted yet, there is no apply mode, and no partitioning or formatting tool is invoked. The 4 GiB minimum is provisional, not a final hardware recommendation.
 
 ## Non-goals / Fuera de alcance
 
@@ -113,6 +141,12 @@
 - Verificar DHCP, hostname, asistente de primer usuario, login no-root, doas autenticado, RONIN Core y apagado limpio.
 - Repetir la instalación desde un destino vacío al menos diez veces en dos entornos de runner independientes antes de declararla reproducible.
 - Mantener soporte de hardware físico como NOT TESTED hasta que un dispositivo real supere la matriz.
+
+## Current inventory safety scope / Alcance actual de seguridad del inventario
+
+**ES:** Los dispositivos virtuales dm/md/loop/ram/zram no aparecen como discos destino. El inventario sigue sus slaves para identificar los discos físicos que respaldan root/boot/swap y registra los holders de cada disco y partición. El preflight rechaza cualquier target con holders, estado de holders desconocido o partición con holders; así no se ofrece un PV de LVM ni un miembro RAID como disco vacío. El alcance de montaje sigue limitado al namespace actual y debe ampliarse antes de habilitar escrituras.
+
+**EN:** Virtual dm/md/loop/ram/zram devices are not exposed as target disks. The inventory follows their slaves to identify physical disks backing root/boot/swap and records holders on each disk and partition. Preflight rejects any target with holders, unknown holder state, or a partition with holders; this prevents an LVM PV or RAID member from being presented as an empty disk. Mount inspection remains limited to the current namespace and must be expanded before enabling writes.
 
 ## Recovery design / Diseño de recuperación
 
