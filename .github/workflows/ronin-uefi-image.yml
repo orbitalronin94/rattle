@@ -11,6 +11,7 @@ on:
       - "distro/tools/build_installable_image.sh"
       - "distro/tools/build_recovery_initramfs.sh"
       - "distro/tools/build_recovery_iso.sh"
+      - "distro/tools/test_recovery_iso_output_paths.sh"
       - "distro/tools/rattle-recovery-init.sh"
       - "distro/tools/test_recovery_init_safety.sh"
       - "distro/tools/test_emergency_boot.py"
@@ -34,6 +35,7 @@ on:
       - "distro/tools/build_installable_image.sh"
       - "distro/tools/build_recovery_initramfs.sh"
       - "distro/tools/build_recovery_iso.sh"
+      - "distro/tools/test_recovery_iso_output_paths.sh"
       - "distro/tools/rattle-recovery-init.sh"
       - "distro/tools/test_recovery_init_safety.sh"
       - "distro/tools/test_emergency_boot.py"
@@ -170,6 +172,8 @@ jobs:
           sh -n distro/tools/build_installable_image.sh
           sh -n distro/tools/build_recovery_initramfs.sh
           sh -n distro/tools/build_recovery_iso.sh
+          sh -n distro/tools/test_recovery_iso_output_paths.sh
+          sh distro/tools/test_recovery_iso_output_paths.sh
           sh -n distro/tools/rattle-recovery-init.sh
           sh -n distro/tools/test_recovery_init_safety.sh
           sh distro/tools/test_recovery_init_safety.sh
