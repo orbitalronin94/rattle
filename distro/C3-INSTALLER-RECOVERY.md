@@ -61,7 +61,7 @@ El init de rescate:
 - abre una shell local privilegiada;
 - no localiza ni monta el root instalado, no activa swap, no configura red, no ejecuta fsck, no formatea ni escribe discos.
 
-**Límites:** es independiente del rootfs instalado, pero comparte ESP/disco y kernel. No arranca si la partición EFI, el kernel o el initramfs de rescate están dañados. No es todavía un USB/ISO externo, ni incluye backup/restore o reparación. Las escrituras siguen deshabilitadas.
+**Límites:** es independiente del rootfs instalado, pero comparte ESP/disco y kernel. No arranca si la partición EFI, el kernel o el initramfs de rescate están dañados. El ISO externo se genera mediante `build_recovery_iso.sh` (sección posterior), pero aún no se ha validado con QEMU; no hay escritor USB, backup/restore ni reparación. Las escrituras siguen deshabilitadas.
 
 **EN:** The builder creates `/boot/initramfs-recovery-virt` with Alpine `mkinitfs -i /usr/local/sbin/rattle-recovery-init`. It is a second initramfs, separate from the normal one, and contains the versioned `distro/tools/rattle-recovery-init.sh` as `/init`. The GRUB stanza uses `rdinit=/init`, loads `/initramfs-recovery-virt`, and contains no `root=` argument; the builder extracts the stanza and fails if it finds one.
 
