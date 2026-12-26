@@ -9,6 +9,8 @@ on:
       - "distro/tools/test_firstboot_user.sh"
       - "distro/tools/build_uefi_disk.sh"
       - "distro/tools/build_installable_image.sh"
+      - "distro/tools/build_recovery_initramfs.sh"
+      - "distro/tools/build_recovery_iso.sh"
       - "distro/tools/rattle-recovery-init.sh"
       - "distro/tools/test_recovery_init_safety.sh"
       - "distro/tools/test_emergency_boot.py"
@@ -30,6 +32,8 @@ on:
       - "distro/tools/test_firstboot_user.sh"
       - "distro/tools/build_uefi_disk.sh"
       - "distro/tools/build_installable_image.sh"
+      - "distro/tools/build_recovery_initramfs.sh"
+      - "distro/tools/build_recovery_iso.sh"
       - "distro/tools/rattle-recovery-init.sh"
       - "distro/tools/test_recovery_init_safety.sh"
       - "distro/tools/test_emergency_boot.py"
@@ -152,7 +156,7 @@ jobs:
       image: alpine:3.25
     steps:
       - name: Install build, filesystem and EFI tools
-        run: apk add --no-cache alpine-sdk cargo rust bash coreutils tar gzip python3 git grub-efi mtools dosfstools e2fsprogs util-linux
+        run: apk add --no-cache alpine-sdk cargo rust bash coreutils tar gzip python3 git grub-efi mtools dosfstools e2fsprogs util-linux xorriso
       - name: Checkout
         uses: actions/checkout@v4
       - name: Static validation and C3 safety regressions
@@ -164,6 +168,8 @@ jobs:
           sh -n distro/tools/test_firstboot_user.sh
           sh distro/tools/test_firstboot_user.sh
           sh -n distro/tools/build_installable_image.sh
+          sh -n distro/tools/build_recovery_initramfs.sh
+          sh -n distro/tools/build_recovery_iso.sh
           sh -n distro/tools/rattle-recovery-init.sh
           sh -n distro/tools/test_recovery_init_safety.sh
           sh distro/tools/test_recovery_init_safety.sh
@@ -210,6 +216,24 @@ jobs:
           assert re.search(r"^recovery_init_script_sha256=[0-9a-f]{64}$", manifest, re.M), "Missing recovery init script SHA-256"
           print("INSTALL_IMAGE_LAYOUT_ASSERTIONS_OK")
           PY
+      - name: Build standalone recovery ISO from rootfs tree
+        env:
+          ROOTFS_TREE: ${{ github.workspace }}/out/rootfs
+          OUT_DIR: ${{ github.workspace }}/out
+          RECOVERY_ISO: ${{ github.workspace }}/out/rattle-ronin-recovery.iso
+        run: |
+          sh distro/tools/build_recovery_iso.sh
+          xorriso -indev out/rattle-ronin-recovery.iso -toc
+          (cd out && sha256sum rattle-ronin-recovery.iso > recovery-iso-SHA256SUMS)
+      - name: Upload standalone recovery ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: rattle-ronin-standalone-recovery-iso
+          path: |
+            out/rattle-ronin-recovery.iso
+            out/recovery-iso-SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
       - name: Upload install image
         uses: actions/upload-artifact@v4
         with:
@@ -222,6 +246,47 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+
+  boot-recovery-iso:
+    name: Boot standalone recovery ISO without installed disk
+    runs-on: ubuntu-24.04
+    needs: build-install-image
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Download standalone recovery ISO
+        uses: actions/download-artifact@v4
+        with:
+          name: rattle-ronin-standalone-recovery-iso
+          path: image
+      - name: Verify recovery ISO checksum
+        run: |
+          cd image
+          sha256sum -c recovery-iso-SHA256SUMS
+      - name: Install QEMU and OVMF
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf
+      - name: Boot standalone ISO without any installed disk
+        env:
+          RONIN_DISK_IMAGE: image/rattle-ronin-recovery.iso
+          RONIN_RECOVERY_MEDIA: iso
+          RONIN_EMERGENCY_EVIDENCE: artifacts/recovery-iso-boot.json
+          RONIN_EMERGENCY_SERIAL_LOG: artifacts/recovery-iso-serial.log
+          RONIN_EMERGENCY_QEMU_LOG: artifacts/recovery-iso-qemu.log
+        run: python3 distro/tools/test_emergency_boot.py
+      - name: Upload standalone recovery boot evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rattle-ronin-standalone-recovery-boot-evidence
+          path: |
+            artifacts/recovery-iso-boot.json
+            artifacts/recovery-iso-serial.log
+            artifacts/recovery-iso-qemu.log
+          if-no-files-found: warn
+          retention-days: 30
 
   boot-emergency-image:
     name: Boot initramfs rescue shell; verify installed root stays unmounted
