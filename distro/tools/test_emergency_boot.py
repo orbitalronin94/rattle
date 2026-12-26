@@ -152,8 +152,8 @@ def main() -> int:
                                 else b"[ ! -b /dev/vda ] && [ ! -e /sys/block/vda ] && "
                             )
                             + b"[ \"$(wc -l < /proc/swaps)\" -eq 1 ]; "
-                            b"then echo RONIN_RECOVERY_INITRAMFS_OK; "
-                            b"else echo RONIN_RECOVERY_ENVIRONMENT_FAIL; fi\n"
+                            + b"then echo RONIN_RECOVERY_INITRAMFS_OK; "
+                            + b"else echo RONIN_RECOVERY_ENVIRONMENT_FAIL; fi\n"
                         )
                         serial.sendall(command)
                         verification = receive_until(
