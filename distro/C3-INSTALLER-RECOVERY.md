@@ -50,13 +50,17 @@ python distro/tools/rattle_install_preflight.py --inventory /tmp/disks.json --ta
 
 The output declares `writes_authorized=false` and `destructive_operations_performed=false`. The token is not accepted yet, there is no apply mode, and no partitioning or formatting tool is invoked. The 4 GiB minimum is provisional, not a final hardware recommendation.
 
-## Emergency boot entry / Entrada de emergencia
+## Initramfs-first recovery entry / Entrada de rescate desde initramfs
 
-**ES:** La imagen instalable incorpora una segunda entrada GRUB: **Rattle Ronin emergency shell (read-only)**. Arranca el mismo kernel e initramfs, solicita montar el root ext4 en solo lectura y usa `init=/bin/sh`; evita OpenRC, DHCP y el arranque automático de servicios. Está pensada para diagnóstico local cuando el sistema normal no llega a iniciar. No es un entorno de recuperación independiente: depende del kernel, initramfs y rootfs del propio disco, no incluye todavía herramientas de backup/restore y no repara automáticamente el sistema. El acceso físico a la consola permite obtener una shell privilegiada; proteger el equipo y controlar el acceso al firmware/GRUB es responsabilidad del operador. No habilita escrituras sobre discos ni cambia el preflight.
+**ES:** La segunda entrada GRUB usa `rdinit=/bin/sh` y no incluye `root=UUID`. La shell debe ejecutarse directamente desde el initramfs antes de que el kernel busque o monte la raíz ext4 instalada. El builder comprueba el contenido de esa stanza y rechaza que apunte al UUID del root. El objetivo es permitir diagnóstico cuando el rootfs instalado está dañado.
 
-**EN:** The install image now includes a second GRUB entry: **Rattle Ronin emergency shell (read-only)**. It boots the same kernel and initramfs, requests the ext4 root to be mounted read-only, and uses `init=/bin/sh`; it bypasses OpenRC, DHCP, and automatic service startup. It is intended for local diagnosis when the normal system cannot reach userspace. It is not independent recovery media: it depends on the kernel, initramfs, and rootfs on the same disk, and does not yet include backup/restore tools or automatic repair. Physical console access provides a privileged shell; the operator remains responsible for protecting the machine and controlling firmware/GRUB access. It does not enable disk writes or change preflight.
+**Límites:** la entrada comparte ESP/disco, kernel e initramfs con el sistema instalado; no es un USB/ISO externo y no sobrevive a daños de esos componentes. La shell depende de que `/bin/sh` y las utilidades necesarias estén disponibles en el initramfs Alpine. No monta discos, no activa swap, no inicia servicios ni escribe automáticamente. El acceso a la shell es privilegiado y exige proteger el acceso físico/firmware/GRUB. No existe todavía backup/restore ni reparación.
 
-**Límite de validación / Validation limit:** esta entrada queda integrada en la configuración generada, pero todavía no se ha ejecutado un arranque QEMU específico que demuestre el modo de emergencia y el estado read-only. No se cuenta como recuperación validada ni como C3 completado.
+**EN:** The second GRUB entry uses `rdinit=/bin/sh` and contains no `root=UUID`. The shell should execute directly from initramfs before the kernel searches for or mounts the installed ext4 root. The builder checks that stanza and rejects a reference to the installed root UUID. The goal is to permit diagnosis when the installed rootfs is damaged.
+
+**Limits:** the entry shares the installed disk/ESP, kernel, and initramfs; it is not external USB/ISO media and cannot survive damage to those components. The shell depends on `/bin/sh` and required utilities being present in Alpine's initramfs. It does not mount disks, activate swap, start services, or write automatically. Shell access is privileged and requires physical/firmware/GRUB access protection. Backup/restore and repair are not implemented.
+
+**Validación / Validation:** el job QEMU debe demostrar que la shell arranca desde initramfs y que el root instalado permanece desmontado. El test está implementado, pero no se ha ejecutado con éxito en el HEAD actual. No se cuenta como recuperación validada ni como C3 completado.
 
 ## Non-goals / Fuera de alcance
 
