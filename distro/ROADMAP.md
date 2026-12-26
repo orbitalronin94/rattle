@@ -385,7 +385,7 @@ Limit: enumeration is a snapshot of visible procfs; it cannot discover processes
 
 **EN:** The image builder creates a second initramfs with Alpine `mkinitfs -i` and the in-tree `distro/tools/rattle-recovery-init.sh`. The GRUB entry uses `rdinit=/init`, loads `/initramfs-recovery-virt`, and contains no `root=` argument. The recovery init mounts only `proc`, `sysfs`, and `devtmpfs`, loads storage modules with restricted features (virtio block and SCSI `sd_mod` only; no `virtio_net` or network iSCSI), runs `mdev -s`, lists devices from `/sys/block`, and opens a local shell. It does not search for or mount the installed root, activate swap, configure networking, run fsck, or write disks. The builder asserts that the stanza has no `root=` and references the dedicated initramfs.
 
-**Limits:** the recovery initramfs is independent of the installed rootfs but shares the disk/ESP and kernel; damage to those components still prevents boot. It is not external USB/ISO media and does not yet include backup/restore or repair. The shell is privileged. The QEMU test must validate pseudo-filesystems only, no ext4 mounts, and no active swap; exact-head execution is pending.
+**Limits:** the recovery initramfs is independent of the installed rootfs but shares the disk/ESP and kernel; damage to those components still prevents boot. A separate external ISO builder is described below but has not yet been validated in QEMU; there is no USB writer, backup/restore, or repair path. The shell is privileged. The QEMU test must validate pseudo-filesystems only, no ext4 mounts, and no active swap; exact-head execution is pending.
 
 ## Dedicated recovery initramfs QEMU harness / Arnés QEMU del initramfs de rescate (2026-12-26)
 
