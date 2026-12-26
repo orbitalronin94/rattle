@@ -29,7 +29,7 @@ esac
 [ -f "$ROOTFS_DIR/rattle-ronin-rootfs.tar.gz" ] || { echo "Missing rootfs tarball" >&2; exit 2; }
 [ -f "$ROOTFS_DIR/SHA256SUMS" ] || { echo "Missing rootfs SHA256SUMS" >&2; exit 2; }
 [ -f "$ROOTFS_DIR/rootfs-manifest.txt" ] || { echo "Missing rootfs manifest" >&2; exit 2; }
-for tool in grub-mkstandalone mkfs.fat mmd mcopy mkfs.ext4 sfdisk dd truncate sha256sum blkid uuidgen tar mktemp ln; do
+for tool in grub-mkstandalone mkfs.fat mmd mcopy mkfs.ext4 sfdisk dd truncate sha256sum blkid uuidgen tar mktemp ln chroot cp chmod; do
   command -v "$tool" >/dev/null 2>&1 || { echo "Missing required tool: $tool" >&2; exit 2; }
 done
 
@@ -122,6 +122,30 @@ tar --numeric-owner --same-owner -xzf "$ROOTFS_DIR/rattle-ronin-rootfs.tar.gz" -
 [ -f "$STAGE/boot/initramfs-virt" ] || { echo "Rootfs initramfs is missing" >&2; exit 2; }
 grep -q '^root:!:' "$STAGE/etc/shadow" || { echo "Staged root account is not locked" >&2; exit 2; }
 
+# Build a dedicated recovery initramfs with a custom /init. Unlike the normal
+# initramfs, this script never searches for or mounts the installed root.
+RECOVERY_INIT="$STAGE/usr/local/sbin/rattle-recovery-init"
+mkdir -p "$(dirname "$RECOVERY_INIT")"
+cp "$(dirname "$0")/rattle-recovery-init.sh" "$RECOVERY_INIT"
+chmod 0755 "$RECOVERY_INIT"
+set -- "$STAGE"/lib/modules/*
+[ "$#" -eq 1 ] && [ -d "$1" ] || {
+  echo "Expected exactly one installed kernel module directory" >&2
+  exit 2
+}
+KERNEL_VERSION="${1##*/}"
+[ -x "$STAGE/sbin/mkinitfs" ] || {
+  echo "Alpine mkinitfs is missing from the target rootfs" >&2
+  exit 2
+}
+chroot "$STAGE" /sbin/mkinitfs \
+  -i /usr/local/sbin/rattle-recovery-init \
+  -o /boot/initramfs-recovery-virt "$KERNEL_VERSION"
+[ -s "$STAGE/boot/initramfs-recovery-virt" ] || {
+  echo "Dedicated recovery initramfs was not generated" >&2
+  exit 2
+}
+
 DISK_SIZE_BYTES=$((DISK_SIZE_GIB * 1024 * 1024 * 1024))
 DISK_SECTORS=$((DISK_SIZE_BYTES / SECTOR_SIZE))
 ESP_START_SECTORS=2048
@@ -160,19 +184,19 @@ menuentry "Rattle Ronin installed system" {
     linux /vmlinuz-virt root=UUID=$ROOT_UUID rootfstype=ext4 rw rootwait ip=dhcp console=tty0 console=ttyS0,115200n8
     initrd /initramfs-virt
 }
-# Recovery shell executes from initramfs before the installed root is located or mounted.
-# No root= argument: the installed ext4 root must remain untouched and unmounted.
+# Dedicated recovery initramfs initializes proc/sys/devtmpfs and opens a local shell.
+# It never searches for, mounts, or writes to the installed root filesystem.
 menuentry "Rattle Ronin recovery initramfs shell (no root mount)" {
-    linux /vmlinuz-virt rdinit=/bin/sh console=tty0 console=ttyS0,115200n8
-    initrd /initramfs-virt
+    linux /vmlinuz-virt rdinit=/init console=tty0 console=ttyS0,115200n8
+    initrd /initramfs-recovery-virt
 }
 EOF
 # Fail the image build if the recovery entry can target the installed root.
 grep -Fq 'menuentry "Rattle Ronin recovery initramfs shell (no root mount)"' "$GRUB_CFG"
-grep -Fq 'rdinit=/bin/sh console=tty0 console=ttyS0,115200n8' "$GRUB_CFG"
+grep -Fq 'rdinit=/init console=tty0 console=ttyS0,115200n8' "$GRUB_CFG"
 RECOVERY_ENTRY="$(sed -n '/menuentry "Rattle Ronin recovery initramfs shell (no root mount)"/,/^}/p' "$GRUB_CFG")"
 [ -n "$RECOVERY_ENTRY" ] || { echo "Recovery GRUB entry is missing" >&2; exit 2; }
-printf '%s\n' "$RECOVERY_ENTRY" | grep -Fq 'rdinit=/bin/sh' || {
+printf '%s\n' "$RECOVERY_ENTRY" | grep -Fq 'rdinit=/init' || {
   echo "Recovery entry must execute its shell from initramfs" >&2
   exit 2
 }
@@ -189,6 +213,7 @@ mmd -i "$ESP_IMG" ::/EFI/BOOT
 mcopy -i "$ESP_IMG" "$EFI_BIN" ::/EFI/BOOT/BOOTX64.EFI
 mcopy -i "$ESP_IMG" "$STAGE/boot/vmlinuz-virt" ::/vmlinuz-virt
 mcopy -i "$ESP_IMG" "$STAGE/boot/initramfs-virt" ::/initramfs-virt
+mcopy -i "$ESP_IMG" "$STAGE/boot/initramfs-recovery-virt" ::/initramfs-recovery-virt
 
 truncate -s "$ROOT_SIZE_BYTES" "$ROOT_IMG"
 mkfs.ext4 -F -q -U "$ROOT_UUID" -L RONIN_ROOT -d "$STAGE" "$ROOT_IMG"
@@ -227,7 +252,7 @@ printf '%s\n' \
   "rootfs_sha256=$ROOTFS_SHA256" \
   "rootfs=verified Alpine 3.25 + OpenRC + musl + RONIN Core" \
   "firstboot=interactive local user; root locked; doas authenticated" \
-  "recovery=initramfs rdinit=/bin/sh; installed root is not mounted; shares installed kernel/initramfs" \
+  "recovery=dedicated custom initramfs; installed root is not mounted; shares kernel and ESP" \
   "writes=regular image file only; no block device opened" \
   > "$MANIFEST_TMP"
 
