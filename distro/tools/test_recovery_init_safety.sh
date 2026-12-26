@@ -69,6 +69,10 @@ if grep -Fq 'kernel/drivers/net/virtio_net' "$RECOVERY_BUILDER"; then
   echo "Storage-only virtio feature must not include virtio networking" >&2
   exit 1
 fi
+if grep -Fq 'kernel/drivers/scsi/iscsi_tcp' "$RECOVERY_BUILDER"; then
+  echo "Storage-only SCSI feature must not include iSCSI-over-network" >&2
+  exit 1
+fi
 grep -Fq 'rdinit=/init' "$BUILDER"
 grep -Fq 'initramfs-recovery-virt' "$BUILDER"
 
