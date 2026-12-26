@@ -125,8 +125,8 @@ def main() -> int:
                             timeout=60,
                         )
                         result["checks"]["recovery_menu_visible"] = True
-                        # Select the second GRUB entry using its serial-console down key.
-                        serial.sendall(b"\x1b[B\r")
+                        # The install disk has two entries; the standalone ISO has one.
+                        serial.sendall(b"\x1b[B\r" if media_type == "disk" else b"\r")
                         init_data = receive_until(
                             serial, serial_log, rb"RONIN_RECOVERY_INIT_READY",
                             timeout=60,
