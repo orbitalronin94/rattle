@@ -112,7 +112,7 @@ def main() -> int:
                         # GRUB is configured to display its menu on this serial console.
                         menu_data = receive_until(
                             serial, serial_log,
-                            rb"Rattle Ronin emergency shell \(read-only\)",
+                            rb"Rattle Ronin recovery initramfs shell \(no root mount\)",
                             timeout=60,
                         )
                         result["checks"]["emergency_menu_visible"] = True
