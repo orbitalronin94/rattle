@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from backup_restore_image import BackupError, backup, restore, verify_backup
+from backup_restore_image import CHUNK, BackupError, backup, restore, verify_backup
 
 
 class ImageBackupTests(unittest.TestCase):
@@ -21,6 +21,38 @@ class ImageBackupTests(unittest.TestCase):
 
     def tearDown(self):
         self.tmp.cleanup()
+
+    def test_empty_image_round_trips(self):
+        self.source.write_bytes(b"")
+        backup(self.source, self.backup_dir)
+        target = self.root / "empty-restored.img"
+        result = restore(self.backup_dir, target)
+        self.assertEqual(result["size_bytes"], 0)
+        self.assertEqual(target.read_bytes(), b"")
+
+    def test_copy_crosses_chunk_boundary_and_restore_is_private(self):
+        payload = (b"RONIN-CHUNK-BOUNDARY-" * ((CHUNK // 21) + 2))[:CHUNK + 257]
+        self.source.write_bytes(payload)
+        backup(self.source, self.backup_dir)
+        target = self.root / "large-restored.img"
+        restore(self.backup_dir, target)
+        self.assertEqual(target.read_bytes(), payload)
+        self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+
+    def test_backup_refuses_directory_source(self):
+        directory = self.root / "not-an-image"
+        directory.mkdir()
+        with self.assertRaises(BackupError):
+            backup(directory, self.backup_dir)
+
+    def test_verify_refuses_symlink_manifest(self):
+        backup(self.source, self.backup_dir)
+        manifest = self.backup_dir / "manifest.json"
+        saved = self.root / "manifest.saved"
+        manifest.rename(saved)
+        manifest.symlink_to(saved)
+        with self.assertRaises(BackupError):
+            verify_backup(self.backup_dir)
 
     def test_backup_manifest_and_payload_verify(self):
         manifest = backup(self.source, self.backup_dir)
