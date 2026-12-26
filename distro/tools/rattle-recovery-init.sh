@@ -30,7 +30,6 @@ mount -t proc -o noexec,nosuid,nodev proc /proc || fail "proc mount"
 for module in virtio_pci virtio_blk ahci sd_mod nvme usb_storage uas; do
   modprobe "$module" >/dev/null 2>&1 || true
 done
-mdev -s >/dev/null 2>&1 || true
 
 echo
 echo "Rattle Ronin — initramfs recovery"
@@ -50,6 +49,26 @@ for block in /sys/block/*; do
   printf '    read_only='
   cat "$block/ro" 2>/dev/null || echo unknown
 done
+
+echo
+echo "Detected partitions (read-only sysfs inventory):"
+for block in /sys/block/*; do
+  [ -d "$block" ] || continue
+  for partition in "$block"/*; do
+    [ -f "$partition/partition" ] || continue
+    printf '  %s partition=' "${partition##*/}"
+    cat "$partition/partition" 2>/dev/null || echo unknown
+    printf '    size_sectors='
+    cat "$partition/size" 2>/dev/null || echo unknown
+    printf '    major_minor='
+    cat "$partition/dev" 2>/dev/null || echo unknown
+    printf '    read_only='
+    cat "$partition/ro" 2>/dev/null || echo unknown
+  done
+done
+echo
+echo "Kernel partition table view:"
+cat /proc/partitions 2>/dev/null || true
 echo "RONIN_RECOVERY_INIT_READY"
 
 exec /bin/sh -i </dev/console >/dev/console 2>&1
