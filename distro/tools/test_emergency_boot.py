@@ -118,38 +118,43 @@ def main() -> int:
                         result["checks"]["recovery_menu_visible"] = True
                         # Select the second GRUB entry using its serial-console down key.
                         serial.sendall(b"\x1b[B\r")
+                        init_data = receive_until(
+                            serial, serial_log, rb"RONIN_RECOVERY_INIT_READY",
+                            timeout=60,
+                        )
+                        result["checks"]["recovery_init_started"] = True
                         shell_data = receive_until(
-                            serial, serial_log, rb"(?:^|\n)[^\r\n]{0,100}[#$] ?$",
-                            timeout=90,
+                            serial, serial_log, rb"(?:^|\\n)[^\\r\\n]{0,100}[#$] ?$",
+                            timeout=30,
                         )
                         result["checks"]["recovery_shell_reached"] = True
-                        # rdinit must run from initramfs before the installed ext4 root is mounted.
-                        # Mount proc explicitly, then reject ext4 mounts and active swap.
+                        # The custom /init must mount only pseudo-filesystems, never ext4 or swap.
                         command = (
-                            b"mount -t proc proc /proc 2>/dev/null || true; "
                             b"if grep -E '^[^ ]+ [^ ]+ ext4([, ]|$)' /proc/mounts >/dev/null; "
                             b"then echo RONIN_RECOVERY_ROOT_MOUNTED_FAIL; "
                             b"elif grep -E -q '^[^ ]+ /proc proc([, ]|$)' /proc/mounts && "
+                            b"grep -E -q '^[^ ]+ /sys sysfs([, ]|$)' /proc/mounts && "
+                            b"grep -E -q '^[^ ]+ /dev devtmpfs([, ]|$)' /proc/mounts && "
                             b"[ \"$(wc -l < /proc/swaps)\" -eq 1 ]; "
                             b"then echo RONIN_RECOVERY_INITRAMFS_OK; "
-                            b"else echo RONIN_RECOVERY_PROC_MOUNT_FAIL; fi\n"
+                            b"else echo RONIN_RECOVERY_ENVIRONMENT_FAIL; fi\\n"
                         )
                         serial.sendall(command)
                         verification = receive_until(
                             serial, serial_log,
-                            rb"RONIN_RECOVERY_(?:INITRAMFS_OK|ROOT_MOUNTED_FAIL|PROC_MOUNT_FAIL)",
+                            rb"RONIN_RECOVERY_(?:INITRAMFS_OK|ROOT_MOUNTED_FAIL|ENVIRONMENT_FAIL)",
                             timeout=20,
                         )
-                        result["checks"]["installed_root_not_mounted"] = (
+                        result["checks"]["recovery_environment_safe"] = (
                             b"RONIN_RECOVERY_INITRAMFS_OK" in verification
                             and b"RONIN_RECOVERY_ROOT_MOUNTED_FAIL" not in verification
-                            and b"RONIN_RECOVERY_PROC_MOUNT_FAIL" not in verification
+                            and b"RONIN_RECOVERY_ENVIRONMENT_FAIL" not in verification
                         )
-                        result["serial_tail"] = (menu_data + shell_data + verification)[-2000:].decode(
+                        result["serial_tail"] = (menu_data + init_data + shell_data + verification)[-2000:].decode(
                             "utf-8", errors="replace"
                         )
-                        if not result["checks"]["installed_root_not_mounted"]:
-                            raise RuntimeError("recovery shell did not prove the installed root remained unmounted")
+                        if not result["checks"]["recovery_environment_safe"]:
+                            raise RuntimeError("recovery initramfs did not prove the safe pseudo-filesystem/no-root/no-swap contract")
                 finally:
                     if proc.poll() is None:
                         proc.terminate()
