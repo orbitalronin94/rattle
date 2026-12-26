@@ -422,3 +422,7 @@ Limit: enumeration is a snapshot of visible procfs; it cannot discover processes
 **ES:** Se ha retirado también la feature `ext4` del initramfs de rescate: la shell no monta ningún sistema de archivos instalado y no necesita cargar controladores de filesystem para enumerar discos/particiones. El conjunto de módulos queda limitado a ATA/base/NVMe/USB, virtio de bloque y SCSI `sd_mod`; el manifiesto de la imagen refleja exactamente ese conjunto.
 
 **EN:** The recovery initramfs no longer includes the `ext4` feature: the shell never mounts an installed filesystem and does not need filesystem drivers to enumerate disks and partitions. Its module set is limited to ATA/base/NVMe/USB, virtio block, and SCSI `sd_mod`; the install-image manifest records that exact set.
+
+**ES:** Afinamos todavía más el initramfs: ya no activa la feature general `base`, que añade módulos loop, simpledrm y overlayfs. Se sustituye por `ronin-recovery-base.files`, que incorpora solo BusyBox, `/bin/sh`, `modprobe` y configuración de módulos. La feature `ext4` también queda fuera. El objetivo es que el rescate serial no cargue drivers de filesystem, loop ni gráficos que no necesita.
+
+**EN:** The initramfs is now narrower: it no longer enables Alpine's general `base` feature, which adds loop, simpledrm, and overlayfs modules. It uses `ronin-recovery-base.files` instead, containing only BusyBox, `/bin/sh`, `modprobe`, and module configuration. The `ext4` feature is also excluded. The serial recovery environment therefore avoids unnecessary filesystem, loop, and graphics drivers.
