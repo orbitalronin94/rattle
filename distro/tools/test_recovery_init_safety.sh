@@ -57,7 +57,7 @@ if grep -Eq -- '-F "[^"]*([[:space:]]|^)virtio([[:space:]]|")' "$RECOVERY_BUILDE
   echo "Recovery must not enable Alpine's broad virtio feature" >&2
   exit 1
 fi
-if grep -Fq 'kernel/drivers/net/virtio_net' "$BUILDER"; then
+if grep -Fq 'kernel/drivers/net/virtio_net' "$RECOVERY_BUILDER"; then
   echo "Storage-only virtio feature must not include virtio networking" >&2
   exit 1
 fi
