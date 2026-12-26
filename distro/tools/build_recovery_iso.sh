@@ -20,6 +20,16 @@ for tool in grub-mkrescue xorriso mktemp sha256sum ln cp mkdir chroot; do
   command -v "$tool" >/dev/null 2>&1 || { echo "Missing required tool: $tool" >&2; exit 2; }
 done
 
+GRUB_MODULES_DIR="${GRUB_MODULES_DIR:-/usr/lib/grub}"
+[ -d "$GRUB_MODULES_DIR/i386-pc" ] || {
+  echo "GRUB BIOS modules are missing; install grub-bios" >&2
+  exit 2
+}
+[ -d "$GRUB_MODULES_DIR/x86_64-efi" ] || {
+  echo "GRUB UEFI modules are missing; install grub-efi" >&2
+  exit 2
+}
+
 mkdir -p "$OUT_DIR"
 OUT_DIR="$(cd "$OUT_DIR" && pwd -P)"
 [ "$OUT_DIR" != "/" ] || { echo "Refusing filesystem root as OUT_DIR" >&2; exit 2; }
