@@ -6,6 +6,11 @@ set -eu
 PATH=/sbin:/bin:/usr/sbin:/usr/bin
 export PATH
 
+# The custom init replaces Alpine's initramfs-init, so install BusyBox applet links.
+# mkinitfs base.files guarantees /bin/busybox is present.
+[ -x /bin/busybox ] || { echo "Recovery initramfs is missing BusyBox"; exit 1; }
+/bin/busybox --install -s
+
 fail() {
   printf 'RONIN_RECOVERY_INIT_FAILED: %s\n' "$1" >/dev/console 2>&1 || true
   exec /bin/sh -i </dev/console >/dev/console 2>&1
