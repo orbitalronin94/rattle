@@ -235,7 +235,7 @@ printf '%s\n' \
   "rootfs=verified Alpine 3.25 + OpenRC + musl + RONIN Core" \
   "firstboot=interactive local user; root locked; doas authenticated" \
   "recovery=dedicated custom initramfs; installed root is not mounted; shares kernel and ESP" \
-  "recovery_initramfs=initramfs-recovery-virt; init=rdinit:/init; features=ata,base,ext4,nvme,ronin-recovery-scsi,ronin-recovery-virtio,usb" \
+  "recovery_initramfs=initramfs-recovery-virt; init=rdinit:/init; features=ata,base,nvme,ronin-recovery-scsi,ronin-recovery-virtio,usb" \
   "recovery_initramfs_sha256=$RECOVERY_INITRAMFS_SHA256" \
   "recovery_init_script_sha256=$RECOVERY_INIT_SCRIPT_SHA256" \
   "writes=regular image file only; no block device opened" \
