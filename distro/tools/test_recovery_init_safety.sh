@@ -36,10 +36,12 @@ if grep -Eq '^[[:space:]]*modprobe[[:space:]].*(virtio_net|e1000|igb|ixgbe|r8169
   exit 1
 fi
 grep -Fq 'add alpine-base openrc linux-virt mkinitfs evtest doas' "$ROOTFS_BUILDER"
-grep -Fq 'ronin-recovery-virtio.modules' "$BUILDER"
-grep -Fq 'kernel/drivers/block/virtio*' "$BUILDER"
-grep -Fq -- '-F "ata base ext4 nvme ronin-recovery-virtio scsi usb"' "$BUILDER"
-if grep -Eq -- '-F "[^"]*([[:space:]]|^)virtio([[:space:]]|")' "$BUILDER"; then
+RECOVERY_BUILDER="$ROOT/distro/tools/build_recovery_initramfs.sh"
+sh -n "$RECOVERY_BUILDER"
+grep -Fq 'ronin-recovery-virtio.modules' "$RECOVERY_BUILDER"
+grep -Fq 'kernel/drivers/block/virtio*' "$RECOVERY_BUILDER"
+grep -Fq -- '-F "ata base ext4 nvme ronin-recovery-virtio scsi usb"' "$RECOVERY_BUILDER"
+if grep -Eq -- '-F "[^"]*([[:space:]]|^)virtio([[:space:]]|")' "$RECOVERY_BUILDER"; then
   echo "Recovery must not enable Alpine's broad virtio feature" >&2
   exit 1
 fi
