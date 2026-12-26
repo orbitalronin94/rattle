@@ -125,27 +125,32 @@ def main() -> int:
                         result["checks"]["emergency_shell_reached"] = True
                         # rdinit must run from initramfs before the installed ext4 root is mounted.
                         # Mount proc explicitly, then reject ext4 at / or /sysroot.
+                        # rdinit must run from initramfs before the installed ext4 root is mounted.
+                        # Mount proc explicitly, then reject ext4 at / or /sysroot.
                         command = (
-                            b"if mount -t proc proc /proc 2>/dev/null && "
-                            b"grep -E '^[^ ]+ /(sysroot)? ext4([, ]|$)' /proc/mounts >/dev/null; "
+                            b"mount -t proc proc /proc 2>/dev/null || true; "
+                            b"if grep -E '^[^ ]+ /(sysroot)? ext4([, ]|$)' /proc/mounts >/dev/null; "
                             b"then echo RONIN_RECOVERY_ROOT_MOUNTED_FAIL; "
-                            b"else echo RONIN_RECOVERY_INITRAMFS_OK; fi\\n"
+                            b"elif grep -q ' proc /proc ' /proc/mounts; "
+                            b"then echo RONIN_RECOVERY_INITRAMFS_OK; "
+                            b"else echo RONIN_RECOVERY_PROC_MOUNT_FAIL; fi\\n"
                         )
                         serial.sendall(command)
                         verification = receive_until(
                             serial, serial_log,
-                            rb"RONIN_RECOVERY_(?:INITRAMFS_OK|ROOT_MOUNTED_FAIL)",
+                            rb"RONIN_RECOVERY_(?:INITRAMFS_OK|ROOT_MOUNTED_FAIL|PROC_MOUNT_FAIL)",
                             timeout=20,
                         )
                         result["checks"]["installed_root_not_mounted"] = (
                             b"RONIN_RECOVERY_INITRAMFS_OK" in verification
                             and b"RONIN_RECOVERY_ROOT_MOUNTED_FAIL" not in verification
+                            and b"RONIN_RECOVERY_PROC_MOUNT_FAIL" not in verification
                         )
                         result["serial_tail"] = (menu_data + shell_data + verification)[-2000:].decode(
                             "utf-8", errors="replace"
                         )
                         if not result["checks"]["installed_root_not_mounted"]:
-                            raise RuntimeError("emergency shell reached, but root ext4 was not read-only")
+                            raise RuntimeError("recovery shell did not prove the installed root remained unmounted")
                 finally:
                     if proc.poll() is None:
                         proc.terminate()
