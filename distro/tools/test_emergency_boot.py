@@ -124,7 +124,7 @@ def main() -> int:
                         )
                         result["checks"]["recovery_init_started"] = True
                         shell_data = receive_until(
-                            serial, serial_log, rb"(?:^|\\n)[^\\r\\n]{0,100}[#$] ?$",
+                            serial, serial_log, rb"(?:^|\n)[^\r\n]{0,100}[#$] ?$",
                             timeout=30,
                         )
                         result["checks"]["recovery_shell_reached"] = True
@@ -137,7 +137,7 @@ def main() -> int:
                             b"grep -E -q '^[^ ]+ /dev devtmpfs([, ]|$)' /proc/mounts && "
                             b"[ \"$(wc -l < /proc/swaps)\" -eq 1 ]; "
                             b"then echo RONIN_RECOVERY_INITRAMFS_OK; "
-                            b"else echo RONIN_RECOVERY_ENVIRONMENT_FAIL; fi\\n"
+                            b"else echo RONIN_RECOVERY_ENVIRONMENT_FAIL; fi\n"
                         )
                         serial.sendall(command)
                         verification = receive_until(
