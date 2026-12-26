@@ -56,7 +56,7 @@ The output declares `writes_authorized=false` and `destructive_operations_perfor
 
 **Límites:** la entrada comparte ESP/disco, kernel e initramfs con el sistema instalado; no es un USB/ISO externo y no sobrevive a daños de esos componentes. La shell depende de que `/bin/sh` y las utilidades necesarias estén disponibles en el initramfs Alpine. No monta discos, no activa swap, no inicia servicios ni escribe automáticamente. El acceso a la shell es privilegiado y exige proteger el acceso físico/firmware/GRUB. No existe todavía backup/restore ni reparación.
 
-**EN:** The second GRUB entry uses `rdinit=/bin/sh` and contains no `root=UUID`. The shell should execute directly from initramfs before the kernel searches for or mounts the installed ext4 root. The builder checks that stanza and rejects a reference to the installed root UUID. The goal is to permit diagnosis when the installed rootfs is damaged.
+**EN:** The second GRUB entry uses `rdinit=/bin/sh` and contains no `root=` argument. The shell should execute directly from initramfs before the kernel searches for or mounts the installed ext4 root. The builder checks that stanza and rejects a reference to the installed root UUID. The goal is to permit diagnosis when the installed rootfs is damaged.
 
 **Limits:** the entry shares the installed disk/ESP, kernel, and initramfs; it is not external USB/ISO media and cannot survive damage to those components. The shell depends on `/bin/sh` and required utilities being present in Alpine's initramfs. It does not mount disks, activate swap, start services, or write automatically. Shell access is privileged and requires physical/firmware/GRUB access protection. Backup/restore and repair are not implemented.
 
