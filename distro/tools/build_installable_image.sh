@@ -248,6 +248,8 @@ PARTITION_TMP="$(mktemp "$OUT_DIR/.install-partition-table.XXXXXX")"
 sfdisk --dump "$DISK_BUILD_IMG" > "$PARTITION_TMP"
 
 ROOTFS_SHA256="$(sha256sum "$ROOTFS_DIR/rattle-ronin-rootfs.tar.gz" | awk '{print $1}')"
+RECOVERY_INITRAMFS_SHA256="$(sha256sum "$STAGE/boot/initramfs-recovery-virt" | awk '{print $1}')"
+RECOVERY_INIT_SCRIPT_SHA256="$(sha256sum "$SCRIPT_DIR/rattle-recovery-init.sh" | awk '{print $1}')"
 MANIFEST_TMP="$(mktemp "$OUT_DIR/.install-image-manifest.XXXXXX")"
 printf '%s\n' \
   "schema=rattle-ronin-installable-image-v1" \
@@ -262,6 +264,9 @@ printf '%s\n' \
   "rootfs=verified Alpine 3.25 + OpenRC + musl + RONIN Core" \
   "firstboot=interactive local user; root locked; doas authenticated" \
   "recovery=dedicated custom initramfs; installed root is not mounted; shares kernel and ESP" \
+  "recovery_initramfs=initramfs-recovery-virt; init=rdinit:/init; features=ata,base,ext4,nvme,scsi,usb,virtio" \
+  "recovery_initramfs_sha256=$RECOVERY_INITRAMFS_SHA256" \
+  "recovery_init_script_sha256=$RECOVERY_INIT_SCRIPT_SHA256" \
   "writes=regular image file only; no block device opened" \
   > "$MANIFEST_TMP"
 
