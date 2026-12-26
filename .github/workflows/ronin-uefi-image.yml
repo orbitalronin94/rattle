@@ -265,6 +265,8 @@ jobs:
           path: |
             out/rattle-ronin-recovery.iso
             out/recovery-iso-SHA256SUMS
+            out/recovery-iso-inspection/manifest.txt
+            out/recovery-iso-inspection/grub.cfg
           if-no-files-found: error
           retention-days: 30
       - name: Upload install image
