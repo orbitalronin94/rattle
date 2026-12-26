@@ -286,7 +286,7 @@ C3 es solo diseño en esta PR. No se implementa instalador, imagen de rescate, h
 
 ## Initramfs-first recovery entry / Entrada de rescate desde initramfs (2026-12-26)
 
-**ES:** La entrada GRUB usa `rdinit=/bin/sh` y omite deliberadamente `root=UUID`. El kernel debe ejecutar la shell desde el initramfs sin iniciar `/init`, que buscaría el root instalado. El builder extrae la stanza de recuperación y falla si contiene el UUID del root. El test QEMU monta `/proc` explícitamente y comprueba que no hay ningún filesystem ext4 montado en `/` ni `/sysroot`; también exige que `/proc` esté realmente montado para evitar falsos positivos. QEMU usa snapshot y `-nic none`.
+**ES:** La entrada GRUB usa `rdinit=/bin/sh` y omite deliberadamente `root=UUID`. El kernel debe ejecutar la shell desde el initramfs sin iniciar `/init`, que buscaría el root instalado. El builder extrae la stanza de recuperación y falla si contiene el UUID del root. El test QEMU monta `/proc` explícitamente y rechaza cualquier filesystem ext4 montado, exige que `/proc` esté realmente montado y comprueba que `/proc/swaps` no tenga entradas activas. QEMU usa snapshot y `-nic none`.
 
 **Límites:** comparte ESP/disco, kernel e initramfs con el sistema instalado; no es un USB/ISO externo ni sobrevive a daños del kernel/initramfs/ESP. La shell y sus herramientas dependen de que `/bin/sh` exista en el initramfs Alpine. No monta discos, no activa swap, no inicia servicios ni permite escrituras automáticas. La prueba QEMU aún no se ha ejecutado en el HEAD actual.
 
