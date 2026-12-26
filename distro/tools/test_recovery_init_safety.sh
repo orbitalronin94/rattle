@@ -41,6 +41,8 @@ ISO_BUILDER="$ROOT/distro/tools/build_recovery_iso.sh"
 sh -n "$RECOVERY_BUILDER"
 sh -n "$ISO_BUILDER"
 grep -Fq 'grub-mkrescue' "$ISO_BUILDER"
+grep -Fq 'GRUB_MODULES_DIR/i386-pc' "$ISO_BUILDER"
+grep -Fq 'GRUB_MODULES_DIR/x86_64-efi' "$ISO_BUILDER"
 grep -Fq 'rdinit=/init console=tty0 console=ttyS0,115200n8' "$ISO_BUILDER"
 if grep -Eq '^[[:space:]]*linux .*root=' "$ISO_BUILDER"; then
   echo "Standalone recovery ISO must not reference an installed root" >&2
