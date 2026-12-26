@@ -213,7 +213,7 @@ jobs:
 
 
   boot-emergency-image:
-    name: Boot read-only emergency shell under OVMF/QEMU
+    name: Boot initramfs rescue shell; verify installed root stays unmounted
     runs-on: ubuntu-24.04
     needs: build-install-image
     timeout-minutes: 15
@@ -233,7 +233,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf
-      - name: Boot emergency menu entry and verify read-only root
+      - name: Boot recovery menu entry and verify no installed-root mount
         env:
           RONIN_DISK_IMAGE: image/rattle-ronin-installable-uefi.img
           RONIN_EMERGENCY_EVIDENCE: artifacts/emergency-boot.json
