@@ -61,6 +61,9 @@ if grep -E '^[[:space:]]*(dd|mkfs([.][[:alnum:]_-]+)?|sfdisk|fdisk|parted|wipefs
 fi
 grep -Fq 'ronin-recovery-virtio.modules' "$RECOVERY_BUILDER"
 grep -Fq 'kernel/drivers/block/virtio*' "$RECOVERY_BUILDER"
+grep -Fq 'ronin-recovery-base.files' "$RECOVERY_BUILDER"
+grep -Fq '/bin/busybox' "$RECOVERY_BUILDER"
+grep -Fq '/sbin/modprobe' "$RECOVERY_BUILDER"
 grep -Fq 'ronin-recovery-scsi.modules' "$RECOVERY_BUILDER"
 grep -Fq 'kernel/drivers/scsi/sd_mod.ko*' "$RECOVERY_BUILDER"
 grep -Fq -- '-F "ata base nvme ronin-recovery-scsi ronin-recovery-virtio usb"' "$RECOVERY_BUILDER"
