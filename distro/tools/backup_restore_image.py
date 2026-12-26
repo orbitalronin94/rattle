@@ -61,7 +61,7 @@ def digest_file(path: Path) -> tuple[str, int]:
     return digest.hexdigest(), total
 
 
-def copy_and_hash(source: Path, destination: Path) -> tuple[str, int]:
+def copy_and_hash(source: Path, destination: Path, destination_fd: int | None = None) -> tuple[str, int]:
     before = regular_file(source)
     digest = hashlib.sha256()
     total = 0
@@ -70,11 +70,25 @@ def copy_and_hash(source: Path, destination: Path) -> tuple[str, int]:
         src_fd = os.open(source, flags)
     except OSError as exc:
         raise BackupError(f"cannot open source safely: {exc}") from exc
+    owns_destination_fd = destination_fd is None
+    dst_fd = destination_fd
     try:
         opened = os.fstat(src_fd)
         if not stat.S_ISREG(opened.st_mode) or (opened.st_dev, opened.st_ino) != (before.st_dev, before.st_ino):
             raise BackupError("source identity changed while opening")
-        with os.fdopen(src_fd, "rb", closefd=False) as src, destination.open("xb") as dst:
+        if dst_fd is None:
+            dst_flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+            try:
+                dst_fd = os.open(destination, dst_flags, 0o600)
+            except OSError as exc:
+                raise BackupError(f"cannot create destination safely: {exc}") from exc
+        dst_info = os.fstat(dst_fd)
+        if not stat.S_ISREG(dst_info.st_mode):
+            raise BackupError("destination descriptor is not a regular file")
+        os.fchmod(dst_fd, 0o600)
+        os.lseek(dst_fd, 0, os.SEEK_SET)
+        os.ftruncate(dst_fd, 0)
+        with os.fdopen(src_fd, "rb", closefd=False) as src, os.fdopen(dst_fd, "wb", closefd=False) as dst:
             while True:
                 block = src.read(CHUNK)
                 if not block:
@@ -91,6 +105,8 @@ def copy_and_hash(source: Path, destination: Path) -> tuple[str, int]:
             raise BackupError("source size changed during backup")
     finally:
         os.close(src_fd)
+        if owns_destination_fd and dst_fd is not None:
+            os.close(dst_fd)
     return digest.hexdigest(), total
 
 
@@ -168,11 +184,12 @@ def restore(directory: Path, destination: Path) -> dict:
     if destination.exists() or destination.is_symlink():
         raise BackupError(f"refusing to overwrite restore destination: {destination}")
     fd, temp_name = tempfile.mkstemp(prefix=".rattle-restore-", dir=parent)
-    os.close(fd)
     temp = Path(temp_name)
-    temp.unlink()
     try:
-        sha, size = copy_and_hash(directory / "disk.img", temp)
+        try:
+            sha, size = copy_and_hash(directory / "disk.img", temp, destination_fd=fd)
+        finally:
+            os.close(fd)
         if size != manifest["size_bytes"] or sha != manifest["sha256"]:
             raise BackupError("restored copy failed SHA-256 verification")
         # Hard-link publication is atomic and fails rather than replacing an existing path.
