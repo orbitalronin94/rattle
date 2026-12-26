@@ -200,6 +200,9 @@ jobs:
           assert re.search(r"size=\s*1048576\b", table), f"Expected 512 MiB ESP partition in sfdisk dump:\\n{table}"
           assert "root=ext4" in manifest, f"Missing ext4 root manifest entry:\\n{manifest}"
           assert "writes=regular image file only" in manifest, f"Unsafe write scope not recorded:\\n{manifest}"
+          assert "recovery_initramfs=initramfs-recovery-virt" in manifest, "Missing dedicated recovery initramfs"
+          assert re.search(r"^recovery_initramfs_sha256=[0-9a-f]{64}$", manifest, re.M), "Missing recovery initramfs SHA-256"
+          assert re.search(r"^recovery_init_script_sha256=[0-9a-f]{64}$", manifest, re.M), "Missing recovery init script SHA-256"
           print("INSTALL_IMAGE_LAYOUT_ASSERTIONS_OK")
           PY
       - name: Upload install image
