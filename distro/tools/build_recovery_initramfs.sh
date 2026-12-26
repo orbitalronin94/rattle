@@ -39,7 +39,10 @@ kernel/drivers/virtio
 EOF
 
 FEATURES_TMP="$(mktemp)"
-trap 'rm -f "$FEATURES_TMP"' EXIT HUP INT TERM
+trap 'rm -f "$FEATURES_TMP"' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 chroot "$ROOTFS_TREE" /sbin/mkinitfs -L > "$FEATURES_TMP"
 for feature in ata base ext4 nvme ronin-recovery-virtio scsi usb; do
   grep -Fxq "$feature" "$FEATURES_TMP" || {
