@@ -156,7 +156,7 @@ jobs:
       image: alpine:3.25
     steps:
       - name: Install build, filesystem and EFI tools
-        run: apk add --no-cache alpine-sdk cargo rust bash coreutils tar gzip python3 git grub-efi mtools dosfstools e2fsprogs util-linux xorriso
+        run: apk add --no-cache alpine-sdk cargo rust bash coreutils tar gzip python3 git grub-efi mtools dosfstools e2fsprogs util-linux xorriso grub-bios
       - name: Checkout
         uses: actions/checkout@v4
       - name: Static validation and C3 safety regressions
