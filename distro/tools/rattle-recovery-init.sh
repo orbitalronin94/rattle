@@ -27,8 +27,14 @@ mount -t devtmpfs -o exec,nosuid,mode=0755 devtmpfs /dev || fail "devtmpfs mount
 mount -t proc -o noexec,nosuid,nodev proc /proc || fail "proc mount"
 
 # Load common storage controllers only; no network modules or network setup.
+# Report unavailable modules without aborting: some may be built into the kernel.
+echo "Storage module availability:"
 for module in virtio_pci virtio_blk ahci sd_mod nvme usb_storage uas; do
-  modprobe "$module" >/dev/null 2>&1 || true
+  if modprobe "$module" >/dev/null 2>&1; then
+    printf '  %s: available\n' "$module"
+  else
+    printf '  %s: unavailable or built-in\n' "$module"
+  fi
 done
 
 echo
@@ -42,10 +48,12 @@ for block in /sys/block/*; do
   name=${block##*/}
   printf '  %s size_sectors=' "$name"
   cat "$block/size" 2>/dev/null || echo unknown
-  if [ -r "$block/device/model" ]; then
-    printf '    model='
-    cat "$block/device/model"
-  fi
+  for attribute in wwid serial vendor model transport; do
+    if [ -r "$block/device/$attribute" ]; then
+      printf '    %s=' "$attribute"
+      cat "$block/device/$attribute"
+    fi
+  done
   printf '    read_only='
   cat "$block/ro" 2>/dev/null || echo unknown
 done
