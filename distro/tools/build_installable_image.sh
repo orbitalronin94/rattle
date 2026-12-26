@@ -123,45 +123,8 @@ tar --numeric-owner --same-owner -xzf "$ROOTFS_DIR/rattle-ronin-rootfs.tar.gz" -
 [ -f "$STAGE/boot/initramfs-virt" ] || { echo "Rootfs initramfs is missing" >&2; exit 2; }
 grep -q '^root:!:' "$STAGE/etc/shadow" || { echo "Staged root account is not locked" >&2; exit 2; }
 
-# Build a dedicated recovery initramfs with a custom /init. Unlike the normal
-# initramfs, this script never searches for or mounts the installed root.
-RECOVERY_INIT="$STAGE/usr/local/sbin/rattle-recovery-init"
-mkdir -p "$(dirname "$RECOVERY_INIT")"
-cp "$SCRIPT_DIR/rattle-recovery-init.sh" "$RECOVERY_INIT"
-chmod 0755 "$RECOVERY_INIT"
-set -- "$STAGE"/lib/modules/*
-[ "$#" -eq 1 ] && [ -d "$1" ] || {
-  echo "Expected exactly one installed kernel module directory" >&2
-  exit 2
-}
-KERNEL_VERSION="${1##*/}"
-# Keep the rescue initramfs storage-only: do not include Alpine's broad
-# virtio feature, which also bundles virtio network drivers.
-mkdir -p "$STAGE/etc/mkinitfs/features.d"
-cat > "$STAGE/etc/mkinitfs/features.d/ronin-recovery-virtio.modules" <<'EOF'
-kernel/drivers/block/virtio*
-kernel/drivers/virtio
-EOF
-[ -x "$STAGE/sbin/mkinitfs" ] || {
-  echo "Alpine mkinitfs is missing from the target rootfs" >&2
-  exit 2
-}
-MKINITFS_FEATURES="$WORK_DIR/mkinitfs-features"
-chroot "$STAGE" /sbin/mkinitfs -L > "$MKINITFS_FEATURES"
-for feature in ata base ext4 nvme ronin-recovery-virtio scsi usb; do
-  grep -Fxq "$feature" "$MKINITFS_FEATURES" || {
-    echo "Required recovery initramfs feature is unavailable: $feature" >&2
-    exit 2
-  }
-done
-chroot "$STAGE" /sbin/mkinitfs \
-  -F "ata base ext4 nvme ronin-recovery-virtio scsi usb" \
-  -i /usr/local/sbin/rattle-recovery-init \
-  -o /boot/initramfs-recovery-virt "$KERNEL_VERSION"
-[ -s "$STAGE/boot/initramfs-recovery-virt" ] || {
-  echo "Dedicated recovery initramfs was not generated" >&2
-  exit 2
-}
+# Shared helper also builds the standalone rescue medium from this same rootfs.
+sh "$SCRIPT_DIR/build_recovery_initramfs.sh" "$STAGE"
 
 DISK_SIZE_BYTES=$((DISK_SIZE_GIB * 1024 * 1024 * 1024))
 DISK_SECTORS=$((DISK_SIZE_BYTES / SECTOR_SIZE))
