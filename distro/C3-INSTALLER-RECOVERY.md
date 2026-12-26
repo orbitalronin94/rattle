@@ -65,7 +65,7 @@ El init de rescate:
 
 **EN:** The builder creates `/boot/initramfs-recovery-virt` with Alpine `mkinitfs -i /usr/local/sbin/rattle-recovery-init`. It is a second initramfs, separate from the normal one, and contains the versioned `distro/tools/rattle-recovery-init.sh` as `/init`. The GRUB stanza uses `rdinit=/init`, loads `/initramfs-recovery-virt`, and contains no `root=` argument; the builder extracts the stanza and fails if it finds one.
 
-The recovery init mounts `proc`, `sysfs`, and `devtmpfs`; loads common storage modules (virtio, AHCI, SCSI, and USB) but no network modules; runs `mdev -s` and lists devices from `/sys/block`; then opens a privileged local shell. It does not locate or mount the installed root, activate swap, configure networking, run fsck, format, or write disks.
+The recovery init mounts `proc`, `sysfs`, and `devtmpfs`; loads common storage modules (virtio, AHCI, NVMe, SCSI, and USB) but no network modules; runs `mdev -s` and lists devices from `/sys/block`; then opens a privileged local shell. It does not locate or mount the installed root, activate swap, configure networking, run fsck, format, or write disks.
 
 **Limits:** it is independent of the installed rootfs but shares the ESP/disk and kernel. It cannot boot if the EFI partition, kernel, or recovery initramfs is damaged. It is not yet external USB/ISO media and has no backup/restore or repair capability. Writes remain disabled.
 
