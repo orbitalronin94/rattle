@@ -123,6 +123,8 @@ def main() -> int:
                             timeout=60,
                         )
                         result["checks"]["recovery_init_started"] = True
+                        # A newline forces a fresh prompt even if the marker read also consumed it.
+                        serial.sendall(b"\\n")
                         shell_data = receive_until(
                             serial, serial_log, rb"(?:^|\n)[^\r\n]{0,100}[#$] ?$",
                             timeout=30,
