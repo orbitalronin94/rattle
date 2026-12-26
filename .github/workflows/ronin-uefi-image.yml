@@ -229,6 +229,34 @@ jobs:
         run: |
           sh distro/tools/build_recovery_iso.sh
           xorriso -indev out/rattle-ronin-recovery.iso -toc
+          mkdir -p out/recovery-iso-inspection
+          xorriso -osirrox on -indev out/rattle-ronin-recovery.iso -extract /boot/vmlinuz-virt out/recovery-iso-inspection/vmlinuz-virt
+          xorriso -osirrox on -indev out/rattle-ronin-recovery.iso -extract /boot/initramfs-recovery-virt out/recovery-iso-inspection/initramfs-recovery-virt
+          xorriso -osirrox on -indev out/rattle-ronin-recovery.iso -extract /RATTLE-RECOVERY-MANIFEST.txt out/recovery-iso-inspection/manifest.txt
+          xorriso -osirrox on -indev out/rattle-ronin-recovery.iso -extract /boot/grub/grub.cfg out/recovery-iso-inspection/grub.cfg
+          python3 - <<'PY'
+          from hashlib import sha256
+          from pathlib import Path
+          inspection = Path("out/recovery-iso-inspection")
+          manifest = dict(
+              line.split("=", 1)
+              for line in (inspection / "manifest.txt").read_text().splitlines()
+              if "=" in line
+          )
+          digest = lambda path: sha256(Path(path).read_bytes()).hexdigest()
+          assert manifest.get("schema") == "rattle-ronin-standalone-recovery-iso-v1"
+          assert manifest.get("boot") == "UEFI+BIOS via GRUB rescue ISO"
+          assert manifest.get("init") == "rdinit:/init"
+          assert "no root=" in manifest.get("installed_root", "")
+          assert manifest.get("disk_writes", "").startswith("none;")
+          assert manifest.get("network", "").startswith("not configured;")
+          assert digest(inspection / "vmlinuz-virt") == manifest.get("kernel_sha256")
+          assert digest(inspection / "initramfs-recovery-virt") == manifest.get("initramfs_sha256")
+          assert digest("distro/tools/rattle-recovery-init.sh") == manifest.get("init_script_sha256")
+          grub = (inspection / "grub.cfg").read_text()
+          assert "rdinit=/init" in grub and "root=" not in grub
+          print("STANDALONE_RECOVERY_ISO_CONTENT_AND_HASHES_OK")
+          PY
           (cd out && sha256sum rattle-ronin-recovery.iso > recovery-iso-SHA256SUMS)
       - name: Upload standalone recovery ISO
         uses: actions/upload-artifact@v4
