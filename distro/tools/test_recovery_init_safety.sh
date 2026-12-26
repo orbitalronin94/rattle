@@ -1,0 +1,43 @@
+#!/bin/sh
+# Static safety contract for the dedicated recovery initramfs entry.
+set -eu
+
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)"
+INIT="$ROOT/distro/tools/rattle-recovery-init.sh"
+BUILDER="$ROOT/distro/tools/build_installable_image.sh"
+ROOTFS_BUILDER="$ROOT/distro/tools/build_alpine_rootfs.sh"
+
+sh -n "$INIT"
+sh -n "$BUILDER"
+sh -n "$ROOTFS_BUILDER"
+
+# Recovery may mount only the three kernel pseudo-filesystems.
+[ "$(grep -Ec '^[[:space:]]*mount -t (proc|sysfs|devtmpfs)([[:space:]]|$)' "$INIT")" -eq 3 ]
+grep -Fq 'mount -t sysfs' "$INIT"
+grep -Fq 'mount -t devtmpfs' "$INIT"
+grep -Fq 'mount -t proc' "$INIT"
+
+# No root discovery, partitioning, filesystem repair, swap, or network setup.
+if grep -E '^[[:space:]]*(swapon|swapoff|fsck|e2fsck|mkfs([.][[:alnum:]_-]+)?|mke2fs|sfdisk|fdisk|parted|wipefs|dd|blkid|findfs|nlplug-findfs|udhcpc|dhclient|ip|ifconfig|route)([[:space:]]|$)' "$INIT"; then
+  echo "Forbidden mutating, root-discovery, swap, or network command in recovery init" >&2
+  exit 1
+fi
+if grep -Eq '^[[:space:]]*mount .* (ext[234]|vfat|xfs|btrfs)([[:space:]]|$)|root=|switch_root' "$INIT"; then
+  echo "Recovery init must not mount an installed filesystem or switch to an installed root" >&2
+  exit 1
+fi
+
+grep -Fq 'mknod -m 600 /dev/console c 5 1' "$INIT"
+grep -Fq 'mknod -m 666 /dev/null c 1 3' "$INIT"
+grep -Fq 'RONIN_RECOVERY_INIT_READY' "$INIT"
+grep -Fq 'add alpine-base openrc linux-virt mkinitfs evtest doas' "$ROOTFS_BUILDER"
+grep -Fq 'ronin-recovery-virtio.modules' "$BUILDER"
+grep -Fq 'kernel/drivers/block/virtio*' "$BUILDER"
+if grep -Fq 'kernel/drivers/net/virtio_net' "$BUILDER"; then
+  echo "Storage-only virtio feature must not include virtio networking" >&2
+  exit 1
+fi
+grep -Fq 'rdinit=/init' "$BUILDER"
+grep -Fq 'initramfs-recovery-virt' "$BUILDER"
+
+echo "RATTLE_RECOVERY_INIT_SAFETY_TESTS_OK"
