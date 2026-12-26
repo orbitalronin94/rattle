@@ -75,82 +75,92 @@ def main() -> int:
         "checks": {},
     }
 
-    with tempfile.TemporaryDirectory(prefix="ronin-emergency-") as tmp:
-        work = Path(tmp)
-        vars_copy = work / "OVMF_VARS.fd"
-        shutil.copyfile(vars_template, vars_copy)
-        serial_socket = work / "serial.sock"
-        cmd = [
-            qemu, "-machine", "pc,accel=tcg", "-m", "1024", "-smp", "2",
-            "-drive", f"if=pflash,format=raw,readonly=on,file={code}",
-            "-drive", f"if=pflash,format=raw,file={vars_copy}",
-            "-drive", f"if=none,id=disk,format=raw,file={image}",
-            "-device", "virtio-blk-pci,drive=disk",
-            "-display", "none", "-monitor", "none",
-            "-serial", f"unix:{serial_socket},server=on,wait=off",
-            "-no-reboot", "-snapshot",
-        ]
-        with qemu_path_out.open("wb") as qemu_log, serial_path_out.open("wb") as serial_log:
-            proc = subprocess.Popen(cmd, stdout=qemu_log, stderr=subprocess.STDOUT)
-            try:
-                deadline = time.monotonic() + 30
-                serial = None
-                while time.monotonic() < deadline and proc.poll() is None:
-                    candidate = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-                    try:
-                        candidate.connect(str(serial_socket))
-                        serial = candidate
-                        break
-                    except OSError:
-                        candidate.close()
-                        time.sleep(0.2)
-                if serial is None:
-                    raise RuntimeError("QEMU serial socket did not become available")
-
-                with serial:
-                    # GRUB is configured to display its menu on this serial console.
-                    menu_data = receive_until(
-                        serial, serial_log,
-                        rb"Rattle Ronin emergency shell \(read-only\)",
-                        timeout=60,
-                    )
-                    result["checks"]["emergency_menu_visible"] = True
-                    # Select the second GRUB entry using its serial-console down key.
-                    serial.sendall(b"\x1b[B\r")
-                    shell_data = receive_until(
-                        serial, serial_log, rb"(?:^|\n)[^\r\n]{0,100}[#$] ?$",
-                        timeout=90,
-                    )
-                    result["checks"]["emergency_shell_reached"] = True
-                    command = (
-                        b"if grep -E '^[^ ]+ / ext4 ro([, ]|$)' /proc/mounts >/dev/null; "
-                        b"then echo RONIN_EMERGENCY_ROOT_RO_OK; "
-                        b"else echo RONIN_EMERGENCY_ROOT_RO_FAIL; fi\n"
-                    )
-                    serial.sendall(command)
-                    verification = receive_until(
-                        serial, serial_log,
-                        rb"RONIN_EMERGENCY_ROOT_RO_(?:OK|FAIL)",
-                        timeout=20,
-                    )
-                    result["checks"]["root_ext4_read_only"] = b"RONIN_EMERGENCY_ROOT_RO_OK" in verification
-                    result["checks"]["root_ext4_read_only_marker"] = (
-                        b"RONIN_EMERGENCY_ROOT_RO_OK" in verification
-                        and b"RONIN_EMERGENCY_ROOT_RO_FAIL" not in verification
-                    )
-                    result["serial_tail"] = (menu_data + shell_data + verification)[-2000:].decode(
-                        "utf-8", errors="replace"
-                    )
-                    if not result["checks"]["root_ext4_read_only"]:
-                        raise RuntimeError("emergency shell reached, but root ext4 was not read-only")
-            finally:
-                if proc.poll() is None:
-                    proc.terminate()
-                    try:
-                        proc.wait(timeout=5)
-                    except subprocess.TimeoutExpired:
-                        proc.kill()
-                        proc.wait(timeout=5)
+    try:
+        with tempfile.TemporaryDirectory(prefix="ronin-emergency-") as tmp:
+            work = Path(tmp)
+            vars_copy = work / "OVMF_VARS.fd"
+            shutil.copyfile(vars_template, vars_copy)
+            serial_socket = work / "serial.sock"
+            cmd = [
+                qemu, "-machine", "pc,accel=tcg", "-m", "1024", "-smp", "2",
+                "-drive", f"if=pflash,format=raw,readonly=on,file={code}",
+                "-drive", f"if=pflash,format=raw,file={vars_copy}",
+                "-drive", f"if=none,id=disk,format=raw,file={image}",
+                "-device", "virtio-blk-pci,drive=disk",
+                "-display", "none", "-monitor", "none",
+                "-serial", f"unix:{serial_socket},server=on,wait=off",
+                "-no-reboot", "-snapshot", "-nic", "none",
+            ]
+            with qemu_path_out.open("wb") as qemu_log, serial_path_out.open("wb") as serial_log:
+                proc = subprocess.Popen(cmd, stdout=qemu_log, stderr=subprocess.STDOUT)
+                try:
+                    deadline = time.monotonic() + 30
+                    serial = None
+                    while time.monotonic() < deadline and proc.poll() is None:
+                        candidate = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                        try:
+                            candidate.connect(str(serial_socket))
+                            serial = candidate
+                            break
+                        except OSError:
+                            candidate.close()
+                            time.sleep(0.2)
+                    if serial is None:
+                        raise RuntimeError("QEMU serial socket did not become available")
+    
+                    with serial:
+                        # GRUB is configured to display its menu on this serial console.
+                        menu_data = receive_until(
+                            serial, serial_log,
+                            rb"Rattle Ronin emergency shell \(read-only\)",
+                            timeout=60,
+                        )
+                        result["checks"]["emergency_menu_visible"] = True
+                        # Select the second GRUB entry using its serial-console down key.
+                        serial.sendall(b"\x1b[B\r")
+                        shell_data = receive_until(
+                            serial, serial_log, rb"(?:^|\n)[^\r\n]{0,100}[#$] ?$",
+                            timeout=90,
+                        )
+                        result["checks"]["emergency_shell_reached"] = True
+                        command = (
+                            b"if grep -E '^[^ ]+ / ext4 ro([, ]|$)' /proc/mounts >/dev/null; "
+                            b"then echo RONIN_EMERGENCY_ROOT_RO_OK; "
+                            b"else echo RONIN_EMERGENCY_ROOT_RO_FAIL; fi\n"
+                        )
+                        serial.sendall(command)
+                        verification = receive_until(
+                            serial, serial_log,
+                            rb"RONIN_EMERGENCY_ROOT_RO_(?:OK|FAIL)",
+                            timeout=20,
+                        )
+                        result["checks"]["root_ext4_read_only"] = b"RONIN_EMERGENCY_ROOT_RO_OK" in verification
+                        result["checks"]["root_ext4_read_only_marker"] = (
+                            b"RONIN_EMERGENCY_ROOT_RO_OK" in verification
+                            and b"RONIN_EMERGENCY_ROOT_RO_FAIL" not in verification
+                        )
+                        result["serial_tail"] = (menu_data + shell_data + verification)[-2000:].decode(
+                            "utf-8", errors="replace"
+                        )
+                        if not result["checks"]["root_ext4_read_only"]:
+                            raise RuntimeError("emergency shell reached, but root ext4 was not read-only")
+                finally:
+                    if proc.poll() is None:
+                        proc.terminate()
+                        try:
+                            proc.wait(timeout=5)
+                        except subprocess.TimeoutExpired:
+                            proc.kill()
+                            proc.wait(timeout=5)
+    
+    
+    except Exception as exc:
+        result["error"] = f"{type(exc).__name__}: {exc}"
+        result["checks"]["harness_completed"] = False
+        result["qemu_exit_after_harness_cleanup"] = proc.returncode if "proc" in globals() else None
+        evidence_path.write_text(json.dumps(result, indent=2) + "\\n", encoding="utf-8")
+        print(json.dumps(result, indent=2))
+        raise
 
     result["qemu_exit_after_harness_cleanup"] = proc.returncode
     result["checks"]["qemu_harness_cleanup"] = proc.returncode in (-15, 0)
