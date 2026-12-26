@@ -133,7 +133,7 @@ def main() -> int:
                             b"then echo RONIN_RECOVERY_ROOT_MOUNTED_FAIL; "
                             b"elif grep -q ' proc /proc ' /proc/mounts; "
                             b"then echo RONIN_RECOVERY_INITRAMFS_OK; "
-                            b"else echo RONIN_RECOVERY_PROC_MOUNT_FAIL; fi\\n"
+                            b"else echo RONIN_RECOVERY_PROC_MOUNT_FAIL; fi\n"
                         )
                         serial.sendall(command)
                         verification = receive_until(
