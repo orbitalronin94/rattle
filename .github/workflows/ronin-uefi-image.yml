@@ -14,6 +14,8 @@ on:
       - "distro/tools/test_recovery_iso_output_paths.sh"
       - "distro/tools/rattle-recovery-init.sh"
       - "distro/tools/test_recovery_init_safety.sh"
+      - "distro/tools/backup_restore_image.py"
+      - "distro/tools/test_backup_restore_image.py"
       - "distro/tools/test_emergency_boot.py"
       - "distro/tools/test_installable_image_output_paths.sh"
       - "distro/tools/test_rootfs_output_paths.sh"
@@ -38,6 +40,8 @@ on:
       - "distro/tools/test_recovery_iso_output_paths.sh"
       - "distro/tools/rattle-recovery-init.sh"
       - "distro/tools/test_recovery_init_safety.sh"
+      - "distro/tools/backup_restore_image.py"
+      - "distro/tools/test_backup_restore_image.py"
       - "distro/tools/test_emergency_boot.py"
       - "distro/tools/test_installable_image_output_paths.sh"
       - "distro/tools/test_rootfs_output_paths.sh"
@@ -177,6 +181,8 @@ jobs:
           sh -n distro/tools/rattle-recovery-init.sh
           sh -n distro/tools/test_recovery_init_safety.sh
           sh distro/tools/test_recovery_init_safety.sh
+          python3 -m py_compile distro/tools/backup_restore_image.py distro/tools/test_backup_restore_image.py
+          python3 -m unittest -v distro/tools/test_backup_restore_image.py
           python3 -m py_compile distro/tools/test_emergency_boot.py
           sh -n distro/tools/test_installable_image_output_paths.sh
           python3 -m py_compile distro/tools/rattle_uefi_smoke.py distro/tools/rattle_disk_inventory.py distro/tools/test_disk_inventory.py distro/tools/rattle_install_preflight.py distro/tools/test_install_preflight.py
