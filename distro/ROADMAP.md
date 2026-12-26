@@ -391,7 +391,7 @@ Limit: enumeration is a snapshot of visible procfs; it cannot discover processes
 
 **ES:** `distro/tools/test_emergency_boot.py` cubre dos medios en QEMU snapshot y sin red: imagen instalable bajo OVMF, donde exige que el disco virtio aparezca como `/dev/vda`, e ISO autónomo bajo OVMF y SeaBIOS, donde exige que no exista ningún `/dev/vda`. En ambos casos espera `RONIN_RECOVERY_INIT_READY`, alcanza la shell, comprueba proc/sysfs/devtmpfs, rechaza montajes ext4 y exige cero swap activo. JSON y logs se conservan también ante fallos. Ningún test ha pasado aún en el HEAD actual.
 
-**EN:** `distro/tools/test_emergency_boot.py` boots the image under OVMF/QEMU in `-snapshot` mode with `-nic none`, selects the entry over serial, and waits for the `RONIN_RECOVERY_INIT_READY` marker before accepting the shell. It verifies `/proc`, `/sys`, and `/dev` are mounted as proc, sysfs, and devtmpfs; rejects any ext4 mount; requires no active swap in `/proc/swaps`, and verifies QEMU's virtio disk appears as `/dev/vda`. JSON evidence and logs are retained on failures. The test has not yet run on the current HEAD.
+**EN:** `distro/tools/test_emergency_boot.py` covers two QEMU snapshot, network-disabled media paths: the install image under OVMF, where the virtio disk must appear as `/dev/vda`, and the standalone ISO under OVMF and SeaBIOS, where `/dev/vda` must not exist. Both modes wait for `RONIN_RECOVERY_INIT_READY`, reach the shell, verify proc/sysfs/devtmpfs, reject ext4 mounts, and require no active swap. JSON evidence and logs are retained on failures. Neither test has passed on the current HEAD.
 
 
 ### Recovery initramfs build contract hardening / Endurecimiento del contrato de construcción del initramfs (2026-12-26)
