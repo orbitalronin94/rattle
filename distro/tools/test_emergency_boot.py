@@ -158,7 +158,7 @@ def main() -> int:
         result["error"] = f"{type(exc).__name__}: {exc}"
         result["checks"]["harness_completed"] = False
         result["qemu_exit_after_harness_cleanup"] = proc.returncode if "proc" in globals() else None
-        evidence_path.write_text(json.dumps(result, indent=2) + "\\n", encoding="utf-8")
+        evidence_path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
         print(json.dumps(result, indent=2))
         raise
 
