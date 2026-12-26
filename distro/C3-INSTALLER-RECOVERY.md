@@ -56,7 +56,7 @@ The output declares `writes_authorized=false` and `destructive_operations_perfor
 
 El init de rescate:
 - monta `proc`, `sysfs` y `devtmpfs`;
-- carga módulos comunes de almacenamiento (virtio, AHCI, SCSI y USB) sin cargar módulos de red;
+- carga módulos de almacenamiento con features acotadas: virtio solo para bloque y SCSI solo `sd_mod`, evitando `virtio_net` e iSCSI sobre red;
 - ejecuta `mdev -s` y enumera dispositivos de `/sys/block`;
 - abre una shell local privilegiada;
 - no localiza ni monta el root instalado, no activa swap, no configura red, no ejecuta fsck, no formatea ni escribe discos.
