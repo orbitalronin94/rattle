@@ -3,7 +3,10 @@ from __future__ import annotations
 import json
 import tempfile
 import unittest
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from backup_restore_image import BackupError, backup, restore, verify_backup
 
@@ -60,6 +63,13 @@ class ImageBackupTests(unittest.TestCase):
         with self.assertRaises(BackupError):
             restore(self.backup_dir, target)
         self.assertEqual(target.read_bytes(), b"keep")
+
+    def test_backup_refuses_device_node(self):
+        device = Path("/dev/null")
+        if not device.exists():
+            self.skipTest("/dev/null is unavailable")
+        with self.assertRaises(BackupError):
+            backup(device, self.backup_dir)
 
     def test_backup_refuses_symlink_source(self):
         link = self.root / "source-link.img"
