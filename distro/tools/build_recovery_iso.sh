@@ -86,6 +86,7 @@ EOF
 cat > "$ISO_ROOT/boot/grub/grub.cfg" <<'EOF'
 set timeout=3
 set default=0
+search --no-floppy --file --set=root /boot/vmlinuz-virt
 serial --unit=0 --speed=115200
 terminal_input console serial
 terminal_output console serial
@@ -96,7 +97,7 @@ menuentry "Rattle Ronin recovery initramfs shell (no root mount)" {
 EOF
 
 ISO_TMP="$(mktemp "$OUT_DIR/.rattle-recovery-iso.XXXXXX")"
-grub-mkrescue --modules="normal linux iso9660 serial" -o "$ISO_TMP" "$ISO_ROOT"
+grub-mkrescue --modules="normal linux iso9660 search serial" -o "$ISO_TMP" "$ISO_ROOT"
 [ -s "$ISO_TMP" ] || { echo "grub-mkrescue produced an empty ISO" >&2; exit 2; }
 ln -T "$ISO_TMP" "$RECOVERY_ISO" || {
   echo "Recovery ISO output appeared during build; refusing overwrite" >&2
