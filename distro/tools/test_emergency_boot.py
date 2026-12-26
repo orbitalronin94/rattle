@@ -42,7 +42,7 @@ def main() -> int:
     global proc
     image = Path(os.environ.get("RONIN_DISK_IMAGE", "rattle-ronin-installable-uefi.img")).resolve()
     if not image.is_file():
-        raise SystemExit(f"install image not found: {image}")
+        raise SystemExit(f"boot media not found: {image}")
     media_type = os.environ.get("RONIN_RECOVERY_MEDIA", "disk")
     if media_type not in ("disk", "iso"):
         raise SystemExit("RONIN_RECOVERY_MEDIA must be disk or iso")
@@ -82,7 +82,7 @@ def main() -> int:
         "image": image.name,
         "image_sha256": digest.hexdigest(),
         "firmware": str(code) if firmware_type == "uefi" else firmware_desc,
-        "machine": "pc + OVMF + TCG",
+        "machine": "pc + OVMF + TCG" if firmware_type == "uefi" else "pc + SeaBIOS + TCG",
         "snapshot_mode": True,
         "checks": {},
     }
