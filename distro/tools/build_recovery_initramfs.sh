@@ -1,0 +1,61 @@
+#!/bin/sh
+# Generate a storage-only recovery initramfs inside an Alpine linux-virt rootfs.
+set -eu
+
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+ROOTFS_TREE="${1:-}"
+[ -n "$ROOTFS_TREE" ] || { echo "Usage: $0 ROOTFS_TREE" >&2; exit 2; }
+[ -d "$ROOTFS_TREE" ] && [ ! -L "$ROOTFS_TREE" ] || {
+  echo "ROOTFS_TREE must be an existing non-symlink directory" >&2
+  exit 2
+}
+ROOTFS_TREE="$(cd "$ROOTFS_TREE" && pwd -P)"
+[ -x "$ROOTFS_TREE/sbin/mkinitfs" ] || {
+  echo "Alpine mkinitfs is missing from ROOTFS_TREE" >&2
+  exit 2
+}
+[ -f "$ROOTFS_TREE/boot/vmlinuz-virt" ] || {
+  echo "linux-virt kernel is missing from ROOTFS_TREE" >&2
+  exit 2
+}
+set -- "$ROOTFS_TREE"/lib/modules/*
+[ "$#" -eq 1 ] && [ -d "$1" ] || {
+  echo "Expected exactly one installed kernel module directory" >&2
+  exit 2
+}
+KERNEL_VERSION="${1##*/}"
+
+RECOVERY_INIT="$ROOTFS_TREE/usr/local/sbin/rattle-recovery-init"
+mkdir -p "$(dirname "$RECOVERY_INIT")"
+cp "$SCRIPT_DIR/rattle-recovery-init.sh" "$RECOVERY_INIT"
+chmod 0755 "$RECOVERY_INIT"
+
+# Select storage-only virtio modules; the broad Alpine feature also includes
+# virtio_net and is intentionally not used by the rescue image.
+mkdir -p "$ROOTFS_TREE/etc/mkinitfs/features.d"
+cat > "$ROOTFS_TREE/etc/mkinitfs/features.d/ronin-recovery-virtio.modules" <<'EOF'
+kernel/drivers/block/virtio*
+kernel/drivers/virtio
+EOF
+
+FEATURES_TMP="$(mktemp)"
+trap 'rm -f "$FEATURES_TMP"' EXIT HUP INT TERM
+chroot "$ROOTFS_TREE" /sbin/mkinitfs -L > "$FEATURES_TMP"
+for feature in ata base ext4 nvme ronin-recovery-virtio scsi usb; do
+  grep -Fxq "$feature" "$FEATURES_TMP" || {
+    echo "Required recovery initramfs feature is unavailable: $feature" >&2
+    exit 2
+  }
+done
+
+chroot "$ROOTFS_TREE" /sbin/mkinitfs \
+  -F "ata base ext4 nvme ronin-recovery-virtio scsi usb" \
+  -i /usr/local/sbin/rattle-recovery-init \
+  -o /boot/initramfs-recovery-virt "$KERNEL_VERSION"
+[ -s "$ROOTFS_TREE/boot/initramfs-recovery-virt" ] || {
+  echo "Dedicated recovery initramfs was not generated" >&2
+  exit 2
+}
+
+echo "Recovery initramfs: $ROOTFS_TREE/boot/initramfs-recovery-virt"
+sha256sum "$ROOTFS_TREE/boot/initramfs-recovery-virt"
