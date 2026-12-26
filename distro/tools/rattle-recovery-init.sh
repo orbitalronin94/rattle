@@ -12,7 +12,7 @@ fail() {
 }
 
 mkdir -p /proc /sys /dev
-[ -c /dev/null ] || mknod -m 666 /dev/null c 1 3
+[ -c /dev/null ] || mknod -m 666 /dev/null c 1 3 || fail "create /dev/null"
 mount -t sysfs -o noexec,nosuid,nodev sysfs /sys || fail "sysfs mount"
 mount -t devtmpfs -o exec,nosuid,mode=0755,size=2M devtmpfs /dev || fail "devtmpfs mount"
 mount -t proc -o noexec,nosuid,nodev proc /proc || fail "proc mount"
