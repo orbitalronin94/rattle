@@ -418,3 +418,7 @@ Limit: enumeration is a snapshot of visible procfs; it cannot discover processes
 **ES:** La shell de rescate añade inventario de particiones estrictamente de solo lectura mediante `/sys/block/*/*/partition` y `/proc/partitions`, mostrando número, sectores, major:minor y flag read-only. Se ha eliminado `mdev -s`: devtmpfs publica los nodos al registrar los controladores y no necesitamos ejecutar reglas ni helpers de hotplug para enumerar dispositivos.
 
 **EN:** The rescue shell now reports a strictly read-only partition inventory through `/sys/block/*/*/partition` and `/proc/partitions`, including partition number, sectors, major:minor, and read-only flag. `mdev -s` was removed: devtmpfs publishes device nodes as drivers register, and the recovery path does not need to execute hotplug rules or helpers to enumerate storage.
+
+**ES:** Se ha retirado también la feature `ext4` del initramfs de rescate: la shell no monta ningún sistema de archivos instalado y no necesita cargar controladores de filesystem para enumerar discos/particiones. El conjunto de módulos queda limitado a ATA/base/NVMe/USB, virtio de bloque y SCSI `sd_mod`; el manifiesto de la imagen refleja exactamente ese conjunto.
+
+**EN:** The recovery initramfs no longer includes the `ext4` feature: the shell never mounts an installed filesystem and does not need filesystem drivers to enumerate disks and partitions. Its module set is limited to ATA/base/NVMe/USB, virtio block, and SCSI `sd_mod`; the install-image manifest records that exact set.
