@@ -7,13 +7,15 @@ PATH=/sbin:/bin:/usr/sbin:/usr/bin
 export PATH
 
 fail() {
-  echo "RONIN_RECOVERY_INIT_FAILED: $1" >/dev/console 2>&1 || true
-  exit 1
+  echo "RONIN_RECOVERY_INIT_FAILED: $1"
+  exec /bin/sh -i
 }
 
-mount -t proc -o nosuid,nodev,noexec proc /proc || fail "proc mount"
-mount -t sysfs -o nosuid,nodev,noexec sysfs /sys || fail "sysfs mount"
-mount -t devtmpfs -o mode=0755,nosuid devtmpfs /dev || fail "devtmpfs mount"
+mkdir -p /proc /sys /dev
+[ -c /dev/null ] || mknod -m 666 /dev/null c 1 3
+mount -t sysfs -o noexec,nosuid,nodev sysfs /sys || fail "sysfs mount"
+mount -t devtmpfs -o exec,nosuid,mode=0755,size=2M devtmpfs /dev || fail "devtmpfs mount"
+mount -t proc -o noexec,nosuid,nodev proc /proc || fail "proc mount"
 
 # Load common storage controllers only; no network modules or network setup.
 for module in virtio_pci virtio_blk ahci sd_mod nvme usb_storage uas; do
