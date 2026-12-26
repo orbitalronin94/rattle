@@ -151,9 +151,9 @@ jobs:
           retention-days: 30
 
   build-install-image:
-    name: Build file-backed GPT/UEFI install image
+    name: Build file-backed GPT/UEFI install image and standalone recovery ISO
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     container:
       image: alpine:3.25
     steps:
