@@ -45,12 +45,13 @@ RECOVERY_ISO="$OUT_DIR/$ISO_BASE"
 
 WORK_DIR="$(mktemp -d "$OUT_DIR/.rattle-recovery-iso-work.XXXXXX")"
 ISO_TMP=""
+ISO_PUBLISHED=0
 BUILD_OK=0
 cleanup() {
   [ -z "$WORK_DIR" ] || [ ! -d "$WORK_DIR" ] || rm -rf "$WORK_DIR"
   [ -z "$ISO_TMP" ] || [ ! -e "$ISO_TMP" ] || rm -f "$ISO_TMP"
-  if [ "$BUILD_OK" -ne 1 ]; then
-    [ ! -e "$RECOVERY_ISO" ] || rm -f "$RECOVERY_ISO"
+  if [ "$BUILD_OK" -ne 1 ] && [ "$ISO_PUBLISHED" -eq 1 ]; then
+    rm -f "$RECOVERY_ISO"
   fi
 }
 trap cleanup EXIT
@@ -100,6 +101,7 @@ ln -T "$ISO_TMP" "$RECOVERY_ISO" || {
   echo "Recovery ISO output appeared during build; refusing overwrite" >&2
   exit 2
 }
+ISO_PUBLISHED=1
 rm -f "$ISO_TMP"
 ISO_TMP=""
 BUILD_OK=1
