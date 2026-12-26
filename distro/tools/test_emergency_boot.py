@@ -125,8 +125,6 @@ def main() -> int:
                         result["checks"]["emergency_shell_reached"] = True
                         # rdinit must run from initramfs before the installed ext4 root is mounted.
                         # Mount proc explicitly, then reject ext4 at / or /sysroot.
-                        # rdinit must run from initramfs before the installed ext4 root is mounted.
-                        # Mount proc explicitly, then reject ext4 at / or /sysroot.
                         command = (
                             b"mount -t proc proc /proc 2>/dev/null || true; "
                             b"if grep -E '^[^ ]+ /(sysroot)? ext4([, ]|$)' /proc/mounts >/dev/null; "
