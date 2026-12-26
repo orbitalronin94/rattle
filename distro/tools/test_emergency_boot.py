@@ -137,6 +137,7 @@ def main() -> int:
                             b"elif grep -E -q '^[^ ]+ /proc proc([, ]|$)' /proc/mounts && "
                             b"grep -E -q '^[^ ]+ /sys sysfs([, ]|$)' /proc/mounts && "
                             b"grep -E -q '^[^ ]+ /dev devtmpfs([, ]|$)' /proc/mounts && "
+                            b"[ -b /dev/vda ] && [ -e /sys/block/vda/size ] && "
                             b"[ \"$(wc -l < /proc/swaps)\" -eq 1 ]; "
                             b"then echo RONIN_RECOVERY_INITRAMFS_OK; "
                             b"else echo RONIN_RECOVERY_ENVIRONMENT_FAIL; fi\n"
