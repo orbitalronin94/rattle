@@ -67,6 +67,14 @@ grep -Fq '/sbin/modprobe' "$RECOVERY_BUILDER"
 grep -Fq 'ronin-recovery-scsi.modules' "$RECOVERY_BUILDER"
 grep -Fq 'kernel/drivers/scsi/sd_mod.ko*' "$RECOVERY_BUILDER"
 grep -Fq -- '-F "ata nvme ronin-recovery-base ronin-recovery-scsi ronin-recovery-virtio usb"' "$RECOVERY_BUILDER"
+if grep -Eq -- '-F "[^"]*([[:space:]]|^)base([[:space:]]|")' "$RECOVERY_BUILDER"; then
+  echo "Recovery must not enable Alpine's broad base module feature" >&2
+  exit 1
+fi
+if grep -Fq 'ext4' "$RECOVERY_BUILDER"; then
+  echo "Recovery initramfs must not include filesystem drivers" >&2
+  exit 1
+fi
 if grep -Eq -- '-F "[^"]*([[:space:]]|^)scsi([[:space:]]|")' "$RECOVERY_BUILDER"; then
   echo "Recovery must not enable Alpine's broad SCSI/iSCSI feature" >&2
   exit 1
