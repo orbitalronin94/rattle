@@ -30,6 +30,11 @@ fi
 grep -Fq 'mknod -m 600 /dev/console c 5 1' "$INIT"
 grep -Fq 'mknod -m 666 /dev/null c 1 3' "$INIT"
 grep -Fq 'RONIN_RECOVERY_INIT_READY' "$INIT"
+grep -Fq 'for module in virtio_pci virtio_blk ahci sd_mod nvme usb_storage uas; do' "$INIT"
+if grep -Eq '^[[:space:]]*modprobe[[:space:]].*(virtio_net|e1000|igb|ixgbe|r8169|rtl[0-9]+)' "$INIT"; then
+  echo "Recovery init must not load network drivers" >&2
+  exit 1
+fi
 grep -Fq 'add alpine-base openrc linux-virt mkinitfs evtest doas' "$ROOTFS_BUILDER"
 grep -Fq 'ronin-recovery-virtio.modules' "$BUILDER"
 grep -Fq 'kernel/drivers/block/virtio*' "$BUILDER"
