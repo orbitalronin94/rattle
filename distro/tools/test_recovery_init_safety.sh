@@ -6,6 +6,7 @@ ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)"
 INIT="$ROOT/distro/tools/rattle-recovery-init.sh"
 BUILDER="$ROOT/distro/tools/build_installable_image.sh"
 ROOTFS_BUILDER="$ROOT/distro/tools/build_alpine_rootfs.sh"
+WORKFLOW="$ROOT/.github/workflows/ronin-uefi-image.yml"
 
 sh -n "$INIT"
 sh -n "$BUILDER"
@@ -93,5 +94,8 @@ if grep -Fq 'kernel/drivers/scsi/iscsi_tcp' "$RECOVERY_BUILDER"; then
 fi
 grep -Fq 'rdinit=/init' "$BUILDER"
 grep -Fq 'initramfs-recovery-virt' "$BUILDER"
+grep -Fq 'STANDALONE_RECOVERY_ISO_CONTENT_AND_HASHES_OK' "$WORKFLOW"
+grep -Fq 'RATTLE-RECOVERY-MANIFEST.txt' "$WORKFLOW"
+grep -Fq 'xorriso -osirrox on -indev out/rattle-ronin-recovery.iso' "$WORKFLOW"
 
 echo "RATTLE_RECOVERY_INIT_SAFETY_TESTS_OK"
