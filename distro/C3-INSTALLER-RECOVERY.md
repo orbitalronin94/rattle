@@ -52,7 +52,7 @@ The output declares `writes_authorized=false` and `destructive_operations_perfor
 
 ## Initramfs-first recovery entry / Entrada de rescate desde initramfs
 
-**ES:** La segunda entrada GRUB usa `rdinit=/bin/sh` y no incluye `root=UUID`. La shell debe ejecutarse directamente desde el initramfs antes de que el kernel busque o monte la raíz ext4 instalada. El builder comprueba el contenido de esa stanza y rechaza que apunte al UUID del root. El objetivo es permitir diagnóstico cuando el rootfs instalado está dañado.
+**ES:** La segunda entrada GRUB usa `rdinit=/bin/sh` y no incluye ningún parámetro `root=`. La shell debe ejecutarse directamente desde el initramfs antes de que el kernel busque o monte la raíz ext4 instalada. El builder comprueba el contenido de esa stanza y rechaza que apunte al UUID del root. El objetivo es permitir diagnóstico cuando el rootfs instalado está dañado.
 
 **Límites:** la entrada comparte ESP/disco, kernel e initramfs con el sistema instalado; no es un USB/ISO externo y no sobrevive a daños de esos componentes. La shell depende de que `/bin/sh` y las utilidades necesarias estén disponibles en el initramfs Alpine. No monta discos, no activa swap, no inicia servicios ni escribe automáticamente. El acceso a la shell es privilegiado y exige proteger el acceso físico/firmware/GRUB. No existe todavía backup/restore ni reparación.
 
