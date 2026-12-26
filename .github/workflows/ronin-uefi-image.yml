@@ -1,6 +1,7 @@
 name: Rattle Ronin — build and boot UEFI disk
 
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - "distro/tools/build_alpine_rootfs.sh"
