@@ -127,9 +127,9 @@ def main() -> int:
                         # Mount proc explicitly, then reject ext4 at / or /sysroot.
                         command = (
                             b"mount -t proc proc /proc 2>/dev/null || true; "
-                            b"if grep -E '^[^ ]+ /(sysroot)? ext4([, ]|$)' /proc/mounts >/dev/null; "
+                            b"if grep -E '^[^ ]+ [^ ]+ ext4([, ]|$)' /proc/mounts >/dev/null; "
                             b"then echo RONIN_RECOVERY_ROOT_MOUNTED_FAIL; "
-                            b"elif grep -q ' proc /proc ' /proc/mounts; "
+                            b"elif grep -E -q '^[^ ]+ /proc proc([, ]|$)' /proc/mounts; "
                             b"then echo RONIN_RECOVERY_INITRAMFS_OK; "
                             b"else echo RONIN_RECOVERY_PROC_MOUNT_FAIL; fi\n"
                         )
