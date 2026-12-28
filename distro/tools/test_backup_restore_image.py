@@ -68,6 +68,13 @@ class ImageBackupTests(unittest.TestCase):
         with self.assertRaises(BackupError):
             backup(directory, self.backup_dir)
 
+    def test_verify_refuses_backup_directory_through_symlinked_parent(self):
+        backup(self.source, self.backup_dir)
+        alias = self.root / "backup-parent-alias"
+        alias.symlink_to(self.root, target_is_directory=True)
+        with self.assertRaises(BackupError):
+            verify_backup(alias / self.backup_dir.name)
+
     def test_verify_refuses_symlink_manifest(self):
         backup(self.source, self.backup_dir)
         manifest = self.backup_dir / "manifest.json"
