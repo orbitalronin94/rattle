@@ -39,6 +39,29 @@ class ImageBackupTests(unittest.TestCase):
         self.assertEqual(target.read_bytes(), payload)
         self.assertEqual(target.stat().st_mode & 0o777, 0o600)
 
+    def test_backup_refuses_source_through_symlinked_parent(self):
+        alias = self.root / "source-alias"
+        alias.symlink_to(self.root, target_is_directory=True)
+        with self.assertRaises(BackupError):
+            backup(alias / self.source.name, self.backup_dir)
+
+    def test_backup_refuses_destination_under_symlinked_parent(self):
+        real_parent = self.root / "real-parent"
+        real_parent.mkdir()
+        alias = self.root / "parent-alias"
+        alias.symlink_to(real_parent, target_is_directory=True)
+        with self.assertRaises(BackupError):
+            backup(self.source, alias / "backup")
+
+    def test_restore_refuses_destination_under_symlinked_parent(self):
+        backup(self.source, self.backup_dir)
+        real_parent = self.root / "restore-parent"
+        real_parent.mkdir()
+        alias = self.root / "restore-alias"
+        alias.symlink_to(real_parent, target_is_directory=True)
+        with self.assertRaises(BackupError):
+            restore(self.backup_dir, alias / "restored.img")
+
     def test_backup_refuses_directory_source(self):
         directory = self.root / "not-an-image"
         directory.mkdir()
