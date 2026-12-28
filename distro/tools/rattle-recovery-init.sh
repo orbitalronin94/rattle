@@ -48,6 +48,8 @@ for block in /sys/block/*; do
   name=${block##*/}
   printf '  %s size_sectors=' "$name"
   cat "$block/size" 2>/dev/null || echo unknown
+  printf '    major_minor='
+  cat "$block/dev" 2>/dev/null || echo unknown
   for attribute in wwid serial vendor model transport; do
     if [ -r "$block/device/$attribute" ]; then
       printf '    %s=' "$attribute"
@@ -66,6 +68,8 @@ for block in /sys/block/*; do
     [ -f "$partition/partition" ] || continue
     printf '  %s partition=' "${partition##*/}"
     cat "$partition/partition" 2>/dev/null || echo unknown
+    printf '    start_sectors='
+    cat "$partition/start" 2>/dev/null || echo unknown
     printf '    size_sectors='
     cat "$partition/size" 2>/dev/null || echo unknown
     printf '    major_minor='
