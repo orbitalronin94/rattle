@@ -21,7 +21,27 @@ class BackupError(Exception):
     pass
 
 
+def require_non_symlink_directory_chain(path: Path) -> None:
+    """Require every existing component of a directory path to be a real directory."""
+    absolute = Path(os.path.abspath(path))
+    current = Path(absolute.anchor)
+    for part in absolute.parts[1:]:
+        current = current / part
+        try:
+            info = current.lstat()
+        except OSError as exc:
+            raise BackupError(f"cannot inspect directory path component {current}: {exc}") from exc
+        if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+            raise BackupError(f"directory path contains a symlink or non-directory component: {current}")
+
+
+def require_no_symlink_ancestors(path: Path) -> None:
+    """Reject symlinked ancestors even when the final file itself is regular."""
+    require_non_symlink_directory_chain(path.parent)
+
+
 def regular_file(path: Path) -> os.stat_result:
+    require_no_symlink_ancestors(path)
     try:
         info = path.lstat()
     except OSError as exc:
@@ -131,6 +151,7 @@ def load_manifest(directory: Path) -> dict:
 
 
 def verify_backup(directory: Path) -> dict:
+    require_non_symlink_directory_chain(directory)
     info = directory.lstat()
     if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
         raise BackupError("backup path must be a non-symlink directory")
@@ -146,8 +167,7 @@ def backup(source: Path, destination: Path) -> dict:
     if destination.exists() or destination.is_symlink():
         raise BackupError(f"refusing to overwrite backup destination: {destination}")
     parent = destination.parent
-    if not parent.is_dir() or parent.is_symlink():
-        raise BackupError("backup parent must be an existing non-symlink directory")
+    require_non_symlink_directory_chain(parent)
     try:
         destination.mkdir(mode=0o700)
     except FileExistsError as exc:
@@ -179,8 +199,7 @@ def backup(source: Path, destination: Path) -> dict:
 def restore(directory: Path, destination: Path) -> dict:
     manifest = verify_backup(directory)
     parent = destination.parent
-    if not parent.is_dir() or parent.is_symlink():
-        raise BackupError("restore parent must be an existing non-symlink directory")
+    require_non_symlink_directory_chain(parent)
     if destination.exists() or destination.is_symlink():
         raise BackupError(f"refusing to overwrite restore destination: {destination}")
     fd, temp_name = tempfile.mkstemp(prefix=".rattle-restore-", dir=parent)
