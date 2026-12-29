@@ -150,14 +150,14 @@ def main() -> int:
                         inventory_text = init_data.decode("utf-8", errors="replace")
                         if media_type == "disk":
                             disk_identity = re.search(
-                                r"vda size_sectors=[0-9]+\\s+    major_minor=[0-9]+:[0-9]+",
+                                r"vda size_sectors=[0-9]+\s+    major_minor=[0-9]+:[0-9]+",
                                 inventory_text,
                             )
                             partition_geometry = re.search(
-                                r"vda[0-9]+ partition=[0-9]+\\s+"
-                                r"    start_sectors=[0-9]+\\s+"
-                                r"    size_sectors=[0-9]+\\s+"
-                                r"    major_minor=[0-9]+:[0-9]+\\s+"
+                                r"vda[0-9]+ partition=[0-9]+\s+"
+                                r"    start_sectors=[0-9]+\s+"
+                                r"    size_sectors=[0-9]+\s+"
+                                r"    major_minor=[0-9]+:[0-9]+\s+"
                                 r"    read_only=[01]",
                                 inventory_text,
                             )
@@ -166,7 +166,7 @@ def main() -> int:
                         else:
                             result["checks"]["diskless_inventory_reported"] = (
                                 "Detected block devices:" in inventory_text
-                                and not re.search(r"^\\s*vda size_sectors=", inventory_text, re.MULTILINE)
+                                and not re.search(r"^\s*vda size_sectors=", inventory_text, re.MULTILINE)
                             )
                         if not all(
                             result["checks"].get(name) is True
