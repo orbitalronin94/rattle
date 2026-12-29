@@ -145,6 +145,38 @@ def main() -> int:
                             timeout=60,
                         )
                         result["checks"]["recovery_init_started"] = True
+                        # The init's serial output must expose the same geometry that
+                        # the read-only sysfs inventory is intended to report.
+                        inventory_text = init_data.decode("utf-8", errors="replace")
+                        if media_type == "disk":
+                            disk_identity = re.search(
+                                r"vda size_sectors=[0-9]+\\s+    major_minor=[0-9]+:[0-9]+",
+                                inventory_text,
+                            )
+                            partition_geometry = re.search(
+                                r"vda[0-9]+ partition=[0-9]+\\s+"
+                                r"    start_sectors=[0-9]+\\s+"
+                                r"    size_sectors=[0-9]+\\s+"
+                                r"    major_minor=[0-9]+:[0-9]+\\s+"
+                                r"    read_only=[01]",
+                                inventory_text,
+                            )
+                            result["checks"]["whole_disk_identity_reported"] = bool(disk_identity)
+                            result["checks"]["partition_geometry_reported"] = bool(partition_geometry)
+                        else:
+                            result["checks"]["diskless_inventory_reported"] = (
+                                "Detected block devices:" in inventory_text
+                                and not re.search(r"^\\s*vda size_sectors=", inventory_text, re.MULTILINE)
+                            )
+                        if not all(
+                            result["checks"].get(name) is True
+                            for name in (
+                                ("whole_disk_identity_reported", "partition_geometry_reported")
+                                if media_type == "disk"
+                                else ("diskless_inventory_reported",)
+                            )
+                        ):
+                            raise RuntimeError("recovery serial inventory did not report the expected disk identity/partition geometry")
                         # A newline forces a fresh prompt even if the marker read also consumed it.
                         serial.sendall(b"\n")
                         shell_data = receive_until(
