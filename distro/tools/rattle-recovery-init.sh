@@ -50,11 +50,17 @@ for block in /sys/block/*; do
   cat "$block/size" 2>/dev/null || echo unknown
   printf '    major_minor='
   cat "$block/dev" 2>/dev/null || echo unknown
+  # Kernel versions and transports expose identity attributes at different
+  # sysfs levels: WWID is commonly on /sys/block/<disk>/wwid, while
+  # serial/vendor/model may live below /device. Print the first readable value.
   for attribute in wwid serial vendor model transport; do
-    if [ -r "$block/device/$attribute" ]; then
-      printf '    %s=' "$attribute"
-      cat "$block/device/$attribute"
-    fi
+    for attribute_path in "$block/$attribute" "$block/device/$attribute"; do
+      if [ -r "$attribute_path" ]; then
+        printf '    %s=' "$attribute"
+        cat "$attribute_path"
+        break
+      fi
+    done
   done
   printf '    read_only='
   cat "$block/ro" 2>/dev/null || echo unknown
