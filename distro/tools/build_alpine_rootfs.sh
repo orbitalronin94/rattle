@@ -85,7 +85,7 @@ printf '%s\n' \
 
 apk --root "$ROOTFS_DIR" --initdb --arch "$ARCH" \
   --keys-dir /etc/apk/keys --repositories-file "$OUT_DIR/repositories" \
-  add alpine-base openrc linux-virt evtest doas
+  add alpine-base openrc linux-virt mkinitfs evtest doas
 
 # Build the in-tree RONIN Core APK with an ephemeral CI signing key, trust its
 # public half inside the target rootfs, and install the signed local package.

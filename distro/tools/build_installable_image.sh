@@ -3,6 +3,7 @@
 # This writer only creates a NEW regular image file; it never opens block devices.
 set -eu
 
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 ROOTFS_DIR="${ROOTFS_DIR:-$PWD/out}"
 OUT_DIR="${OUT_DIR:-$PWD/out}"
 DISK_IMG="${DISK_IMG:-$OUT_DIR/rattle-ronin-installable-uefi.img}"
@@ -29,7 +30,7 @@ esac
 [ -f "$ROOTFS_DIR/rattle-ronin-rootfs.tar.gz" ] || { echo "Missing rootfs tarball" >&2; exit 2; }
 [ -f "$ROOTFS_DIR/SHA256SUMS" ] || { echo "Missing rootfs SHA256SUMS" >&2; exit 2; }
 [ -f "$ROOTFS_DIR/rootfs-manifest.txt" ] || { echo "Missing rootfs manifest" >&2; exit 2; }
-for tool in grub-mkstandalone mkfs.fat mmd mcopy mkfs.ext4 sfdisk dd truncate sha256sum blkid uuidgen tar mktemp ln; do
+for tool in grub-mkstandalone mkfs.fat mmd mcopy mkfs.ext4 sfdisk dd truncate sha256sum blkid uuidgen tar mktemp ln chroot cp chmod; do
   command -v "$tool" >/dev/null 2>&1 || { echo "Missing required tool: $tool" >&2; exit 2; }
 done
 
@@ -122,6 +123,9 @@ tar --numeric-owner --same-owner -xzf "$ROOTFS_DIR/rattle-ronin-rootfs.tar.gz" -
 [ -f "$STAGE/boot/initramfs-virt" ] || { echo "Rootfs initramfs is missing" >&2; exit 2; }
 grep -q '^root:!:' "$STAGE/etc/shadow" || { echo "Staged root account is not locked" >&2; exit 2; }
 
+# Shared helper also builds the standalone rescue medium from this same rootfs.
+sh "$SCRIPT_DIR/build_recovery_initramfs.sh" "$STAGE"
+
 DISK_SIZE_BYTES=$((DISK_SIZE_GIB * 1024 * 1024 * 1024))
 DISK_SECTORS=$((DISK_SIZE_BYTES / SECTOR_SIZE))
 ESP_START_SECTORS=2048
@@ -149,23 +153,47 @@ EOF
 mkdir -p "$STAGE/boot/efi"
 
 cat > "$GRUB_CFG" <<EOF
-set timeout=3
+set timeout=5
 set default=0
 search --no-floppy --fs-uuid --set=root $ESP_UUID
+# Expose the boot menu on the serial console so recovery selection is testable.
+serial --unit=0 --speed=115200
+terminal_input console serial
+terminal_output console serial
 menuentry "Rattle Ronin installed system" {
     linux /vmlinuz-virt root=UUID=$ROOT_UUID rootfstype=ext4 rw rootwait ip=dhcp console=tty0 console=ttyS0,115200n8
     initrd /initramfs-virt
 }
+# Dedicated recovery initramfs initializes proc/sys/devtmpfs and opens a local shell.
+# It never searches for, mounts, or writes to the installed root filesystem.
+menuentry "Rattle Ronin recovery initramfs shell (no root mount)" {
+    linux /vmlinuz-virt rdinit=/init console=tty0 console=ttyS0,115200n8
+    initrd /initramfs-recovery-virt
+}
 EOF
+# Fail the image build if the recovery entry can target the installed root.
+grep -Fq 'menuentry "Rattle Ronin recovery initramfs shell (no root mount)"' "$GRUB_CFG"
+grep -Fq 'rdinit=/init console=tty0 console=ttyS0,115200n8' "$GRUB_CFG"
+RECOVERY_ENTRY="$(sed -n '/menuentry "Rattle Ronin recovery initramfs shell (no root mount)"/,/^}/p' "$GRUB_CFG")"
+[ -n "$RECOVERY_ENTRY" ] || { echo "Recovery GRUB entry is missing" >&2; exit 2; }
+printf '%s\n' "$RECOVERY_ENTRY" | grep -Fq 'rdinit=/init' || {
+  echo "Recovery entry must execute its shell from initramfs" >&2
+  exit 2
+}
+if printf '%s\n' "$RECOVERY_ENTRY" | grep -Eq '(^|[[:space:]])root='; then
+  echo "Recovery entry must not locate or mount any installed root filesystem" >&2
+  exit 2
+fi
 
 grub-mkstandalone --format=x86_64-efi --output="$EFI_BIN" \
-  --modules="part_gpt fat normal linux search search_fs_uuid" \
+  --modules="part_gpt fat normal linux search search_fs_uuid serial" \
   "boot/grub/grub.cfg=$GRUB_CFG"
 mmd -i "$ESP_IMG" ::/EFI
 mmd -i "$ESP_IMG" ::/EFI/BOOT
 mcopy -i "$ESP_IMG" "$EFI_BIN" ::/EFI/BOOT/BOOTX64.EFI
 mcopy -i "$ESP_IMG" "$STAGE/boot/vmlinuz-virt" ::/vmlinuz-virt
 mcopy -i "$ESP_IMG" "$STAGE/boot/initramfs-virt" ::/initramfs-virt
+mcopy -i "$ESP_IMG" "$STAGE/boot/initramfs-recovery-virt" ::/initramfs-recovery-virt
 
 truncate -s "$ROOT_SIZE_BYTES" "$ROOT_IMG"
 mkfs.ext4 -F -q -U "$ROOT_UUID" -L RONIN_ROOT -d "$STAGE" "$ROOT_IMG"
@@ -191,6 +219,8 @@ PARTITION_TMP="$(mktemp "$OUT_DIR/.install-partition-table.XXXXXX")"
 sfdisk --dump "$DISK_BUILD_IMG" > "$PARTITION_TMP"
 
 ROOTFS_SHA256="$(sha256sum "$ROOTFS_DIR/rattle-ronin-rootfs.tar.gz" | awk '{print $1}')"
+RECOVERY_INITRAMFS_SHA256="$(sha256sum "$STAGE/boot/initramfs-recovery-virt" | awk '{print $1}')"
+RECOVERY_INIT_SCRIPT_SHA256="$(sha256sum "$SCRIPT_DIR/rattle-recovery-init.sh" | awk '{print $1}')"
 MANIFEST_TMP="$(mktemp "$OUT_DIR/.install-image-manifest.XXXXXX")"
 printf '%s\n' \
   "schema=rattle-ronin-installable-image-v1" \
@@ -204,6 +234,10 @@ printf '%s\n' \
   "rootfs_sha256=$ROOTFS_SHA256" \
   "rootfs=verified Alpine 3.25 + OpenRC + musl + RONIN Core" \
   "firstboot=interactive local user; root locked; doas authenticated" \
+  "recovery=dedicated custom initramfs; installed root is not mounted; shares kernel and ESP" \
+  "recovery_initramfs=initramfs-recovery-virt; init=rdinit:/init; features=ata,nvme,ronin-recovery-base,ronin-recovery-scsi,ronin-recovery-virtio,usb" \
+  "recovery_initramfs_sha256=$RECOVERY_INITRAMFS_SHA256" \
+  "recovery_init_script_sha256=$RECOVERY_INIT_SCRIPT_SHA256" \
   "writes=regular image file only; no block device opened" \
   > "$MANIFEST_TMP"
 
