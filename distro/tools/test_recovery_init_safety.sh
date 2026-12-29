@@ -42,6 +42,8 @@ grep -Fq 'for module in virtio_pci virtio_blk ahci sd_mod nvme usb_storage uas; 
 grep -Fq 'Storage module availability:' "$INIT"
 grep -Fq 'unavailable or built-in' "$INIT"
 grep -Fq 'for attribute in wwid serial vendor model transport; do' "$INIT"
+grep -Fq 'for attribute_path in "$block/$attribute" "$block/device/$attribute"; do' "$INIT"
+grep -Fq 'cat "$attribute_path"' "$INIT"
 grep -Fq 'cat "$block/dev"' "$INIT"
 grep -Fq 'cat "$partition/start"' "$INIT"
 if grep -Eq '^[[:space:]]*modprobe[[:space:]].*(virtio_net|e1000|igb|ixgbe|r8169|rtl[0-9]+)' "$INIT"; then
