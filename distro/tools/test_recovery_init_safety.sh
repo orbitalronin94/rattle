@@ -7,6 +7,7 @@ INIT="$ROOT/distro/tools/rattle-recovery-init.sh"
 BUILDER="$ROOT/distro/tools/build_installable_image.sh"
 ROOTFS_BUILDER="$ROOT/distro/tools/build_alpine_rootfs.sh"
 WORKFLOW="$ROOT/.github/workflows/ronin-uefi-image.yml"
+HARNESS="$ROOT/distro/tools/test_emergency_boot.py"
 
 sh -n "$INIT"
 sh -n "$BUILDER"
@@ -46,6 +47,11 @@ grep -Fq 'for attribute_path in "$block/$attribute" "$block/device/$attribute"; 
 grep -Fq 'cat "$attribute_path"' "$INIT"
 grep -Fq 'cat "$block/dev"' "$INIT"
 grep -Fq 'cat "$partition/start"' "$INIT"
+python3 -m py_compile "$HARNESS"
+grep -Fq 'whole_disk_identity_reported' "$HARNESS"
+grep -Fq 'partition_geometry_reported' "$HARNESS"
+grep -Fq 'diskless_inventory_reported' "$HARNESS"
+grep -Fq 'RONIN_RECOVERY_INITRAMFS_OK' "$HARNESS"
 if grep -Eq '^[[:space:]]*modprobe[[:space:]].*(virtio_net|e1000|igb|ixgbe|r8169|rtl[0-9]+)' "$INIT"; then
   echo "Recovery init must not load network drivers" >&2
   exit 1
